@@ -43,8 +43,8 @@ data class KmReading(
 )
 
 /**
- * The vehicle's side of the overview. [purchasePriceCents] is not in the data model yet; pass null until it is.
- * [salePriceCents] is the price of an archived (sold) vehicle.
+ * The vehicle's side of the overview: its starting odometer, its optional purchase price and, for an archived
+ * (sold) vehicle, its sale price.
  */
 data class Ownership(
     val startKm: Int,

@@ -1,6 +1,8 @@
 package de.revlog.app.export
 
+import de.revlog.app.costs.ExpenseCategory
 import de.revlog.app.data.AllData
+import de.revlog.app.data.Expense
 import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
@@ -28,7 +30,7 @@ import java.time.format.DateTimeParseException
  */
 
 /** The format this app writes. Files with a higher version are refused. */
-const val FORMAT_VERSION = 2
+const val FORMAT_VERSION = 3
 
 @Serializable
 data class ExportDocument(
@@ -42,6 +44,8 @@ data class ExportDocument(
     val serviceEntries: List<ServiceEntryDto>,
     /** Since format 2. */
     val fuelEntries: List<FuelEntryDto> = emptyList(),
+    /** Since format 3. */
+    val expenses: List<ExpenseDto> = emptyList(),
 )
 
 @Serializable
@@ -64,6 +68,8 @@ data class VehicleDto(
     val plate: String? = null,
     val vin: String? = null,
     @Serializable(LocalDateSerializer::class) val purchaseDate: LocalDate? = null,
+    /** Since format 3. */
+    val purchasePriceCents: Long? = null,
     val startOdometerKm: Int,
     @Serializable(InstantSerializer::class) val archivedAt: Instant? = null,
     @Serializable(LocalDateSerializer::class) val saleDate: LocalDate? = null,
@@ -134,6 +140,38 @@ data class FuelEntryDto(
     val notes: String? = null,
 )
 
+@Serializable
+enum class ExpenseCategoryDto {
+    @SerialName("insurance")
+    Insurance,
+
+    @SerialName("tax")
+    Tax,
+
+    @SerialName("parts")
+    Parts,
+
+    @SerialName("gear")
+    Gear,
+
+    @SerialName("parking")
+    Parking,
+
+    @SerialName("other")
+    Other,
+}
+
+/** A standalone expense; it has no odometer reading. */
+@Serializable
+data class ExpenseDto(
+    val id: Long,
+    val vehicleId: Long,
+    @Serializable(LocalDateSerializer::class) val date: LocalDate,
+    val category: ExpenseCategoryDto,
+    val amountCents: Long,
+    val notes: String? = null,
+)
+
 /** Calendar dates as ISO-8601 `2026-12-01`. */
 object LocalDateSerializer : KSerializer<LocalDate> {
     override val descriptor = PrimitiveSerialDescriptor("revlog.LocalDate", PrimitiveKind.STRING)
@@ -181,6 +219,7 @@ fun AllData.toDocument(
         serviceEntries =
             serviceEntries.sortedBy { it.id }.map { it.toDto(tasksByEntry[it.id].orEmpty().sorted()) },
         fuelEntries = fuelEntries.sortedBy { it.id }.map { it.toDto() },
+        expenses = expenses.sortedBy { it.id }.map { it.toDto() },
     )
 }
 
@@ -193,6 +232,7 @@ fun ExportDocument.toAllData(): AllData =
         serviceEntries = serviceEntries.map { it.toEntity() },
         serviceEntryTasks = serviceEntries.flatMap { entry -> entry.taskIds.map { ServiceEntryTask(entry.id, it) } },
         fuelEntries = fuelEntries.map { it.toEntity() },
+        expenses = expenses.map { it.toEntity() },
     )
 
 private fun Vehicle.toDto() =
@@ -210,6 +250,7 @@ private fun Vehicle.toDto() =
         plate = plate,
         vin = vin,
         purchaseDate = purchaseDate,
+        purchasePriceCents = purchasePriceCents,
         startOdometerKm = startOdometerKm,
         archivedAt = archivedAt,
         saleDate = saleDate,
@@ -231,6 +272,7 @@ private fun VehicleDto.toEntity() =
         plate = plate,
         vin = vin,
         purchaseDate = purchaseDate,
+        purchasePriceCents = purchasePriceCents,
         startOdometerKm = startOdometerKm,
         archivedAt = archivedAt,
         saleDate = saleDate,
@@ -337,5 +379,41 @@ private fun FuelEntryDto.toEntity() =
         fullTank = fullTank,
         missedPrevious = missedPrevious,
         station = station,
+        notes = notes,
+    )
+
+private fun Expense.toDto() =
+    ExpenseDto(
+        id = id,
+        vehicleId = vehicleId,
+        date = date,
+        category =
+            when (category) {
+                ExpenseCategory.Insurance -> ExpenseCategoryDto.Insurance
+                ExpenseCategory.Tax -> ExpenseCategoryDto.Tax
+                ExpenseCategory.Parts -> ExpenseCategoryDto.Parts
+                ExpenseCategory.Gear -> ExpenseCategoryDto.Gear
+                ExpenseCategory.Parking -> ExpenseCategoryDto.Parking
+                ExpenseCategory.Other -> ExpenseCategoryDto.Other
+            },
+        amountCents = amountCents,
+        notes = notes,
+    )
+
+private fun ExpenseDto.toEntity() =
+    Expense(
+        id = id,
+        vehicleId = vehicleId,
+        date = date,
+        category =
+            when (category) {
+                ExpenseCategoryDto.Insurance -> ExpenseCategory.Insurance
+                ExpenseCategoryDto.Tax -> ExpenseCategory.Tax
+                ExpenseCategoryDto.Parts -> ExpenseCategory.Parts
+                ExpenseCategoryDto.Gear -> ExpenseCategory.Gear
+                ExpenseCategoryDto.Parking -> ExpenseCategory.Parking
+                ExpenseCategoryDto.Other -> ExpenseCategory.Other
+            },
+        amountCents = amountCents,
         notes = notes,
     )

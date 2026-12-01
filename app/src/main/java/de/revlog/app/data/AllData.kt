@@ -8,4 +8,5 @@ data class AllData(
     val serviceEntries: List<ServiceEntry>,
     val serviceEntryTasks: List<ServiceEntryTask>,
     val fuelEntries: List<FuelEntry>,
+    val expenses: List<Expense>,
 )

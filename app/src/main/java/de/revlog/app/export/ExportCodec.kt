@@ -4,6 +4,7 @@ import de.revlog.app.data.AllData
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
@@ -13,7 +14,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** A kind of record in the export, named in import errors. */
-enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry, FuelEntry }
+enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry, FuelEntry, Expense }
 
 /** Why a file cannot be imported. */
 sealed interface ImportError {
@@ -100,6 +101,20 @@ private val upgrades: Map<Int, (JsonObject) -> JsonObject> =
             require("fuelEntries" !in document) { "Unexpected field fuelEntries in format 1" }
             JsonObject(document + mapOf("formatVersion" to JsonPrimitive(2), "fuelEntries" to JsonArray(emptyList())))
         },
+        // Format 3 adds expenses and the vehicle purchase price
+        2 to { document ->
+            require("expenses" !in document) { "Unexpected field expenses in format 2" }
+            val vehicles =
+                (document["vehicles"] as? JsonArray)?.map { vehicle ->
+                    require(vehicle is JsonObject) { "Vehicle is not an object" }
+                    require("purchasePriceCents" !in vehicle) { "Unexpected field purchasePriceCents in format 2" }
+                    JsonObject(vehicle + ("purchasePriceCents" to JsonNull))
+                }
+            val added =
+                mapOf("formatVersion" to JsonPrimitive(3), "expenses" to JsonArray(emptyList())) +
+                    (vehicles?.let { mapOf("vehicles" to JsonArray(it)) } ?: emptyMap())
+            JsonObject(document + added)
+        },
     )
 
 /** The data.json of an export. */
@@ -172,7 +187,7 @@ private fun Long?.isAmount() = this == null || this in 0..MAX_CENTS
 
 private fun VehicleDto.valuesFit() =
     name.isNotBlank() && purchaseDate.inRange() && archivedAt.inRange() && saleDate.inRange() &&
-        startOdometerKm.notNegative() && salePriceCents.isAmount()
+        startOdometerKm.notNegative() && purchasePriceCents.isAmount() && salePriceCents.isAmount()
 
 private fun OdometerReadingDto.valuesFit() = date.inRange() && km.notNegative()
 
@@ -184,6 +199,8 @@ private fun ServiceEntryDto.valuesFit() = costCents.isAmount()
 
 private fun FuelEntryDto.valuesFit() = millilitres in 1..MAX_MILLILITRES && totalPriceCents.isAmount()
 
+private fun ExpenseDto.valuesFit() = date.inRange() && amountCents.isAmount()
+
 /** The first bad value, broken id or link of [document], or null when every record fits. */
 fun validate(document: ExportDocument): ImportError? {
     badId(Section.Vehicle, document.vehicles.map { it.id })?.let { return it }
@@ -191,6 +208,7 @@ fun validate(document: ExportDocument): ImportError? {
     badId(Section.ServiceTask, document.serviceTasks.map { it.id })?.let { return it }
     badId(Section.ServiceEntry, document.serviceEntries.map { it.id })?.let { return it }
     badId(Section.FuelEntry, document.fuelEntries.map { it.id })?.let { return it }
+    badId(Section.Expense, document.expenses.map { it.id })?.let { return it }
 
     document.vehicles.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Vehicle, it.id) }
     document.odometerReadings.firstOrNull { !it.valuesFit() }?.let {
@@ -203,6 +221,7 @@ fun validate(document: ExportDocument): ImportError? {
         return ImportError.BadValue(Section.ServiceEntry, it.id)
     }
     document.fuelEntries.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.FuelEntry, it.id) }
+    document.expenses.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Expense, it.id) }
 
     val vehicleIds = document.vehicles.mapTo(HashSet()) { it.id }
     val readings = document.odometerReadings.associateBy { it.id }
@@ -259,6 +278,9 @@ fun validate(document: ExportDocument): ImportError? {
                 reading.source == OdometerSourceDto.Fuel &&
                 usedReadings.add(reading.id)
         if (!fits) return ImportError.Inconsistent(Section.FuelEntry, entry.id)
+    }
+    document.expenses.forEach { expense ->
+        missingVehicle(Section.Expense, expense.id, expense.vehicleId)?.let { return it }
     }
     return null
 }

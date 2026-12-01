@@ -2,6 +2,7 @@ package de.revlog.app
 
 import android.content.Context
 import de.revlog.app.data.AppPreferences
+import de.revlog.app.data.ExpenseRepository
 import de.revlog.app.data.FuelRepository
 import de.revlog.app.data.OdometerRepository
 import de.revlog.app.data.RevlogDatabase
@@ -24,6 +25,7 @@ class AppContainer(
     val odometer = OdometerRepository(database.odometerReadingDao())
     val service = ServiceRepository(database.serviceDao())
     val fuel = FuelRepository(database.fuelDao())
+    val expenses = ExpenseRepository(database.expenseDao())
     val preferences = AppPreferences(appContext)
     val transfer =
         TransferRepository(

@@ -27,10 +27,18 @@ data class TransferCounts(
     val serviceTasks: Int,
     val serviceEntries: Int,
     val fuelEntries: Int,
+    val expenses: Int,
 )
 
 fun AllData.counts() =
-    TransferCounts(vehicles.size, odometerReadings.size, serviceTasks.size, serviceEntries.size, fuelEntries.size)
+    TransferCounts(
+        vehicles.size,
+        odometerReadings.size,
+        serviceTasks.size,
+        serviceEntries.size,
+        fuelEntries.size,
+        expenses.size,
+    )
 
 /** Export and import progress, shown below the settings rows. */
 sealed interface TransferState {
