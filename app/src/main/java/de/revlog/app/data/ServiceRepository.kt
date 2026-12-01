@@ -8,10 +8,17 @@ class ServiceRepository(
     /** The vehicle's tasks in the order they were added. */
     fun observeTasks(vehicleId: Long): Flow<List<ServiceTask>> = dao.observeTasks(vehicleId)
 
+    /** Tasks of all vehicles, archived ones included. */
+    fun observeAllTasks(): Flow<List<ServiceTask>> = dao.observeAllTasks()
+
+    /** Entries of all vehicles, archived ones included. */
+    fun observeAllEntries(): Flow<List<ServiceEntryDetails>> = dao.observeAllEntries()
+
     suspend fun getTask(id: Long): ServiceTask? = dao.getTask(id)
 
+    /** Inserts or updates a task; see [ServiceDao.changeTask] for what an edited interval does to its reminder. */
     suspend fun saveTask(task: ServiceTask) {
-        if (task.id == 0L) dao.insertTask(task) else dao.updateTask(task)
+        if (task.id == 0L) dao.insertTask(task) else dao.changeTask(task)
     }
 
     /** Deletes a task. Entries that performed it stay, without it. */

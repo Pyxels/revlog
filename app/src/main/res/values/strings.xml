@@ -68,6 +68,15 @@
     <string name="garage_current">Current</string>
     <string name="garage_switch_to">Switch to this vehicle</string>
     <string name="garage_add_vehicle">Add vehicle</string>
+    <string name="garage_most_urgent">Most urgent</string>
+    <plurals name="garage_overdue">
+        <item quantity="one">%1$d overdue</item>
+        <item quantity="other">%1$d overdue</item>
+    </plurals>
+    <plurals name="garage_due_soon">
+        <item quantity="one">%1$d due soon</item>
+        <item quantity="other">%1$d due soon</item>
+    </plurals>
     <string name="garage_empty_title">No vehicles yet</string>
     <string name="garage_empty_body">Add your motorcycle or car to log its odometer, services and fuel.</string>
 
@@ -96,6 +105,19 @@
     <string name="settings_export_summary">Everything in one zip file</string>
     <string name="settings_import">Import data</string>
     <string name="settings_import_summary">Replace all data from an export</string>
+
+    <string name="settings_reminders">Reminders</string>
+    <string name="settings_notifications">Reminder notifications</string>
+    <string name="settings_notifications_on">When a task becomes due soon or overdue</string>
+    <string name="settings_notifications_off">Off. Statuses still show in the app</string>
+    <string name="settings_notifications_blocked">Not allowed by the system. Tap to allow</string>
+    <string name="settings_notification_channel">System notification settings</string>
+    <string name="settings_notification_channel_summary">Sound, vibration and lock screen</string>
+
+    <string name="notification_channel_name">Service reminders</string>
+    <string name="notification_channel_description">A task becomes due soon or overdue</string>
+    <string name="notification_due_soon">%1$s is due soon</string>
+    <string name="notification_overdue">%1$s is overdue</string>
 
     <string name="transfer_exporting">Exporting…</string>
     <string name="transfer_reading">Reading the export…</string>
@@ -191,6 +213,32 @@
         <item quantity="other">%1$d months</item>
     </plurals>
     <string name="task_no_interval">No interval</string>
+    <string name="task_state_ok">OK</string>
+    <string name="task_state_due_soon">Due soon</string>
+    <string name="task_state_overdue">Overdue</string>
+    <string name="caption_separator">" · "</string>
+    <string name="separator_dot">·</string>
+    <string name="km_over">+%1$s km</string>
+    <plurals name="days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="weeks">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <plurals name="days_over">
+        <item quantity="one">%1$d day over</item>
+        <item quantity="other">%1$d days over</item>
+    </plurals>
+    <plurals name="weeks_over">
+        <item quantity="one">%1$d week over</item>
+        <item quantity="other">%1$d weeks over</item>
+    </plurals>
+    <plurals name="months_over">
+        <item quantity="one">%1$d month over</item>
+        <item quantity="other">%1$d months over</item>
+    </plurals>
 
     <string name="starter_chain_lube">Chain lube</string>
     <string name="starter_chain_clean">Chain clean</string>

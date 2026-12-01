@@ -13,6 +13,9 @@ abstract class ServiceDao {
     @Query("SELECT * FROM service_task WHERE vehicleId = :vehicleId ORDER BY id")
     abstract fun observeTasks(vehicleId: Long): Flow<List<ServiceTask>>
 
+    @Query("SELECT * FROM service_task ORDER BY id")
+    abstract fun observeAllTasks(): Flow<List<ServiceTask>>
+
     @Query("SELECT * FROM service_task WHERE id = :id")
     abstract suspend fun getTask(id: Long): ServiceTask?
 
@@ -20,7 +23,24 @@ abstract class ServiceDao {
     abstract suspend fun insertTask(task: ServiceTask): Long
 
     @Update
-    abstract suspend fun updateTask(task: ServiceTask)
+    protected abstract suspend fun updateTask(task: ServiceTask)
+
+    @Query("DELETE FROM task_reminder WHERE taskId = :taskId")
+    protected abstract suspend fun deleteReminder(taskId: Long)
+
+    /**
+     * Updates a task. A changed interval or due-soon margin drops its reminder state, so the next check seeds it
+     * silently instead of notifying a state the edit caused.
+     */
+    @Transaction
+    open suspend fun changeTask(task: ServiceTask) {
+        val before = getTask(task.id)
+        updateTask(task)
+        val sameInterval =
+            before != null && before.intervalKm == task.intervalKm && before.intervalMonths == task.intervalMonths &&
+                before.warnKm == task.warnKm && before.warnDays == task.warnDays
+        if (!sameInterval) deleteReminder(task.id)
+    }
 
     @Query("DELETE FROM service_task WHERE id = :id")
     abstract suspend fun deleteTask(id: Long)
@@ -28,6 +48,10 @@ abstract class ServiceDao {
     @Transaction
     @Query("SELECT * FROM service_entry WHERE vehicleId = :vehicleId")
     abstract fun observeEntries(vehicleId: Long): Flow<List<ServiceEntryDetails>>
+
+    @Transaction
+    @Query("SELECT * FROM service_entry")
+    abstract fun observeAllEntries(): Flow<List<ServiceEntryDetails>>
 
     @Transaction
     @Query("SELECT * FROM service_entry WHERE id = :id")

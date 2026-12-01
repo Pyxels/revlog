@@ -14,9 +14,14 @@ import androidx.room.TypeConverters
         ServiceTask::class,
         ServiceEntry::class,
         ServiceEntryTask::class,
+        TaskReminder::class,
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = StarterTasksMigration::class)],
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2, spec = StarterTasksMigration::class),
+        // Adds task_reminder; empty, so the first check seeds every task silently
+        AutoMigration(from = 2, to = 3),
+    ],
 )
 @TypeConverters(Converters::class)
 abstract class RevlogDatabase : RoomDatabase() {
@@ -27,6 +32,8 @@ abstract class RevlogDatabase : RoomDatabase() {
     abstract fun serviceDao(): ServiceDao
 
     abstract fun transferDao(): TransferDao
+
+    abstract fun reminderDao(): ReminderDao
 
     companion object {
         fun create(context: Context): RevlogDatabase =

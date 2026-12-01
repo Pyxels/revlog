@@ -39,10 +39,10 @@ import de.revlog.app.data.Vehicle
 import de.revlog.app.format.formatKm
 import de.revlog.app.odometer.ReadingAge
 import de.revlog.app.odometer.readingAge
+import de.revlog.app.service.TaskItem
 import de.revlog.app.ui.components.OutlineButton
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.service.ServiceTasksViewModel
-import de.revlog.app.ui.service.TaskItem
 import de.revlog.app.ui.service.TaskRow
 import de.revlog.app.ui.theme.RevlogTheme
 import java.time.LocalDate
@@ -120,7 +120,7 @@ private fun QuickAction(
     }
 }
 
-/** The first tasks, with a link to all of them on the Service tab. */
+/** The most urgent tasks, with a link to all of them on the Service tab. */
 @Composable
 private fun ServiceSection(
     tasks: List<TaskItem>,

@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -101,6 +104,52 @@ fun PanelRow(
             contentDescription = null,
             tint = secondary,
             modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/** A [Panel] row with a switch: icon, title with a summary below; the whole row toggles. */
+@Composable
+fun PanelSwitchRow(
+    icon: ImageVector,
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+                .height(64.dp)
+                .padding(start = 16.dp, end = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = RevlogTheme.colors.text,
+            modifier = Modifier.size(22.dp),
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(text = title, style = RevlogTheme.typography.body, color = RevlogTheme.colors.text)
+            Text(text = summary, style = RevlogTheme.typography.bodySmall, color = RevlogTheme.colors.muted)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors =
+                SwitchDefaults.colors(
+                    checkedThumbColor = RevlogTheme.colors.onAccent,
+                    checkedTrackColor = RevlogTheme.colors.accent,
+                    checkedBorderColor = RevlogTheme.colors.accent,
+                    uncheckedThumbColor = RevlogTheme.colors.muted,
+                    uncheckedTrackColor = RevlogTheme.colors.ground,
+                    uncheckedBorderColor = RevlogTheme.colors.line,
+                ),
         )
     }
 }

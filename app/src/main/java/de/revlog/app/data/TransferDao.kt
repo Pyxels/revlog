@@ -23,6 +23,9 @@ abstract class TransferDao {
     @Query("SELECT * FROM service_entry_task ORDER BY entryId, taskId")
     protected abstract suspend fun serviceEntryTasks(): List<ServiceEntryTask>
 
+    @Query("DELETE FROM task_reminder")
+    protected abstract suspend fun deleteTaskReminders()
+
     @Query("DELETE FROM service_entry_task")
     protected abstract suspend fun deleteServiceEntryTasks()
 
@@ -64,9 +67,13 @@ abstract class TransferDao {
             serviceEntryTasks = serviceEntryTasks(),
         )
 
-    /** Deletes everything and inserts [data] with its ids, parents before children; all or nothing. */
+    /**
+     * Deletes everything and inserts [data] with its ids, parents before children; all or nothing. Reminder states
+     * are not part of an export: they go too, so the next reminder check seeds the imported tasks silently.
+     */
     @Transaction
     open suspend fun replaceAll(data: AllData) {
+        deleteTaskReminders()
         deleteServiceEntryTasks()
         deleteServiceEntries()
         deleteServiceTasks()

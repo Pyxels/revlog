@@ -23,8 +23,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -34,12 +36,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
 import de.revlog.app.format.formatDate
 import de.revlog.app.format.formatKm
+import de.revlog.app.service.TaskItem
 import de.revlog.app.ui.components.OutlineButton
 import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.components.PanelDivider
 import de.revlog.app.ui.components.PanelRow
 import de.revlog.app.ui.components.ScreenHeader
 import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.service.TaskRow
 import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.vehicle.vehicleSubtitle
 
@@ -102,12 +106,7 @@ fun GarageScreen(
                     if (state.cards.isEmpty()) {
                         EmptyGarage()
                     } else {
-                        Text(
-                            text = stringResource(R.string.garage_vehicles).uppercase(),
-                            style = RevlogTheme.typography.section,
-                            color = RevlogTheme.colors.muted,
-                            modifier = Modifier.semantics { heading() },
-                        )
+                        VehiclesHeading(state.overdueCount, state.dueSoonCount)
                         state.cards.forEach { card ->
                             VehicleCard(card, onClick = { viewModel.select(card.vehicle.id, onSelect) })
                         }
@@ -123,6 +122,49 @@ fun GarageScreen(
                 archivedCount = state.archivedCount,
                 onOpenSettings = onOpenSettings,
                 onOpenArchive = onOpenArchive,
+            )
+        }
+    }
+}
+
+/** "Vehicles", and on the right how many vehicles have an overdue or due soon task as their most urgent. */
+@Composable
+private fun VehiclesHeading(
+    overdue: Int,
+    dueSoon: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.garage_vehicles).uppercase(),
+            style = RevlogTheme.typography.section,
+            color = RevlogTheme.colors.muted,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        if (overdue > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.garage_overdue, overdue, overdue).uppercase(),
+                style = RevlogTheme.typography.section,
+                color = RevlogTheme.colors.overdue,
+            )
+        }
+        if (overdue > 0 && dueSoon > 0) {
+            Text(
+                text = stringResource(R.string.separator_dot),
+                style = RevlogTheme.typography.section,
+                color = RevlogTheme.colors.muted,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
+        if (dueSoon > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.garage_due_soon, dueSoon, dueSoon).uppercase(),
+                style = RevlogTheme.typography.section,
+                color = RevlogTheme.colors.accent,
             )
         }
     }
@@ -234,6 +276,31 @@ private fun VehicleCard(
                 modifier = Modifier.padding(bottom = 3.dp),
             )
         }
+        card.mostUrgent?.let { MostUrgent(it) }
+    }
+}
+
+/** The slot below the odometer: the vehicle's most urgent task as a compact task row. */
+@Composable
+private fun MostUrgent(
+    item: TaskItem,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth()) {
+        Spacer(
+            Modifier
+                .padding(top = 14.dp)
+                .fillMaxWidth()
+                .height(RevlogTheme.shapes.hairline)
+                .background(RevlogTheme.colors.line),
+        )
+        Text(
+            text = stringResource(R.string.garage_most_urgent).uppercase(),
+            style = RevlogTheme.typography.labelWide,
+            color = RevlogTheme.colors.muted,
+            modifier = Modifier.padding(top = 14.dp),
+        )
+        TaskRow(item, Modifier.padding(top = 2.dp))
     }
 }
 
