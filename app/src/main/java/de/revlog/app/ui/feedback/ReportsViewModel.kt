@@ -145,7 +145,8 @@ class ReportViewModel(
 
     fun saveMarks(strokes: List<Stroke>) {
         markFailed = false
-        viewModelScope.launch { markFailed = !store.updateMarks(id, strokes) }
+        val saved = container.saveReportMarks(id, strokes)
+        viewModelScope.launch { markFailed = !saved.await() }
     }
 
     fun delete() {

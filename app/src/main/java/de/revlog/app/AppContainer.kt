@@ -18,6 +18,7 @@ import de.revlog.app.data.VehicleRepository
 import de.revlog.app.feedback.FeedbackStore
 import de.revlog.app.feedback.FeedbackTrail
 import de.revlog.app.feedback.ReportContext
+import de.revlog.app.feedback.Stroke
 import de.revlog.app.feedback.markPng
 import de.revlog.app.notification.ReminderChecker
 import de.revlog.app.notification.ReminderNotifier
@@ -25,8 +26,10 @@ import de.revlog.app.recording.RideRecorder
 import de.revlog.app.ui.theme.InstrumentColors
 import de.revlog.app.whatsnew.WhatsNewRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.File
@@ -81,6 +84,12 @@ class AppContainer(
     ) {
         appScope.launch { feedbackReports.updateWords(id, words) }
     }
+
+    /** Replaces a report's marks; outlives the report's page, which may close right after Done. True when stored. */
+    fun saveReportMarks(
+        id: String,
+        strokes: List<Stroke>,
+    ): Deferred<Boolean> = appScope.async { feedbackReports.updateMarks(id, strokes) }
 
     /** Where the app is now, for a feedback report: screen, trail, versions, device and screen size. */
     fun reportContext(): ReportContext {
