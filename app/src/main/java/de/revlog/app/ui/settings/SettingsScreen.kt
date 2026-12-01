@@ -39,6 +39,8 @@ import de.revlog.app.attachment.MAX_FILE_BYTES
 import de.revlog.app.export.ImportError
 import de.revlog.app.export.ImportPreview
 import de.revlog.app.export.MAX_DATA_BYTES
+import de.revlog.app.export.MAX_STAGED_BYTES
+import de.revlog.app.export.MAX_STAGED_FILES
 import de.revlog.app.export.Section
 import de.revlog.app.export.exportFileName
 import de.revlog.app.format.formatDate
@@ -437,6 +439,18 @@ private fun importErrorText(error: ImportError?): String =
 
         is ImportError.BadFile -> {
             stringResource(R.string.import_error_bad_file, error.file, "${MAX_FILE_BYTES / (1024 * 1024)} MB")
+        }
+
+        ImportError.FilesBeforeData -> {
+            stringResource(R.string.import_error_files_before_data)
+        }
+
+        ImportError.TooManyFiles -> {
+            stringResource(R.string.import_error_too_many_files, MAX_STAGED_FILES)
+        }
+
+        ImportError.FilesTooLarge -> {
+            stringResource(R.string.import_error_files_too_large, "${MAX_STAGED_BYTES / (1024 * 1024 * 1024)} GB")
         }
     }
 
