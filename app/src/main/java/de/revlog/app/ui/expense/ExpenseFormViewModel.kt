@@ -9,10 +9,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
 import de.revlog.app.costs.ExpenseCategory
+import de.revlog.app.data.AttachmentOwner
 import de.revlog.app.data.Expense
 import de.revlog.app.data.Vehicle
 import de.revlog.app.format.centsInputText
 import de.revlog.app.format.parseCents
+import de.revlog.app.ui.attachment.AttachmentDraft
 import de.revlog.app.ui.components.trimmedOrNull
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -51,8 +53,12 @@ class ExpenseFormViewModel(
     var savedId by mutableStateOf<Long?>(null)
         private set
 
+    /** Receipts; added files are copied at once, rows follow on save. A copy starts without the original's. */
+    val attachments = AttachmentDraft(container.attachments, viewModelScope)
+
     init {
         viewModelScope.launch {
+            if (entryId != null) attachments.load(AttachmentOwner.Expense(entryId))
             when {
                 entryId != null -> container.expenses.get(entryId)?.let { fill(it, keepDate = true) }
                 copyOfId != null -> container.expenses.get(copyOfId)?.let { fill(it, keepDate = false) }
@@ -100,8 +106,14 @@ class ExpenseFormViewModel(
                 notes = notes.trimmedOrNull(),
             )
         viewModelScope.launch {
-            savedId = container.expenses.save(expense)
+            val changes = attachments.changes()
+            attachments.commit()
+            savedId = container.expenses.save(expense, changes)
         }
         return null
+    }
+
+    override fun onCleared() {
+        attachments.discard()
     }
 }

@@ -2,7 +2,11 @@ package de.revlog.app.data
 
 import androidx.room.withTransaction
 import de.revlog.app.attachment.AttachmentStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 /**
  * Attachment rows and their files together. Rows change in the same transaction as their entry; files are deleted
@@ -55,6 +59,13 @@ class AttachmentRepository(
     suspend fun sweep(startedAtMillis: Long) {
         files.sweep(dao.referencedFiles().toSet(), startedAtMillis)
     }
+
+    /** Deletes files no record points to (a form closed without saving), in the background: it outlives the form. */
+    fun discard(names: List<String>) {
+        if (names.isNotEmpty()) background.launch { files.delete(names) }
+    }
+
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Every file a record points to. */
     suspend fun referencedFiles(): Set<String> = dao.referencedFiles().toSet()

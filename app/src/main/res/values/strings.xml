@@ -196,6 +196,25 @@
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
     <string name="not_recorded">Not recorded</string>
+
+    <string name="attachments">Attachments</string>
+    <string name="attachment_add">Add receipt</string>
+    <string name="attachment_add_hint">Photo or PDF</string>
+    <string name="attachment_add_description">Add receipt, photo or PDF</string>
+    <string name="attachment_take_photo">Take photo</string>
+    <string name="attachment_choose_photo">Choose photo</string>
+    <string name="attachment_choose_pdf">Choose PDF</string>
+    <string name="attachment_adding">Adding…</string>
+    <string name="attachment_too_large">This PDF is larger than %1$s.</string>
+    <string name="attachment_unreadable">This file could not be read as a photo or PDF.</string>
+    <string name="attachment_no_app">No app on this device can do that.</string>
+    <string name="attachment_no_pdf_viewer">No app on this device opens PDFs.</string>
+    <string name="attachment_photo">Photo %1$d</string>
+    <string name="attachment_pdf">PDF %1$d</string>
+    <string name="attachment_pdf_tag">PDF</string>
+    <string name="attachment_remove">Remove %1$s</string>
+    <string name="attachment_photo_title">Photo</string>
+    <string name="attachment_missing">The file is missing.</string>
     <string name="km_value">%1$s km</string>
     <string name="joined_pair">%1$s · %2$s</string>
     <string name="unit_months">Months</string>
@@ -286,7 +305,7 @@
     <string name="entry_workshop_name">Workshop name</string>
     <string name="entry_edit">Edit entry</string>
     <string name="entry_delete">Delete entry</string>
-    <string name="entry_delete_text">The service and its odometer reading are removed for good.</string>
+    <string name="entry_delete_text">The service, its odometer reading and its attachments are removed for good.</string>
 
     <string name="entry_kind_fuel">Fuel</string>
     <string name="fuel_fill_up">Fill-up</string>
@@ -308,7 +327,7 @@
     <string name="fuel_gap">Fill-up before</string>
     <string name="fuel_gap_missed">Missed, gap not counted</string>
     <string name="fuel_consumption">Consumption</string>
-    <string name="fuel_delete_text">The fill-up and its odometer reading are removed for good.</string>
+    <string name="fuel_delete_text">The fill-up, its odometer reading and its attachments are removed for good.</string>
     <string name="entry_kind_expense">Expense</string>
     <string name="expense_add">Add expense</string>
     <string name="expense_edit">Edit expense</string>
@@ -317,7 +336,7 @@
     <string name="expense_amount">Amount</string>
     <string name="expense_amount_error">Enter an amount like 186 or 186.40</string>
     <string name="expense_duplicate">Duplicate with today\'s date</string>
-    <string name="expense_delete_text">The expense is removed for good.</string>
+    <string name="expense_delete_text">The expense and its attachments are removed for good.</string>
     <string name="unit_litres">l</string>
     <string name="unit_consumption">l/100 km</string>
     <string name="litres_value">%1$s l</string>

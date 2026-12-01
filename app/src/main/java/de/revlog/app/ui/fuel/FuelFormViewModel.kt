@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
+import de.revlog.app.data.AttachmentOwner
 import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.FuelEntryDetails
 import de.revlog.app.data.OdometerReading
@@ -22,6 +23,7 @@ import de.revlog.app.fuel.FillUp
 import de.revlog.app.fuel.FillUpOrder
 import de.revlog.app.fuel.fuelStats
 import de.revlog.app.fuel.pricePerLitreCents
+import de.revlog.app.ui.attachment.AttachmentDraft
 import de.revlog.app.ui.components.trimmedOrNull
 import de.revlog.app.ui.odometer.OdometerField
 import de.revlog.app.ui.odometer.SaveOutcome
@@ -62,8 +64,12 @@ class FuelFormViewModel(
     var saved by mutableStateOf(false)
         private set
 
+    /** Receipts; added files are copied at once, rows follow on save. */
+    val attachments = AttachmentDraft(container.attachments, viewModelScope)
+
     init {
         viewModelScope.launch {
+            if (entryId != null) attachments.load(AttachmentOwner.Fuel(entryId))
             odometer.readings = container.odometer.getForVehicle(vehicleId)
             others =
                 container.fuel
@@ -170,9 +176,15 @@ class FuelFormViewModel(
                     )
             ).copy(date = odometer.date, km = km)
         viewModelScope.launch {
-            container.fuel.saveEntry(entry, reading)
+            val changes = attachments.changes()
+            attachments.commit()
+            container.fuel.saveEntry(entry, reading, changes)
             saved = true
         }
         return null
+    }
+
+    override fun onCleared() {
+        attachments.discard()
     }
 }

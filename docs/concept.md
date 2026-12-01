@@ -58,6 +58,8 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 ### Attachments
 - Photos (camera or picker) and PDFs on service entries, fill-ups and expenses, e.g. receipts and workshop invoices.
 - Stored in app-private storage under generated names, viewed in-app or opened with the system viewer. Photos are downscaled to 2048 px on the long edge and stored as JPEG (quality 85, metadata such as location dropped); PDFs are kept as they are, up to 32 MB.
+- Forms end with the "add receipt" button, which offers the camera, the photo picker and a PDF picker; any number per entry. Added files show as thumbnails with a remove button; adding and removing take effect on save, closing the form discards them. A duplicated expense starts without attachments.
+- Entry details show the thumbnails below the facts (nothing without any); a photo opens full screen in the app (pinch to zoom), a PDF in the system viewer.
 - Deleting an entry deletes its attachments. They are in the export, but not in Android cloud backup (its 25 MB quota would stop the whole backup); device-to-device transfer keeps them.
 
 ### Export and import
@@ -98,7 +100,7 @@ Each vehicle has five bottom tabs:
 - **Timeline**: an "add entry" button on the list opens a picker of the four kinds plus an odometer reading, or the matching form directly when a filter is active. Month headings carry a total for the active filter.
 - **Ride recording**: trip distance is the dominant readout, since the vehicle already shows speed. Stopping needs a 2 second press and hold. Leaving the screen keeps recording; the ongoing notification and a banner on the overview lead back. States are recording, paused (manual) and auto-paused (standing still), each with a text label.
 - **Stats**: one year at a time with a previous and next control. Consumption is a line with a dot per fill-up, spaced evenly by fill-up, on a shortened value range, with the average as a labelled reference line and the lowest and highest point labelled directly. Costs by category are rows with the amount as text and a bar showing that category's share of the year's total. One accent colour, no legends.
-- **Entry detail**: facts as label and value rows, notes as a full-width block, an empty optional field reads "Not recorded" and is filled through edit. Edit and delete sit behind the "more" button; an expense adds duplicate there.
+- **Entry detail**: facts as label and value rows, notes as a full-width block, an empty optional field reads "Not recorded" and is filled through edit; attachments as thumbnails below. Edit and delete sit behind the "more" button; an expense adds duplicate there.
 
 ## Data model (sketch)
 

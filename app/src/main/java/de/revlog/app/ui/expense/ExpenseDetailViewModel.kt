@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
+import de.revlog.app.data.Attachment
+import de.revlog.app.data.AttachmentOwner
 import de.revlog.app.data.Expense
 import de.revlog.app.data.Vehicle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +41,11 @@ class ExpenseDetailViewModel(
                     .filterNotNull()
                     .map { ExpenseDetailState(expense, it) }
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val attachments: StateFlow<List<Attachment>> =
+        container.attachments
+            .observe(AttachmentOwner.Expense(entryId))
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     var confirmDelete by mutableStateOf(false)
     private var deleting = false

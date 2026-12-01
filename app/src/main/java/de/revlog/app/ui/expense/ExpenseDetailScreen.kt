@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
 import de.revlog.app.format.formatCents
 import de.revlog.app.format.formatWeekdayDate
+import de.revlog.app.ui.attachment.AttachmentsSection
 import de.revlog.app.ui.components.ConfirmDeleteDialog
 import de.revlog.app.ui.components.DetailHeader
 import de.revlog.app.ui.components.FactPanel
@@ -42,11 +43,13 @@ fun ExpenseDetailScreen(
     onEdit: (vehicleId: Long, entryId: Long) -> Unit,
     onDuplicate: (vehicleId: Long, entryId: Long) -> Unit,
     onDone: () -> Unit,
+    onOpenPhoto: (file: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val currentOnDone by rememberUpdatedState(onDone)
     LaunchedEffect(viewModel.deleted) { if (viewModel.deleted) currentOnDone() }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val attachments by viewModel.attachments.collectAsStateWithLifecycle()
     Column(
         modifier =
             modifier
@@ -107,6 +110,7 @@ fun ExpenseDetailScreen(
                 )
                 NoteBlock(expense.notes)
             }
+            AttachmentsSection(attachments, onOpenPhoto)
         }
     }
     if (viewModel.confirmDelete) {

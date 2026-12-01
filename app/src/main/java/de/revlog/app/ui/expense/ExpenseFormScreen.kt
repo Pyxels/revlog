@@ -14,6 +14,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import de.revlog.app.R
 import de.revlog.app.costs.ExpenseCategory
+import de.revlog.app.ui.attachment.AttachmentsField
 import de.revlog.app.ui.components.DateWell
 import de.revlog.app.ui.components.FieldNote
 import de.revlog.app.ui.components.FormHeader
@@ -116,5 +117,6 @@ fun ExpenseFormScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        AttachmentsField(viewModel.attachments)
     }
 }
