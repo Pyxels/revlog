@@ -24,6 +24,7 @@ import de.revlog.app.ui.components.trimmedOrNull
 import de.revlog.app.ui.odometer.OdometerField
 import de.revlog.app.ui.odometer.SaveOutcome
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Duration
@@ -91,7 +92,14 @@ class RideFormViewModel(
     private var raw: Track = emptyList()
     private var vehicleId = 0L
     private var attempted by mutableStateOf(false)
-    private var saving = false
+
+    /** Set while saving; the form cannot be closed then, so a finished ride is never saved half. */
+    var saving by mutableStateOf(false)
+        private set
+
+    /** Set when the finished ride's vehicle is gone (replaced by an import); the recording is kept. */
+    var vehicleGone by mutableStateOf(false)
+        private set
 
     /** The id of the saved ride, once saved. */
     var savedId by mutableStateOf<Long?>(null)
@@ -116,7 +124,7 @@ class RideFormViewModel(
 
     private suspend fun loadRecording() {
         val recorder = container.rideRecorder
-        recorder.restore()
+        withContext(Dispatchers.IO) { recorder.restore() }
         val live = recorder.state.value
         if (live == null || live.status != RideStatus.Stopped) {
             gone = true
@@ -183,13 +191,23 @@ class RideFormViewModel(
             }
         if (saving || vehicle == null) return null
         saving = true
+        vehicleGone = false
         viewModelScope.launch {
-            savedId =
+            val id =
                 when (mode) {
-                    RideFormMode.Finish -> saveFinished(km)
+                    // Saving the ride and clearing the recording must not be split by leaving the screen
+                    RideFormMode.Finish -> withContext(NonCancellable) { saveFinished(km) }
+
                     is RideFormMode.Manual -> saveManual(checkNotNull(distanceMetres))
+
                     is RideFormMode.EditRecorded -> saveEdited(km)
                 }
+            if (id == null) {
+                vehicleGone = true
+                saving = false
+            } else {
+                savedId = id
+            }
         }
         return null
     }
@@ -202,7 +220,8 @@ class RideFormViewModel(
         return base.copy(date = odometer.date, km = km)
     }
 
-    private suspend fun saveFinished(km: Int?): Long {
+    /** Saves the finished recording, then clears it; null (recording kept) when its vehicle is gone. */
+    private suspend fun saveFinished(km: Int?): Long? {
         val recorder = container.rideRecorder
         val (computed, track) = withContext(Dispatchers.Default) { rideStats(raw) to storedTrack(raw) }
         val points = raw.flatten()
@@ -225,7 +244,7 @@ class RideFormViewModel(
                 title = title.trimmedOrNull(),
                 notes = notes.trimmedOrNull(),
             )
-        val id = container.rides.add(ride, reading(km), track)
+        val id = container.rides.addRecorded(ride, reading(km), track) ?: return null
         // Saved: the raw recording goes only now, so a failed save keeps it
         recorder.clear()
         return id

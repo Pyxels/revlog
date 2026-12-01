@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 @Dao
 abstract class RideDao {
@@ -56,6 +57,31 @@ abstract class RideDao {
         val id = insertRide(ride.copy(readingId = readingId))
         if (track.isNotEmpty()) insertTrackPoints(track.map { it.copy(rideId = id) })
         return id
+    }
+
+    @Query("SELECT COUNT(*) FROM vehicle WHERE id = :id")
+    protected abstract suspend fun vehicleCount(id: Long): Int
+
+    @Query("SELECT id FROM ride WHERE vehicleId = :vehicleId AND startedAt = :startedAt AND manual = 0 LIMIT 1")
+    protected abstract suspend fun recordedRideId(
+        vehicleId: Long,
+        startedAt: Instant,
+    ): Long?
+
+    /**
+     * Saves a finished recording like [addRide], once: when a recorded ride of the vehicle with the same start is
+     * already there (saved before the recording could be cleared), returns its id instead. Null, and nothing saved,
+     * when the vehicle is gone (replaced by an import).
+     */
+    @Transaction
+    open suspend fun addRecordedRide(
+        ride: Ride,
+        reading: OdometerReading?,
+        track: List<TrackPoint>,
+    ): Long? {
+        if (vehicleCount(ride.vehicleId) == 0) return null
+        recordedRideId(ride.vehicleId, checkNotNull(ride.startedAt))?.let { return it }
+        return addRide(ride, reading, track)
     }
 
     /**

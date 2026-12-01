@@ -498,6 +498,8 @@
     <string name="settings_battery">Battery optimization</string>
     <string name="settings_battery_on">On. Can stop a ride recording in the background</string>
     <string name="settings_battery_off">Off for revlog</string>
+    <string name="ride_import_running">An import is replacing all data. Start the ride once it is done.</string>
+    <string name="ride_vehicle_gone">The vehicle of this ride no longer exists, so it cannot be saved. The recording is kept.</string>
     <string name="import_error_recording">A ride is being recorded. Save or discard it first.</string>
 
 </resources>
