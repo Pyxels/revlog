@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window and launcher colours only; Compose takes its colours from ui/theme -->
+    <color name="ground">#0E0F11</color>
+    <color name="accent">#FFB000</color>
+</resources>

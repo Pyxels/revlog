@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">revlog</string>
+
+    <string name="tab_overview">Overview</string>
+    <string name="tab_timeline">Timeline</string>
+    <string name="tab_service">Service</string>
+    <string name="tab_stats">Stats</string>
+    <string name="tab_rides">Rides</string>
+
+    <string name="vehicle_placeholder_name">No vehicle</string>
+    <string name="vehicle_placeholder_subtitle">Garage is empty</string>
+    <string name="vehicle_switch">%1$s, switch vehicle</string>
+    <string name="more_options">More options</string>
+
+    <string name="garage_title">Garage</string>
+    <string name="garage_close">Close garage</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_summary">Export, import, notifications</string>
+    <string name="navigate_back">Back</string>
+
+    <string name="placeholder_body">Not built yet</string>
+</resources>
