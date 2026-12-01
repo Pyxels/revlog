@@ -80,23 +80,26 @@ fun PanelRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Disabled (e.g. while an export runs): the title drops to muted, everything else to dim
+        val main = if (enabled) RevlogTheme.colors.text else RevlogTheme.colors.muted
+        val secondary = if (enabled) RevlogTheme.colors.muted else RevlogTheme.colors.dim
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = RevlogTheme.colors.text,
+            tint = main,
             modifier = Modifier.size(22.dp),
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text = title, style = RevlogTheme.typography.body, color = RevlogTheme.colors.text)
-            Text(text = summary, style = RevlogTheme.typography.bodySmall, color = RevlogTheme.colors.muted)
+            Text(text = title, style = RevlogTheme.typography.body, color = main)
+            Text(text = summary, style = RevlogTheme.typography.bodySmall, color = secondary)
         }
         if (count != null) {
-            Text(text = count.toString(), style = RevlogTheme.typography.numberSmall, color = RevlogTheme.colors.muted)
+            Text(text = count.toString(), style = RevlogTheme.typography.numberSmall, color = secondary)
         }
         Icon(
             imageVector = RevlogIcons.ChevronRight,
             contentDescription = null,
-            tint = RevlogTheme.colors.muted,
+            tint = secondary,
             modifier = Modifier.size(20.dp),
         )
     }
