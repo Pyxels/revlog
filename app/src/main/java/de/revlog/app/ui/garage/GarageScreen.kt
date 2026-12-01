@@ -23,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -36,6 +35,9 @@ import de.revlog.app.R
 import de.revlog.app.format.formatDate
 import de.revlog.app.format.formatKm
 import de.revlog.app.ui.components.OutlineButton
+import de.revlog.app.ui.components.Panel
+import de.revlog.app.ui.components.PanelDivider
+import de.revlog.app.ui.components.PanelRow
 import de.revlog.app.ui.components.ScreenHeader
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
@@ -269,30 +271,15 @@ private fun SettingsPanel(
     onOpenArchive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RevlogTheme.shapes.panel
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(RevlogTheme.colors.panel)
-                .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.line, shape),
-    ) {
+    Panel(modifier) {
         PanelRow(
             icon = RevlogIcons.Settings,
             title = stringResource(R.string.settings_title),
             summary = stringResource(R.string.settings_summary),
-            count = null,
             onClick = onOpenSettings,
         )
         if (archivedCount > 0) {
-            Spacer(
-                Modifier
-                    .padding(horizontal = 16.dp)
-                    .fillMaxWidth()
-                    .height(RevlogTheme.shapes.hairline)
-                    .background(RevlogTheme.colors.line),
-            )
+            PanelDivider()
             PanelRow(
                 icon = RevlogIcons.Archive,
                 title = stringResource(R.string.archived_title),
@@ -301,46 +288,5 @@ private fun SettingsPanel(
                 onClick = onOpenArchive,
             )
         }
-    }
-}
-
-@Composable
-private fun PanelRow(
-    icon: ImageVector,
-    title: String,
-    summary: String,
-    count: Int?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onClick)
-                .height(64.dp)
-                .padding(start = 16.dp, end = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = RevlogTheme.colors.text,
-            modifier = Modifier.size(22.dp),
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text = title, style = RevlogTheme.typography.body, color = RevlogTheme.colors.text)
-            Text(text = summary, style = RevlogTheme.typography.bodySmall, color = RevlogTheme.colors.muted)
-        }
-        if (count != null) {
-            Text(text = count.toString(), style = RevlogTheme.typography.numberSmall, color = RevlogTheme.colors.muted)
-        }
-        Icon(
-            imageVector = RevlogIcons.ChevronRight,
-            contentDescription = null,
-            tint = RevlogTheme.colors.muted,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }
