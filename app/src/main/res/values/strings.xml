@@ -154,6 +154,10 @@
         <item quantity="one">%1$d expense</item>
         <item quantity="other">%1$d expenses</item>
     </plurals>
+    <plurals name="transfer_count_attachments">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
 
     <string name="import_confirm_title">Replace all data?</string>
     <string name="import_exported_on">Exported</string>
@@ -164,7 +168,8 @@
     <string name="import_entries">Service entries</string>
     <string name="import_fuel_entries">Fill-ups</string>
     <string name="import_expenses">Expenses</string>
-    <string name="import_confirm_text">All vehicles, readings, tasks, services, fill-ups and expenses in the app are deleted and replaced by this export. This cannot be undone, so export your current data first if you might need it.</string>
+    <string name="import_attachments">Files (receipts, photos)</string>
+    <string name="import_confirm_text">All vehicles, readings, tasks, services, fill-ups, expenses and their files in the app are deleted and replaced by this export. This cannot be undone, so export your current data first if you might need it.</string>
     <string name="import_confirm">Replace all data</string>
     <string name="import_error_read">The file could not be read.</string>
     <string name="import_error_not_export">This is not a revlog export: the file is no zip with a data.json.</string>
@@ -176,6 +181,8 @@
     <string name="import_error_bad_id">The export is broken: an id is invalid or repeated (%1$s id %2$d).</string>
     <string name="import_error_missing">The export is broken: a link points to a missing record (%1$s id %2$d, missing %3$s id %4$d).</string>
     <string name="import_error_inconsistent">The export is broken: records that do not belong together are linked (%1$s id %2$d).</string>
+    <string name="import_error_missing_file">The export is incomplete: a file is missing (%1$s id %2$d, file %3$s).</string>
+    <string name="import_error_bad_file">The export is broken: the file %1$s is empty, larger than %2$s, in it twice or not what its record says.</string>
     <string name="import_error_write">The data could not be saved.</string>
     <string name="section_vehicle">vehicle</string>
     <string name="section_odometer_reading">odometer reading</string>
@@ -183,6 +190,7 @@
     <string name="section_service_entry">service entry</string>
     <string name="section_fuel_entry">fill-up</string>
     <string name="section_expense">expense</string>
+    <string name="section_attachment">attachment</string>
     <string name="navigate_back">Back</string>
 
     <string name="delete">Delete</string>

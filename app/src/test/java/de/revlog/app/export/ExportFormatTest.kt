@@ -1,7 +1,9 @@
 package de.revlog.app.export
 
+import de.revlog.app.attachment.FileKind
 import de.revlog.app.costs.ExpenseCategory
 import de.revlog.app.data.AllData
+import de.revlog.app.data.Attachment
 import de.revlog.app.data.Expense
 import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.OdometerReading
@@ -11,6 +13,7 @@ import de.revlog.app.data.ServiceEntryTask
 import de.revlog.app.data.ServiceTask
 import de.revlog.app.data.Vehicle
 import de.revlog.app.data.VehicleType
+import de.revlog.app.data.fileNames
 import de.revlog.app.format.parseCents
 import de.revlog.app.format.parseMillilitres
 import org.junit.Assert.assertEquals
@@ -111,7 +114,8 @@ class ExportFormatTest {
                 ),
         )
 
-    private val sample =
+    /** The data of the format 3 golden file: expenses, no attachments and no vehicle photo yet. */
+    private val sampleV3 =
         sampleV2.copy(
             vehicles =
                 sampleV2.vehicles.map { if (it.id == 1L) it.copy(purchasePriceCents = 1_049_900) else it },
@@ -130,19 +134,60 @@ class ExportFormatTest {
                 ),
         )
 
+    private val sample =
+        sampleV3.copy(
+            vehicles =
+                sampleV3.vehicles.map {
+                    if (it.id == 1L) it.copy(photoFile = "3f0c5a9e-2b7d-4c1a-9e8f-6d5b4a3c2e10.jpg") else it
+                },
+            attachments =
+                listOf(
+                    Attachment(
+                        id = 1,
+                        serviceEntryId = 1,
+                        file = "8a41d2c7-5e3b-4f60-b9d1-0c7e2f4a6b58.pdf",
+                        mimeType = "application/pdf",
+                        createdAt = Instant.parse("2026-06-14T16:02:11Z"),
+                    ),
+                    Attachment(
+                        id = 2,
+                        fuelEntryId = 2,
+                        file = "b7e9f310-4c2a-4d8e-a6f5-91d3c0b2e7a4.jpg",
+                        mimeType = "image/jpeg",
+                        createdAt = Instant.parse("2026-07-19T08:15:42.500Z"),
+                    ),
+                    Attachment(
+                        id = 3,
+                        expenseId = 1,
+                        file = "e2c4a6b8-1d3f-4e5a-8b7c-9d0e1f2a3b4c.jpg",
+                        mimeType = "image/jpeg",
+                        createdAt = Instant.parse("2026-03-01T12:00:00Z"),
+                    ),
+                ),
+        )
+
+    /** The files under attachments/ of the sample's zip, with the kind their first bytes show. */
+    private val sampleFiles: Map<String, FileKind?> = sample.fileNames().associateWith { FileKind.ofName(it) }
+
     private val exportedAt = Instant.parse("2026-12-01T09:30:00Z")
 
     private fun golden(version: Int = FORMAT_VERSION): String =
         checkNotNull(javaClass.getResource("/export/format-v$version.json")).readText()
 
-    private fun parseValid(text: String): ImportPreview {
-        val parsed = parseExport(text)
+    private fun parseValid(
+        text: String,
+        files: Map<String, FileKind?> = sampleFiles,
+    ): ImportPreview {
+        val parsed = parseExport(text, files)
         assertTrue("expected a valid export, got $parsed", parsed is ParsedExport.Valid)
         return (parsed as ParsedExport.Valid).preview
     }
 
-    private fun errorOf(text: String): ImportError {
-        val parsed = parseExport(text)
+    private fun errorOf(
+        text: String,
+        files: Map<String, FileKind?> = sampleFiles,
+    ): ImportError {
+        val parsed = parseExport(text, files)
         assertTrue("expected an invalid export, got $parsed", parsed is ParsedExport.Invalid)
         return (parsed as ParsedExport.Invalid).error
     }
@@ -177,6 +222,7 @@ class ExportFormatTest {
                 serviceEntryTasks = sample.serviceEntryTasks.reversed(),
                 fuelEntries = sample.fuelEntries.reversed(),
                 expenses = sample.expenses.reversed(),
+                attachments = sample.attachments.reversed(),
             )
         assertEquals(
             encodeExport(sample.toDocument("0.1.0", exportedAt)),
@@ -202,8 +248,16 @@ class ExportFormatTest {
 
     @Test
     fun `format 3 golden file keeps importing`() {
-        val preview = parseValid(golden(3))
+        val preview = parseValid(golden(3), files = emptyMap())
         assertEquals(3, preview.formatVersion)
+        assertEquals(sampleV3, preview.data)
+        assertEquals(exportedAt, preview.exportedAt)
+    }
+
+    @Test
+    fun `format 4 golden file keeps importing`() {
+        val preview = parseValid(golden(4))
+        assertEquals(4, preview.formatVersion)
         assertEquals(sample, preview.data)
         assertEquals(exportedAt, preview.exportedAt)
     }
@@ -221,17 +275,17 @@ class ExportFormatTest {
     fun `a newer format version is refused`() {
         assertEquals(
             ImportError.NewerVersion(FORMAT_VERSION + 1),
-            errorOf(goldenWith("\"formatVersion\": 3", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
+            errorOf(goldenWith("\"formatVersion\": 4", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
         )
     }
 
     @Test
     fun `a missing or impossible format version is refused`() {
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 3,", "")))
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 3", "\"formatVersion\": 0")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 4,", "")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 4", "\"formatVersion\": 0")))
         assertEquals(
             ImportError.UnknownVersion,
-            errorOf(goldenWith("\"formatVersion\": 3", "\"formatVersion\": \"3\"")),
+            errorOf(goldenWith("\"formatVersion\": 4", "\"formatVersion\": \"4\"")),
         )
     }
 
@@ -300,7 +354,10 @@ class ExportFormatTest {
         )
     }
 
-    private fun errorOf(data: AllData): ImportError = errorOf(encodeExport(data.toDocument("0.1.0", exportedAt)))
+    private fun errorOf(
+        data: AllData,
+        files: Map<String, FileKind?> = sampleFiles,
+    ): ImportError = errorOf(encodeExport(data.toDocument("0.1.0", exportedAt)), files)
 
     @Test
     fun `an unknown field is refused`() {
@@ -526,6 +583,121 @@ class ExportFormatTest {
         assertEquals(
             ImportError.BadId(Section.Expense, 1),
             errorOf(sample.copy(expenses = sample.expenses + sample.expenses.first())),
+        )
+    }
+
+    @Test
+    fun `a format 3 file gains no attachments and no photos`() {
+        val preview = parseValid(golden(3), files = emptyMap())
+        assertEquals(emptyList<Attachment>(), preview.data.attachments)
+        assertTrue(preview.data.vehicles.all { it.photoFile == null })
+        // Format 3 knows neither the section nor the field
+        val withAttachments = golden(3).replaceFirst("\"expenses\":", "\"attachments\": [], \"expenses\":")
+        assertTrue(errorOf(withAttachments) is ImportError.Malformed)
+        val withPhoto =
+            golden(3).replaceFirst("\"startOdometerKm\": 1200", "\"photoFile\": null, \"startOdometerKm\": 1200")
+        assertTrue(errorOf(withPhoto) is ImportError.Malformed)
+    }
+
+    private fun withAttachment(change: (Attachment) -> Attachment) =
+        sample.copy(attachments = sample.attachments.map { if (it.id == 2L) change(it) else it })
+
+    @Test
+    fun `an attachment needs exactly one owner`() {
+        assertEquals(
+            ImportError.BadValue(Section.Attachment, 2),
+            errorOf(withAttachment { it.copy(expenseId = 1) }),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Attachment, 2),
+            errorOf(withAttachment { it.copy(fuelEntryId = null) }),
+        )
+        assertEquals(
+            ImportError.MissingReference(Section.Attachment, 2, Section.FuelEntry, 9),
+            errorOf(withAttachment { it.copy(fuelEntryId = 9) }),
+        )
+        assertEquals(
+            ImportError.MissingReference(Section.Attachment, 2, Section.Expense, 8),
+            errorOf(withAttachment { it.copy(fuelEntryId = null, expenseId = 8) }),
+        )
+    }
+
+    @Test
+    fun `an attachment file name or type the app would not write is refused`() {
+        listOf("../b7e9f310.jpg", "photo.png", "a.b.jpg", "", "x".repeat(65) + ".jpg").forEach { name ->
+            assertEquals(
+                name,
+                ImportError.BadValue(Section.Attachment, 2),
+                errorOf(withAttachment { it.copy(file = name) }, files = sampleFiles + (name to FileKind.Jpeg)),
+            )
+        }
+        // The type must match the name
+        assertEquals(
+            ImportError.BadValue(Section.Attachment, 2),
+            errorOf(withAttachment { it.copy(mimeType = "application/pdf") }),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Attachment, 2),
+            errorOf(withAttachment { it.copy(createdAt = Instant.parse("1899-12-31T23:59:59Z")) }),
+        )
+        // A vehicle photo is a JPEG
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 1),
+            errorOf(
+                goldenWith(
+                    "\"3f0c5a9e-2b7d-4c1a-9e8f-6d5b4a3c2e10.jpg\"",
+                    "\"8a41d2c7-5e3b-4f60-b9d1-0c7e2f4a6b58.pdf\"",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `a file used by two records is refused`() {
+        assertEquals(
+            ImportError.Inconsistent(Section.Attachment, 3),
+            errorOf(
+                sample.copy(
+                    attachments =
+                        sample.attachments.map {
+                            if (it.id == 3L) it.copy(file = "b7e9f310-4c2a-4d8e-a6f5-91d3c0b2e7a4.jpg") else it
+                        },
+                ),
+            ),
+        )
+        assertEquals(
+            ImportError.Inconsistent(Section.Attachment, 2),
+            errorOf(withAttachment { it.copy(file = "3f0c5a9e-2b7d-4c1a-9e8f-6d5b4a3c2e10.jpg") }),
+        )
+    }
+
+    @Test
+    fun `a named file missing from the zip or of another kind is refused`() {
+        assertEquals(
+            ImportError.MissingFile(Section.Attachment, 1, "8a41d2c7-5e3b-4f60-b9d1-0c7e2f4a6b58.pdf"),
+            errorOf(golden(), files = sampleFiles - "8a41d2c7-5e3b-4f60-b9d1-0c7e2f4a6b58.pdf"),
+        )
+        assertEquals(
+            ImportError.MissingFile(Section.Vehicle, 1, "3f0c5a9e-2b7d-4c1a-9e8f-6d5b4a3c2e10.jpg"),
+            errorOf(golden(), files = emptyMap()),
+        )
+        assertEquals(
+            ImportError.BadFile("b7e9f310-4c2a-4d8e-a6f5-91d3c0b2e7a4.jpg"),
+            errorOf(golden(), files = sampleFiles + ("b7e9f310-4c2a-4d8e-a6f5-91d3c0b2e7a4.jpg" to FileKind.Pdf)),
+        )
+        assertEquals(
+            ImportError.BadFile("8a41d2c7-5e3b-4f60-b9d1-0c7e2f4a6b58.pdf"),
+            errorOf(golden(), files = sampleFiles + ("8a41d2c7-5e3b-4f60-b9d1-0c7e2f4a6b58.pdf" to null)),
+        )
+        // Files no record names are ignored
+        assertEquals(sample, parseValid(golden(), files = sampleFiles + ("0a1b2c3d.jpg" to FileKind.Jpeg)).data)
+    }
+
+    @Test
+    fun `duplicate attachment ids are refused`() {
+        assertEquals(
+            ImportError.BadId(Section.Attachment, 1),
+            errorOf(sample.copy(attachments = sample.attachments + sample.attachments.first().copy(file = "x.jpg"))),
         )
     }
 }

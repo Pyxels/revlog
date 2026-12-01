@@ -26,4 +26,6 @@ data class Vehicle(
     val archivedAt: Instant? = null,
     val saleDate: LocalDate? = null,
     val salePriceCents: Long? = null,
+    /** The vehicle's photo, a JPEG in the attachment directory; null without one. */
+    val photoFile: String? = null,
 )

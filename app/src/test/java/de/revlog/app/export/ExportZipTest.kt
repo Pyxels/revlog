@@ -1,29 +1,44 @@
 package de.revlog.app.export
 
+import de.revlog.app.attachment.FileKind
+import de.revlog.app.attachment.MAX_FILE_BYTES
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class ExportZipTest {
-    private fun zipOf(vararg entries: Pair<String, String>): ByteArray {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private fun zipOf(vararg entries: Pair<String, String>): ByteArray =
+        zipOfBytes(*entries.map { (name, text) -> name to text.toByteArray() }.toTypedArray())
+
+    private fun zipOfBytes(vararg entries: Pair<String, ByteArray>): ByteArray {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { zip ->
-            entries.forEach { (name, text) ->
+            entries.forEach { (name, content) ->
                 zip.putNextEntry(ZipEntry(name))
-                zip.write(text.toByteArray())
+                zip.write(content)
                 zip.closeEntry()
             }
         }
         return bytes.toByteArray()
     }
 
+    private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3)
+    private val pdf = "%PDF-1.7\n...".toByteArray()
+
     private fun read(
         bytes: ByteArray,
         maxBytes: Int = MAX_DATA_BYTES,
-    ) = readExportZip(ByteArrayInputStream(bytes), maxBytes)
+    ) = readExportZip(ByteArrayInputStream(bytes), maxBytes = maxBytes)
 
     @Test
     fun `written zip reads back`() {
@@ -57,5 +72,86 @@ class ExportZipTest {
     @Test
     fun `export file name carries the date`() {
         assertEquals("revlog-export-2026-12-01.zip", exportFileName(java.time.LocalDate.of(2026, 12, 1)))
+    }
+
+    @Test
+    fun `attachment files stream into the staging directory with their kind`() {
+        val source = temp.newFolder("source")
+        val photo = File(source, "a.jpg").apply { writeBytes(jpeg) }
+        val invoice = File(source, "b.pdf").apply { writeBytes(pdf) }
+        val out = ByteArrayOutputStream()
+        writeExportZip(out, "{}", mapOf("a.jpg" to photo, "b.pdf" to invoice))
+        val staging = temp.newFolder("staging")
+        assertEquals(
+            ZipContent.Data("{}", mapOf("a.jpg" to FileKind.Jpeg, "b.pdf" to FileKind.Pdf)),
+            readExportZip(ByteArrayInputStream(out.toByteArray()), staging),
+        )
+        assertArrayEquals(jpeg, File(staging, "a.jpg").readBytes())
+        assertArrayEquals(pdf, File(staging, "b.pdf").readBytes())
+    }
+
+    @Test
+    fun `a file of unknown content stages without a kind`() {
+        val staging = temp.newFolder()
+        assertEquals(
+            ZipContent.Data("{}", mapOf("a.jpg" to null)),
+            readExportZip(
+                ByteArrayInputStream(zipOf("attachments/a.jpg" to "<html>", DATA_ENTRY to "{}")),
+                staging,
+            ),
+        )
+    }
+
+    @Test
+    fun `names the app would not write and other directories are not staged`() {
+        val staging = temp.newFolder()
+        val zip =
+            zipOfBytes(
+                "attachments/../evil.jpg" to jpeg,
+                "attachments/sub/a.jpg" to jpeg,
+                "attachments/a.png" to jpeg,
+                "tracks/a.jpg" to jpeg,
+                DATA_ENTRY to "{}".toByteArray(),
+            )
+        assertEquals(ZipContent.Data("{}"), readExportZip(ByteArrayInputStream(zip), staging))
+        assertEquals(0, staging.listFiles()!!.size)
+        assertEquals(0, temp.root.listFiles()!!.count { it.name == "evil.jpg" })
+    }
+
+    @Test
+    fun `without a staging directory attachment files are skipped`() {
+        assertEquals(
+            ZipContent.Data("{}"),
+            read(
+                zipOfBytes(
+                    "attachments/a.jpg" to jpeg,
+                    DATA_ENTRY to "{}".toByteArray(),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `an empty, repeated or too large file is refused`() {
+        fun readStaged(
+            bytes: ByteArray,
+            maxFileBytes: Long = MAX_FILE_BYTES,
+        ) = readExportZip(ByteArrayInputStream(bytes), temp.newFolder(), maxFileBytes = maxFileBytes)
+        assertEquals(
+            ZipContent.BadFile("a.jpg"),
+            readStaged(zipOfBytes(DATA_ENTRY to "{}".toByteArray(), "attachments/a.jpg" to ByteArray(0))),
+        )
+        // ZipOutputStream refuses repeated names, so the second name is patched in the bytes
+        val repeated =
+            zipOfBytes("attachments/a.jpg" to jpeg, "attachments/b.jpg" to jpeg)
+                .toString(Charsets.ISO_8859_1)
+                .replace("attachments/b.jpg", "attachments/a.jpg")
+                .toByteArray(Charsets.ISO_8859_1)
+        assertEquals(ZipContent.BadFile("a.jpg"), readStaged(repeated))
+        assertEquals(ZipContent.BadFile("a.jpg"), readStaged(zipOfBytes("attachments/a.jpg" to jpeg), maxFileBytes = 6))
+        assertEquals(
+            ZipContent.Data("{}", mapOf("a.jpg" to FileKind.Jpeg)),
+            readStaged(zipOfBytes("attachments/a.jpg" to jpeg, DATA_ENTRY to "{}".toByteArray()), maxFileBytes = 7),
+        )
     }
 }

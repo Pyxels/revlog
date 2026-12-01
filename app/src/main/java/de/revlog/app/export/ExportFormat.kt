@@ -2,6 +2,7 @@ package de.revlog.app.export
 
 import de.revlog.app.costs.ExpenseCategory
 import de.revlog.app.data.AllData
+import de.revlog.app.data.Attachment
 import de.revlog.app.data.Expense
 import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.OdometerReading
@@ -30,7 +31,7 @@ import java.time.format.DateTimeParseException
  */
 
 /** The format this app writes. Files with a higher version are refused. */
-const val FORMAT_VERSION = 3
+const val FORMAT_VERSION = 4
 
 @Serializable
 data class ExportDocument(
@@ -46,6 +47,8 @@ data class ExportDocument(
     val fuelEntries: List<FuelEntryDto> = emptyList(),
     /** Since format 3. */
     val expenses: List<ExpenseDto> = emptyList(),
+    /** Since format 4. */
+    val attachments: List<AttachmentDto> = emptyList(),
 )
 
 @Serializable
@@ -74,6 +77,8 @@ data class VehicleDto(
     @Serializable(InstantSerializer::class) val archivedAt: Instant? = null,
     @Serializable(LocalDateSerializer::class) val saleDate: LocalDate? = null,
     val salePriceCents: Long? = null,
+    /** Since format 4: the photo's file name under `attachments/` in the zip. */
+    val photoFile: String? = null,
 )
 
 @Serializable
@@ -172,6 +177,21 @@ data class ExpenseDto(
     val notes: String? = null,
 )
 
+/**
+ * A photo or PDF of exactly one service entry, fill-up or expense (the other two owner ids are null). [file] names
+ * its entry under `attachments/` in the zip.
+ */
+@Serializable
+data class AttachmentDto(
+    val id: Long,
+    val serviceEntryId: Long? = null,
+    val fuelEntryId: Long? = null,
+    val expenseId: Long? = null,
+    val file: String,
+    val mimeType: String,
+    @Serializable(InstantSerializer::class) val createdAt: Instant,
+)
+
 /** Calendar dates as ISO-8601 `2026-12-01`. */
 object LocalDateSerializer : KSerializer<LocalDate> {
     override val descriptor = PrimitiveSerialDescriptor("revlog.LocalDate", PrimitiveKind.STRING)
@@ -220,6 +240,7 @@ fun AllData.toDocument(
             serviceEntries.sortedBy { it.id }.map { it.toDto(tasksByEntry[it.id].orEmpty().sorted()) },
         fuelEntries = fuelEntries.sortedBy { it.id }.map { it.toDto() },
         expenses = expenses.sortedBy { it.id }.map { it.toDto() },
+        attachments = attachments.sortedBy { it.id }.map { it.toDto() },
     )
 }
 
@@ -233,6 +254,7 @@ fun ExportDocument.toAllData(): AllData =
         serviceEntryTasks = serviceEntries.flatMap { entry -> entry.taskIds.map { ServiceEntryTask(entry.id, it) } },
         fuelEntries = fuelEntries.map { it.toEntity() },
         expenses = expenses.map { it.toEntity() },
+        attachments = attachments.map { it.toEntity() },
     )
 
 private fun Vehicle.toDto() =
@@ -255,6 +277,7 @@ private fun Vehicle.toDto() =
         archivedAt = archivedAt,
         saleDate = saleDate,
         salePriceCents = salePriceCents,
+        photoFile = photoFile,
     )
 
 private fun VehicleDto.toEntity() =
@@ -277,6 +300,7 @@ private fun VehicleDto.toEntity() =
         archivedAt = archivedAt,
         saleDate = saleDate,
         salePriceCents = salePriceCents,
+        photoFile = photoFile,
     )
 
 private fun OdometerReading.toDto() =
@@ -416,4 +440,26 @@ private fun ExpenseDto.toEntity() =
             },
         amountCents = amountCents,
         notes = notes,
+    )
+
+private fun Attachment.toDto() =
+    AttachmentDto(
+        id = id,
+        serviceEntryId = serviceEntryId,
+        fuelEntryId = fuelEntryId,
+        expenseId = expenseId,
+        file = file,
+        mimeType = mimeType,
+        createdAt = createdAt,
+    )
+
+private fun AttachmentDto.toEntity() =
+    Attachment(
+        id = id,
+        serviceEntryId = serviceEntryId,
+        fuelEntryId = fuelEntryId,
+        expenseId = expenseId,
+        file = file,
+        mimeType = mimeType,
+        createdAt = createdAt,
     )

@@ -1,7 +1,9 @@
 package de.revlog.app
 
 import android.content.Context
+import de.revlog.app.attachment.AttachmentStore
 import de.revlog.app.data.AppPreferences
+import de.revlog.app.data.AttachmentRepository
 import de.revlog.app.data.ExpenseRepository
 import de.revlog.app.data.FuelRepository
 import de.revlog.app.data.OdometerRepository
@@ -14,6 +16,7 @@ import de.revlog.app.notification.ReminderNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** App-wide dependencies, wired by hand (no DI framework). Created once in [RevlogApplication]. */
 class AppContainer(
@@ -23,13 +26,15 @@ class AppContainer(
 
     val vehicles = VehicleRepository(database.vehicleDao(), appContext::getString)
     val odometer = OdometerRepository(database.odometerReadingDao())
-    val service = ServiceRepository(database.serviceDao())
-    val fuel = FuelRepository(database.fuelDao())
-    val expenses = ExpenseRepository(database.expenseDao())
+    val attachments = AttachmentRepository(database, database.attachmentDao(), AttachmentStore(appContext))
+    val service = ServiceRepository(database.serviceDao(), attachments)
+    val fuel = FuelRepository(database.fuelDao(), attachments)
+    val expenses = ExpenseRepository(database.expenseDao(), attachments)
     val preferences = AppPreferences(appContext)
     val transfer =
         TransferRepository(
             database.transferDao(),
+            attachments,
             preferences,
             appContext.contentResolver,
             appVersion =
@@ -43,6 +48,19 @@ class AppContainer(
 
     /** Work that outlives every screen, such as the reminder check after a save. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Deletes what a crash or a closed form left in the attachment directory: files written before
+     * [startedAtMillis] that no record points to, unfinished camera captures and an abandoned import.
+     */
+    fun sweepAttachments(startedAtMillis: Long) {
+        appScope.launch { runCatching { attachments.sweep(startedAtMillis) } }
+    }
+
+    /** Drops the staged files of an export that was read but not imported; outlives the settings screen. */
+    fun discardStagedImport() {
+        appScope.launch { runCatching { transfer.discardStaged() } }
+    }
 
     /** Checks reminders now and after every change to the data a task status depends on. */
     fun watchReminders() {

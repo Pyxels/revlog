@@ -17,8 +17,9 @@ import androidx.room.TypeConverters
         TaskReminder::class,
         FuelEntry::class,
         Expense::class,
+        Attachment::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = StarterTasksMigration::class),
         // Adds task_reminder; empty, so the first check seeds every task silently
@@ -27,6 +28,8 @@ import androidx.room.TypeConverters
         AutoMigration(from = 3, to = 4),
         // Adds expense and vehicle.purchasePriceCents
         AutoMigration(from = 4, to = 5),
+        // Adds attachment and vehicle.photoFile
+        AutoMigration(from = 5, to = 6),
     ],
 )
 @TypeConverters(Converters::class)
@@ -44,6 +47,8 @@ abstract class RevlogDatabase : RoomDatabase() {
     abstract fun fuelDao(): FuelDao
 
     abstract fun expenseDao(): ExpenseDao
+
+    abstract fun attachmentDao(): AttachmentDao
 
     companion object {
         fun create(context: Context): RevlogDatabase =

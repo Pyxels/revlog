@@ -1,5 +1,6 @@
 package de.revlog.app.export
 
+import de.revlog.app.attachment.FileKind
 import de.revlog.app.data.AllData
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -14,7 +15,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** A kind of record in the export, named in import errors. */
-enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry, FuelEntry, Expense }
+enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry, FuelEntry, Expense, Attachment }
 
 /** Why a file cannot be imported. */
 sealed interface ImportError {
@@ -63,6 +64,18 @@ sealed interface ImportError {
     data class Inconsistent(
         val section: Section,
         val id: Long,
+    ) : ImportError
+
+    /** [section] [id] names the file [file], which is not under attachments/ in the zip. */
+    data class MissingFile(
+        val section: Section,
+        val id: Long,
+        val file: String,
+    ) : ImportError
+
+    /** The file [file] under attachments/ is empty, too large, in the zip twice or not what its record says. */
+    data class BadFile(
+        val file: String,
     ) : ImportError
 }
 
@@ -115,13 +128,33 @@ private val upgrades: Map<Int, (JsonObject) -> JsonObject> =
                     (vehicles?.let { mapOf("vehicles" to JsonArray(it)) } ?: emptyMap())
             JsonObject(document + added)
         },
+        // Format 4 adds attachments and the vehicle photo
+        3 to { document ->
+            require("attachments" !in document) { "Unexpected field attachments in format 3" }
+            val vehicles =
+                (document["vehicles"] as? JsonArray)?.map { vehicle ->
+                    require(vehicle is JsonObject) { "Vehicle is not an object" }
+                    require("photoFile" !in vehicle) { "Unexpected field photoFile in format 3" }
+                    JsonObject(vehicle + ("photoFile" to JsonNull))
+                }
+            val added =
+                mapOf("formatVersion" to JsonPrimitive(4), "attachments" to JsonArray(emptyList())) +
+                    (vehicles?.let { mapOf("vehicles" to JsonArray(it)) } ?: emptyMap())
+            JsonObject(document + added)
+        },
     )
 
 /** The data.json of an export. */
 fun encodeExport(document: ExportDocument): String = json.encodeToString(ExportDocument.serializer(), document)
 
-/** Reads, upgrades and validates a data.json without touching anything; the result is all or nothing. */
-fun parseExport(text: String): ParsedExport {
+/**
+ * Reads, upgrades and validates a data.json without touching anything; the result is all or nothing. [files] are
+ * the files under attachments/ in the zip with the kind their first bytes show.
+ */
+fun parseExport(
+    text: String,
+    files: Map<String, FileKind?> = emptyMap(),
+): ParsedExport {
     val document =
         try {
             val root = json.parseToJsonElement(text) as? JsonObject ?: return invalid(ImportError.NotAnExport)
@@ -159,6 +192,7 @@ fun parseExport(text: String): ParsedExport {
         }
     val (decoded, version) = document
     validate(decoded)?.let { return invalid(it) }
+    checkFiles(decoded, files)?.let { return invalid(it) }
     return ParsedExport.Valid(ImportPreview(version, decoded.appVersion, decoded.exportedAt, decoded.toAllData()))
 }
 
@@ -187,7 +221,8 @@ private fun Long?.isAmount() = this == null || this in 0..MAX_CENTS
 
 private fun VehicleDto.valuesFit() =
     name.isNotBlank() && purchaseDate.inRange() && archivedAt.inRange() && saleDate.inRange() &&
-        startOdometerKm.notNegative() && purchasePriceCents.isAmount() && salePriceCents.isAmount()
+        startOdometerKm.notNegative() && purchasePriceCents.isAmount() && salePriceCents.isAmount() &&
+        (photoFile == null || FileKind.ofName(photoFile) == FileKind.Jpeg)
 
 private fun OdometerReadingDto.valuesFit() = date.inRange() && km.notNegative()
 
@@ -201,6 +236,10 @@ private fun FuelEntryDto.valuesFit() = millilitres in 1..MAX_MILLILITRES && tota
 
 private fun ExpenseDto.valuesFit() = date.inRange() && amountCents.isAmount()
 
+private fun AttachmentDto.valuesFit() =
+    listOfNotNull(serviceEntryId, fuelEntryId, expenseId).size == 1 && createdAt.inRange() &&
+        FileKind.ofName(file)?.let { it.mimeType == mimeType } == true
+
 /** The first bad value, broken id or link of [document], or null when every record fits. */
 fun validate(document: ExportDocument): ImportError? {
     badId(Section.Vehicle, document.vehicles.map { it.id })?.let { return it }
@@ -209,6 +248,7 @@ fun validate(document: ExportDocument): ImportError? {
     badId(Section.ServiceEntry, document.serviceEntries.map { it.id })?.let { return it }
     badId(Section.FuelEntry, document.fuelEntries.map { it.id })?.let { return it }
     badId(Section.Expense, document.expenses.map { it.id })?.let { return it }
+    badId(Section.Attachment, document.attachments.map { it.id })?.let { return it }
 
     document.vehicles.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Vehicle, it.id) }
     document.odometerReadings.firstOrNull { !it.valuesFit() }?.let {
@@ -222,6 +262,9 @@ fun validate(document: ExportDocument): ImportError? {
     }
     document.fuelEntries.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.FuelEntry, it.id) }
     document.expenses.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Expense, it.id) }
+    document.attachments.firstOrNull { !it.valuesFit() }?.let {
+        return ImportError.BadValue(Section.Attachment, it.id)
+    }
 
     val vehicleIds = document.vehicles.mapTo(HashSet()) { it.id }
     val readings = document.odometerReadings.associateBy { it.id }
@@ -281,6 +324,57 @@ fun validate(document: ExportDocument): ImportError? {
     }
     document.expenses.forEach { expense ->
         missingVehicle(Section.Expense, expense.id, expense.vehicleId)?.let { return it }
+    }
+    val serviceEntryIds = document.serviceEntries.mapTo(HashSet()) { it.id }
+    val fuelEntryIds = document.fuelEntries.mapTo(HashSet()) { it.id }
+    val expenseIds = document.expenses.mapTo(HashSet()) { it.id }
+    // Every file belongs to one record: vehicle photos first, then attachments
+    val usedFiles = HashSet<String>()
+    document.vehicles.forEach { vehicle ->
+        if (vehicle.photoFile != null && !usedFiles.add(vehicle.photoFile)) {
+            return ImportError.Inconsistent(Section.Vehicle, vehicle.id)
+        }
+    }
+    document.attachments.forEach { attachment ->
+        val (target, targetId, present) =
+            when {
+                attachment.serviceEntryId != null -> {
+                    Triple(
+                        Section.ServiceEntry,
+                        attachment.serviceEntryId,
+                        attachment.serviceEntryId in serviceEntryIds,
+                    )
+                }
+
+                attachment.fuelEntryId != null -> {
+                    Triple(Section.FuelEntry, attachment.fuelEntryId, attachment.fuelEntryId in fuelEntryIds)
+                }
+
+                else -> {
+                    val expenseId = checkNotNull(attachment.expenseId)
+                    Triple(Section.Expense, expenseId, expenseId in expenseIds)
+                }
+            }
+        if (!present) return ImportError.MissingReference(Section.Attachment, attachment.id, target, targetId)
+        if (!usedFiles.add(attachment.file)) return ImportError.Inconsistent(Section.Attachment, attachment.id)
+    }
+    return null
+}
+
+/**
+ * The first file [document] names that [files] (the zip's attachments/ with the kind each one's first bytes show)
+ * lacks or that is not of the named kind; null when all are there. Files no record names are ignored.
+ */
+fun checkFiles(
+    document: ExportDocument,
+    files: Map<String, FileKind?>,
+): ImportError? {
+    val named =
+        document.vehicles.mapNotNull { vehicle -> vehicle.photoFile?.let { Triple(Section.Vehicle, vehicle.id, it) } } +
+            document.attachments.map { Triple(Section.Attachment, it.id, it.file) }
+    named.forEach { (section, id, file) ->
+        if (file !in files) return ImportError.MissingFile(section, id, file)
+        if (files[file] != FileKind.ofName(file)) return ImportError.BadFile(file)
     }
     return null
 }
