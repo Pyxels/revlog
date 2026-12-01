@@ -24,9 +24,9 @@ class AppContainer(
 ) {
     private val database = RevlogDatabase.create(appContext)
 
-    val vehicles = VehicleRepository(database.vehicleDao(), appContext::getString)
     val odometer = OdometerRepository(database.odometerReadingDao())
     val attachments = AttachmentRepository(database, database.attachmentDao(), AttachmentStore(appContext))
+    val vehicles = VehicleRepository(database.vehicleDao(), appContext::getString, attachments.files::delete)
     val service = ServiceRepository(database.serviceDao(), attachments)
     val fuel = FuelRepository(database.fuelDao(), attachments)
     val expenses = ExpenseRepository(database.expenseDao(), attachments)

@@ -34,9 +34,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
+import de.revlog.app.attachment.FileKind
 import de.revlog.app.format.formatDate
 import de.revlog.app.format.formatKm
 import de.revlog.app.service.TaskItem
+import de.revlog.app.ui.attachment.AttachmentTile
 import de.revlog.app.ui.components.OutlineButton
 import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.components.PanelDivider
@@ -220,36 +222,41 @@ private fun VehicleCard(
                 .semantics { if (card.isCurrent) stateDescription = currentLabel }
                 .padding(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(32.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = vehicle.name,
-                style = RevlogTheme.typography.cardTitle,
-                color = RevlogTheme.colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (card.isCurrent) {
-                CurrentBadge()
-            } else {
-                Icon(
-                    RevlogIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = RevlogTheme.colors.muted,
-                    modifier = Modifier.size(22.dp),
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            vehicle.photoFile?.let { AttachmentTile(it, FileKind.Jpeg, size = 56.dp) }
+            Column(Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = vehicle.name,
+                        style = RevlogTheme.typography.cardTitle,
+                        color = RevlogTheme.colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (card.isCurrent) {
+                        CurrentBadge()
+                    } else {
+                        Icon(
+                            RevlogIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = RevlogTheme.colors.muted,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = vehicleSubtitle(vehicle).uppercase(),
+                    style = RevlogTheme.typography.labelWide,
+                    color = RevlogTheme.colors.muted,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
-        Text(
-            text = vehicleSubtitle(vehicle).uppercase(),
-            style = RevlogTheme.typography.labelWide,
-            color = RevlogTheme.colors.muted,
-            modifier = Modifier.padding(top = 2.dp),
-        )
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
             verticalAlignment = Alignment.Bottom,

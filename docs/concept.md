@@ -13,6 +13,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 
 ### Vehicles
 - Name, type (motorcycle, car), make/model, year, plate, VIN, purchase date and price, starting odometer, optional photo.
+- The photo (camera or picker, one per vehicle) shows as a thumbnail on the garage card; the vehicle form sets, replaces or removes it. It is stored, exported and left out of cloud backup like attachments.
 - Both vehicles are assumed to be petrol/diesel. EVs are out of scope.
 - A sold or replaced vehicle is archived, not deleted: it leaves the garage and stops all reminders, keeps its full history, stays in exports, and can be viewed or restored from the archived vehicles in the garage. Optional sale date and price.
 

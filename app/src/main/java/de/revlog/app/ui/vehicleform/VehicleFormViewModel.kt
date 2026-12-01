@@ -12,6 +12,7 @@ import de.revlog.app.data.Vehicle
 import de.revlog.app.data.VehicleType
 import de.revlog.app.format.centsInputText
 import de.revlog.app.format.parseCents
+import de.revlog.app.ui.attachment.PhotoDraft
 import de.revlog.app.ui.components.trimmedOrNull
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -42,6 +43,10 @@ class VehicleFormViewModel(
     var showVin by mutableStateOf(false)
     var showPurchasePrice by mutableStateOf(false)
     var datePickerOpen by mutableStateOf(false)
+    var showPhoto by mutableStateOf(false)
+
+    /** The vehicle's photo; a new one is copied at once and replaces the stored one on save. */
+    val photo = PhotoDraft(container.attachments, viewModelScope)
 
     /** The vehicle being edited; null while loading and when adding. */
     var original by mutableStateOf<Vehicle?>(null)
@@ -78,6 +83,8 @@ class VehicleFormViewModel(
         showVin = vehicle.vin != null
         vehicle.purchasePriceCents?.let { purchasePrice.setTextAndPlaceCursorAtEnd(centsInputText(it)) }
         showPurchasePrice = vehicle.purchasePriceCents != null
+        photo.load(vehicle.photoFile)
+        showPhoto = vehicle.photoFile != null
     }
 
     fun hasError(field: VehicleField): Boolean =
@@ -110,11 +117,15 @@ class VehicleFormViewModel(
                 startOdometerKm = startOdometer.text.toString().toInt(),
             )
         viewModelScope.launch {
-            val id = container.vehicles.save(vehicle)
+            val id = container.vehicles.save(vehicle.copy(photoFile = photo.commit()))
             // A new vehicle becomes the current one
             if (vehicleId == null) container.preferences.setLastVehicleId(id)
             saved = true
         }
         return null
+    }
+
+    override fun onCleared() {
+        photo.discard()
     }
 }

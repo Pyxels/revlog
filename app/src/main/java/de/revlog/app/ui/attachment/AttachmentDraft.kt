@@ -152,3 +152,100 @@ private fun AddFailure.toDraftFailure() =
         AddFailure.TooLarge -> DraftFailure.TooLarge
         AddFailure.Unreadable -> DraftFailure.Unreadable
     }
+
+/**
+ * The photo of a vehicle form: the stored one, a new one, or none. A new photo is copied (downscaled) at once and
+ * replaces the stored one on save, which deletes the old file; a form closed without saving deletes the files it
+ * added ([discard]).
+ */
+class PhotoDraft(
+    private val repository: AttachmentRepository,
+    private val scope: CoroutineScope,
+) {
+    var file by mutableStateOf<String?>(null)
+        private set
+
+    var failure by mutableStateOf<DraftFailure?>(null)
+        private set
+
+    var adding by mutableStateOf(false)
+        private set
+
+    private val added = mutableSetOf<String>()
+    private var job: Job? = null
+    private var capture: File? = null
+    private var committed = false
+
+    /** Starts from the stored photo [stored]. */
+    fun load(stored: String?) {
+        if (file == null) file = stored
+    }
+
+    fun newCapture(): Uri {
+        val (target, uri) = repository.files.newCapture()
+        capture = target
+        return uri
+    }
+
+    fun captured(success: Boolean) {
+        val target = capture ?: return
+        capture = null
+        if (success) {
+            set { repository.files.addCapture(target) }
+        } else {
+            scope.launch { target.delete() }
+        }
+    }
+
+    fun pick(uri: Uri) = set { repository.files.addImage(uri) }
+
+    fun noApp() {
+        capture?.delete()
+        capture = null
+        failure = DraftFailure.NoApp
+    }
+
+    private fun set(store: suspend () -> AddResult) {
+        failure = null
+        adding = true
+        val previous = job
+        job =
+            scope.launch {
+                previous?.join()
+                try {
+                    when (val result = store()) {
+                        is AddResult.Added -> replace(result.file)
+                        is AddResult.Failed -> failure = result.failure.toDraftFailure()
+                    }
+                } finally {
+                    adding = false
+                }
+            }
+    }
+
+    private fun replace(new: String?) {
+        val old = file
+        file = new
+        new?.let(added::add)
+        // A photo added in this form and replaced again is not needed by anything
+        if (old != null && old in added) {
+            added -= old
+            scope.launch { repository.files.delete(listOf(old)) }
+        }
+    }
+
+    fun remove() = replace(null)
+
+    /** The photo to save; waits for one still being copied. From now on [discard] keeps the added file. */
+    suspend fun commit(): String? {
+        job?.join()
+        committed = true
+        return file
+    }
+
+    fun discard() {
+        if (committed) return
+        capture?.delete()
+        repository.discard(added.toList())
+    }
+}
