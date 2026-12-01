@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 
 class ServiceRepository(
     private val dao: ServiceDao,
+    private val attachments: AttachmentRepository,
 ) {
     /** The vehicle's tasks in the order they were added. */
     fun observeTasks(vehicleId: Long): Flow<List<ServiceTask>> = dao.observeTasks(vehicleId)
@@ -31,20 +32,29 @@ class ServiceRepository(
     suspend fun getEntry(id: Long): ServiceEntryDetails? = dao.getEntry(id)
 
     /**
-     * Inserts a new entry ([ServiceEntry.id] 0) together with its [reading], or updates both. The reading of an
-     * edited entry keeps its id, so it keeps its place among readings of the same date.
+     * Inserts a new entry ([ServiceEntry.id] 0) together with its [reading], or updates both, and applies
+     * [attachmentChanges]; returns the entry id. The reading of an edited entry keeps its id, so it keeps its place
+     * among readings of the same date.
      */
     suspend fun saveEntry(
         entry: ServiceEntry,
         reading: OdometerReading,
         taskIds: Set<Long>,
-    ) {
-        if (entry.id == 0L) {
-            dao.addEntry(reading, entry, taskIds)
-        } else {
-            dao.changeEntry(reading.copy(id = entry.readingId), entry, taskIds)
-        }
-    }
+        attachmentChanges: AttachmentChanges = AttachmentChanges.None,
+    ): Long =
+        attachments
+            .saveWith(attachmentChanges) {
+                val id =
+                    if (entry.id == 0L) {
+                        dao.addEntry(reading, entry, taskIds)
+                    } else {
+                        dao.changeEntry(reading.copy(id = entry.readingId), entry, taskIds)
+                        entry.id
+                    }
+                AttachmentOwner.Service(id)
+            }.id
 
-    suspend fun deleteEntry(entry: ServiceEntry) = dao.removeEntry(entry)
+    /** Deletes the entry with its reading and its attachments. */
+    suspend fun deleteEntry(entry: ServiceEntry) =
+        attachments.deleteWith(AttachmentOwner.Service(entry.id)) { dao.removeEntry(entry) }
 }

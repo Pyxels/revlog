@@ -29,8 +29,14 @@ abstract class TransferDao {
     @Query("SELECT * FROM expense ORDER BY id")
     protected abstract suspend fun expenses(): List<Expense>
 
+    @Query("SELECT * FROM attachment ORDER BY id")
+    protected abstract suspend fun attachments(): List<Attachment>
+
     @Query("DELETE FROM task_reminder")
     protected abstract suspend fun deleteTaskReminders()
+
+    @Query("DELETE FROM attachment")
+    protected abstract suspend fun deleteAttachments()
 
     @Query("DELETE FROM expense")
     protected abstract suspend fun deleteExpenses()
@@ -74,6 +80,9 @@ abstract class TransferDao {
     @Insert
     protected abstract suspend fun insertExpenses(expenses: List<Expense>)
 
+    @Insert
+    protected abstract suspend fun insertAttachments(attachments: List<Attachment>)
+
     /** A consistent snapshot of every table. */
     @Transaction
     open suspend fun readAll(): AllData =
@@ -85,6 +94,7 @@ abstract class TransferDao {
             serviceEntryTasks = serviceEntryTasks(),
             fuelEntries = fuelEntries(),
             expenses = expenses(),
+            attachments = attachments(),
         )
 
     /**
@@ -94,6 +104,7 @@ abstract class TransferDao {
     @Transaction
     open suspend fun replaceAll(data: AllData) {
         deleteTaskReminders()
+        deleteAttachments()
         deleteExpenses()
         deleteFuelEntries()
         deleteServiceEntryTasks()
@@ -108,5 +119,6 @@ abstract class TransferDao {
         insertServiceEntryTasks(data.serviceEntryTasks)
         insertFuelEntries(data.fuelEntries)
         insertExpenses(data.expenses)
+        insertAttachments(data.attachments)
     }
 }

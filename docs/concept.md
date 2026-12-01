@@ -57,13 +57,14 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 
 ### Attachments
 - Photos (camera or picker) and PDFs on service entries, fill-ups and expenses, e.g. receipts and workshop invoices.
-- Stored in app-private storage, viewed in-app or opened with the system viewer.
+- Stored in app-private storage under generated names, viewed in-app or opened with the system viewer. Photos are downscaled to 2048 px on the long edge and stored as JPEG (quality 85, metadata such as location dropped); PDFs are kept as they are, up to 32 MB.
+- Deleting an entry deletes its attachments. They are in the export, but not in Android cloud backup (its 25 MB quota would stop the whole backup); device-to-device transfer keeps them.
 
 ### Export and import
-- Manual only, from settings. Export writes `revlog-export-YYYY-MM-DD.zip` through the system file picker: `data.json` at the root, `attachments/` and `tracks/` beside it once those exist.
+- Manual only, from settings. Export writes `revlog-export-YYYY-MM-DD.zip` through the system file picker: `data.json` at the root, the files of attachments and vehicle photos in `attachments/` beside it, and `tracks/` once rides exist.
 - `data.json` holds every record, archived vehicles included, with its original id, so links survive. App settings and the reminder notification state are not exported; the state is rebuilt silently after an import. Dates are ISO-8601, money integer cents, enums lowercase names.
 - The format carries a `formatVersion`. Older versions are upgraded on import; a newer version is refused with a message.
-- Import reads and checks the whole file first (version, required fields, ids, links). A broken file is refused and nothing changes. A valid one shows a summary (export date, counts per kind), and after an explicit confirmation replaces all app data in one transaction. The app then shows the first vehicle of the imported garage.
+- Import reads and checks the whole file first (version, required fields, ids, links, and that every file the data names is in `attachments/` and of its type). A broken file is refused and nothing changes. A valid one shows a summary (export date, counts per kind), and after an explicit confirmation replaces all app data in one transaction. The app then shows the first vehicle of the imported garage.
 
 ## Screens
 
@@ -103,7 +104,7 @@ Each vehicle has five bottom tabs:
 
 | Entity | Key fields |
 | --- | --- |
-| `Vehicle` | name, type, make, model, year, plate, vin, purchaseDate, purchasePrice?, startOdometer, archivedAt?, saleDate?, salePrice? |
+| `Vehicle` | name, type, make, model, year, plate, vin, purchaseDate, purchasePrice?, startOdometer, archivedAt?, saleDate?, salePrice?, photo? |
 | `OdometerReading` | vehicle, date, km, source (manual, fuel, service, ride) |
 | `ServiceTask` | vehicle, name, intervalKm?, intervalMonths?, warnKm?, warnDays?, notes |
 | `ServiceEntry` | vehicle, reading (its date and km), cost?, diy, workshop?, notes, tasks (n:m to `ServiceTask`) |
@@ -111,7 +112,7 @@ Each vehicle has five bottom tabs:
 | `Expense` | vehicle, date, category, amount, notes? (no reading) |
 | `Ride` | vehicle, start, end, distance, movingTime, stats, title, notes |
 | `TrackPoint` | ride, time, lat, lon, elevation, speed (simplified track only) |
-| `Attachment` | owner (service, fuel or expense entry), file name, mime type |
+| `Attachment` | owner (exactly one service entry, fill-up or expense), file name, mime type, createdAt |
 
 A service or fuel entry points to its `OdometerReading` (source service or fuel), which holds the date and km; editing or deleting the entry does the same to the reading.
 

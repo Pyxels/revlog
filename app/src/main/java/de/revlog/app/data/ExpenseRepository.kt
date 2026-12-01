@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 
 class ExpenseRepository(
     private val dao: ExpenseDao,
+    private val attachments: AttachmentRepository,
 ) {
     fun observeForVehicle(vehicleId: Long): Flow<List<Expense>> = dao.observeForVehicle(vehicleId)
 
@@ -11,14 +12,24 @@ class ExpenseRepository(
 
     suspend fun get(id: Long): Expense? = dao.get(id)
 
-    /** Inserts a new expense ([Expense.id] 0) or updates one; returns its id. */
-    suspend fun save(expense: Expense): Long =
-        if (expense.id == 0L) {
-            dao.insert(expense)
-        } else {
-            dao.update(expense)
-            expense.id
-        }
+    /** Inserts a new expense ([Expense.id] 0) or updates one, and applies [attachmentChanges]; returns its id. */
+    suspend fun save(
+        expense: Expense,
+        attachmentChanges: AttachmentChanges = AttachmentChanges.None,
+    ): Long =
+        attachments
+            .saveWith(attachmentChanges) {
+                val id =
+                    if (expense.id == 0L) {
+                        dao.insert(expense)
+                    } else {
+                        dao.update(expense)
+                        expense.id
+                    }
+                AttachmentOwner.Expense(id)
+            }.id
 
-    suspend fun delete(expense: Expense) = dao.delete(expense)
+    /** Deletes the expense and its attachments. */
+    suspend fun delete(expense: Expense) =
+        attachments.deleteWith(AttachmentOwner.Expense(expense.id)) { dao.delete(expense) }
 }

@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android backup (cloud, when the user enables it in system settings, and device-to-device) keeps the default: everything. -->
-<!-- Attachments must be excluded from cloud-backup once they exist, or the 25 MB quota stops the whole backup. -->
+<!-- Android backup: cloud (when the user enables it in system settings) and device-to-device transfer. -->
+<!-- Cloud backup leaves out attachment and photo files, or the 25 MB quota would stop the whole backup; -->
+<!-- the export carries them. Device transfer takes everything but an unfinished import. -->
 <data-extraction-rules>
-    <cloud-backup />
-    <device-transfer />
+    <cloud-backup>
+        <exclude domain="file" path="attachments/" />
+        <exclude domain="file" path="import-staging/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="import-staging/" />
+    </device-transfer>
 </data-extraction-rules>

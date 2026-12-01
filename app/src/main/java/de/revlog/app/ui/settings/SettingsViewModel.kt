@@ -28,6 +28,7 @@ data class TransferCounts(
     val serviceEntries: Int,
     val fuelEntries: Int,
     val expenses: Int,
+    val attachments: Int,
 )
 
 fun AllData.counts() =
@@ -38,6 +39,7 @@ fun AllData.counts() =
         serviceEntries.size,
         fuelEntries.size,
         expenses.size,
+        attachments.size + vehicles.count { it.photoFile != null },
     )
 
 /** Export and import progress, shown below the settings rows. */
@@ -169,7 +171,15 @@ class SettingsViewModel(
     }
 
     fun cancelImport() {
-        if (state is TransferState.Confirm) state = TransferState.Idle
+        if (state is TransferState.Confirm) {
+            state = TransferState.Idle
+            container.discardStagedImport()
+        }
+    }
+
+    override fun onCleared() {
+        // A read export that was never confirmed leaves its staged files
+        if (state is TransferState.Confirm) container.discardStagedImport()
     }
 
     /** The system file picker could not be opened. */

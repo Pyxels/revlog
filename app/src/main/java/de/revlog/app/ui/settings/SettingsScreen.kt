@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
+import de.revlog.app.attachment.MAX_FILE_BYTES
 import de.revlog.app.export.ImportError
 import de.revlog.app.export.ImportPreview
 import de.revlog.app.export.MAX_DATA_BYTES
@@ -351,6 +352,7 @@ private fun ConfirmImport(
             FactRow(stringResource(R.string.import_entries), counts.serviceEntries.toString(), numeric = true)
             FactRow(stringResource(R.string.import_fuel_entries), counts.fuelEntries.toString(), numeric = true)
             FactRow(stringResource(R.string.import_expenses), counts.expenses.toString(), numeric = true)
+            FactRow(stringResource(R.string.import_attachments), counts.attachments.toString(), numeric = true)
             Text(
                 text = stringResource(R.string.import_confirm_text),
                 style = RevlogTheme.typography.bodyLong,
@@ -377,6 +379,7 @@ private fun countsText(counts: TransferCounts): String =
         pluralStringResource(R.plurals.transfer_count_entries, counts.serviceEntries, counts.serviceEntries),
         pluralStringResource(R.plurals.transfer_count_fuel_entries, counts.fuelEntries, counts.fuelEntries),
         pluralStringResource(R.plurals.transfer_count_expenses, counts.expenses, counts.expenses),
+        pluralStringResource(R.plurals.transfer_count_attachments, counts.attachments, counts.attachments),
     ).joinToString(", ")
 
 @Composable
@@ -427,6 +430,14 @@ private fun importErrorText(error: ImportError?): String =
         is ImportError.Inconsistent -> {
             stringResource(R.string.import_error_inconsistent, sectionName(error.section), error.id)
         }
+
+        is ImportError.MissingFile -> {
+            stringResource(R.string.import_error_missing_file, sectionName(error.section), error.id, error.file)
+        }
+
+        is ImportError.BadFile -> {
+            stringResource(R.string.import_error_bad_file, error.file, "${MAX_FILE_BYTES / (1024 * 1024)} MB")
+        }
     }
 
 @Composable
@@ -439,5 +450,6 @@ private fun sectionName(section: Section): String =
             Section.ServiceEntry -> R.string.section_service_entry
             Section.FuelEntry -> R.string.section_fuel_entry
             Section.Expense -> R.string.section_expense
+            Section.Attachment -> R.string.section_attachment
         },
     )
