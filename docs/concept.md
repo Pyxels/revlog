@@ -106,6 +106,7 @@ Each vehicle has five bottom tabs:
 - **Timeline**: an "add entry" button on the list opens a picker of the four kinds plus an odometer reading, or the matching form directly when a filter is active. Month headings carry a total for the active filter.
 - **Ride recording**: trip distance is the dominant readout, since the vehicle already shows speed. Stopping needs a 2 second press and hold. Leaving the screen keeps recording; the ongoing notification and a banner on the overview and the Rides tab lead back. States are recording, paused (manual) and auto-paused (standing still), each with a text label.
 - **Stats**: one year at a time with a previous and next control. Consumption is a line with a dot per fill-up, spaced evenly by fill-up, on a shortened value range, with the average as a labelled reference line and the lowest and highest point labelled directly. Costs by category are rows with the amount as text and a bar showing that category's share of the year's total. One accent colour, no legends.
+- **Scrubbing charts**: a horizontal drag or a resting press on a chart shows a guide line at the nearest point, marks it and shows a small tooltip with its values; releasing hides it (no pinning). Vertical drags scroll the page.
 - **Entry detail**: facts as label and value rows, notes as a full-width block, an empty optional field reads "Not recorded" and is filled through edit; attachments as thumbnails below. Edit and delete sit behind the "more" button; an expense adds duplicate there.
 
 ## Data model (sketch)

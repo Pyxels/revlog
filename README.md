@@ -23,7 +23,7 @@ Tap the vehicle name in the header to switch vehicles or reach Settings.
 - **Service**: log what was done (one or more tasks), at which odometer, with cost and workshop or DIY. Logging a task resets its reminder.
 - **Expense**: insurance, tax, parts, gear, parking and other costs. "Duplicate" in an expense's menu copies it with today's date, handy for yearly costs.
 - **Timeline**: every entry of the vehicle (rides included) by month, filterable by kind, with a monthly total.
-- **Stats**: one year at a time: total cost, cost per km, consumption chart, costs by category, and the total cost of ownership over all years.
+- **Stats**: one year at a time: total cost, cost per km, consumption chart, costs by category, and the total cost of ownership over all years. Drag sideways across the consumption chart (or press and hold) to read each fill-up's date, consumption and km.
 
 **Receipts**: "Add receipt" at the bottom of the fill-up, service and expense forms takes a photo, picks one from your gallery or picks a PDF (a workshop invoice, say); an entry can have several. They show as thumbnails on the entry: a photo opens full screen, a PDF in your PDF app. Photos are stored downscaled (2048 px on the long edge, location data removed), PDFs as they are. Files live in revlog's private storage, and deleting the entry deletes them. A vehicle can also have a photo, set in its form and shown in the garage.
 

@@ -26,6 +26,8 @@ data class RevlogColors(
     val overdue: Color,
     /** Progress bar fill of a task that is ok. */
     val okBar: Color,
+    /** The vertical guide line and the marked point while a chart or track is scrubbed. */
+    val guide: Color,
 )
 
 internal val InstrumentColors =
@@ -40,4 +42,5 @@ internal val InstrumentColors =
         onAccent = Color(0xFF0E0F11),
         overdue = Color(0xFFFF6B5A),
         okBar = Color(0xFF6F7780),
+        guide = Color(0xFFC4C8CC),
     )

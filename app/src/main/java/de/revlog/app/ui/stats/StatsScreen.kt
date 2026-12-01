@@ -54,6 +54,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
+import de.revlog.app.chart.nearestIndex
 import de.revlog.app.costs.CategoryCost
 import de.revlog.app.costs.CostCategory
 import de.revlog.app.costs.CostSummary
@@ -61,13 +62,21 @@ import de.revlog.app.data.VehicleType
 import de.revlog.app.format.formatCents
 import de.revlog.app.format.formatConsumption
 import de.revlog.app.format.formatCostPerKm
+import de.revlog.app.format.formatDate
 import de.revlog.app.format.formatKm
 import de.revlog.app.format.formatMonthShort
 import de.revlog.app.format.formatPricePerLitre
 import de.revlog.app.fuel.Segment
 import de.revlog.app.stats.consumptionChart
+import de.revlog.app.ui.components.DrawnXs
 import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.components.Placeholder
+import de.revlog.app.ui.components.ScrubPosition
+import de.revlog.app.ui.components.drawScrubGuide
+import de.revlog.app.ui.components.drawScrubPoint
+import de.revlog.app.ui.components.drawScrubTooltip
+import de.revlog.app.ui.components.scrubStyle
+import de.revlog.app.ui.components.scrubbable
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 import java.time.LocalDate
@@ -509,6 +518,7 @@ private fun SectionNote(text: String) {
 /**
  * Consumption per fill-up: a line with a dot per fill-up, spaced evenly, on a shortened value range; the average
  * as a labelled reference line, the lowest and highest point labelled directly, the first and last month below.
+ * Scrubbing marks the nearest fill-up with a guide line and a tooltip (date, consumption, km of the stretch).
  */
 @Composable
 private fun ConsumptionChart(
@@ -550,6 +560,20 @@ private fun ConsumptionChart(
                 formatConsumption(values[it]),
             )
         }
+    val scrubStyle = scrubStyle()
+    val tooltips =
+        segments.map {
+            scrubStyle.tooltip(
+                formatDate(it.closing.date),
+                listOf(
+                    stringResource(R.string.consumption_value, formatConsumption(it.consumption)),
+                    stringResource(R.string.km_value, formatKm(it.distanceKm)),
+                ),
+            )
+        }
+    val scrub = remember(segments) { ScrubPosition() }
+    // Where the last frame drew the points, for the scrub to snap to
+    val drawn = remember { DrawnXs() }
     val firstMonth = formatMonthShort(segments.first().closing.date).uppercase()
     val lastMonth = formatMonthShort(segments.last().closing.date).uppercase()
     val description =
@@ -571,7 +595,11 @@ private fun ConsumptionChart(
                 .clearAndSetSemantics {
                     contentDescription = description
                     role = Role.Image
-                },
+                }.scrubbable(
+                    key = scrub,
+                    onScrub = { at -> scrub.index = nearestIndex(drawn.xs, at.x.toDouble()).takeIf { it >= 0 } },
+                    onRelease = { scrub.index = null },
+                ),
     ) {
         val gap = 8.dp.toPx()
         val dot = 5.dp.toPx()
@@ -596,6 +624,7 @@ private fun ConsumptionChart(
         }
         // The line and a dot per fill-up
         val points = chart.xs.indices.map { Offset(x(chart.xs[it]), y(chart.ys[it])) }
+        drawn.xs = DoubleArray(points.size) { points[it].x.toDouble() }
         if (points.size > 1) {
             val path =
                 Path().apply {
@@ -639,6 +668,13 @@ private fun ConsumptionChart(
                     size.width - lastLayout.size.width,
                 )
             drawText(lastLayout, topLeft = Offset(left, monthTop))
+        }
+        // The scrubbed fill-up: guide line through the plot, its dot marked, the tooltip at the top
+        scrub.index?.takeIf { it in points.indices }?.let { i ->
+            val point = points[i]
+            drawScrubGuide(scrubStyle, point.x, 0f, monthTop)
+            drawScrubPoint(scrubStyle, point, colors.panel)
+            drawScrubTooltip(scrubStyle, measurer, tooltips[i], point.x, 0f)
         }
     }
 }
