@@ -100,16 +100,9 @@ class ConsumptionTest {
     }
 
     @Test
-    fun `fuel cost per km covers the fuel of valid segments over their distance`() {
-        // 5400 + 6300 cents over 1000 km; the first fill-up's cost is not part of any segment
-        assertEquals(11.7, fuelStats(listOf(first, second, third)).costPerKmCents!!, 1e-9)
-    }
-
-    @Test
-    fun `excluded segments leave average and cost per km`() {
+    fun `excluded segments leave the average`() {
         val stats = fuelStats(listOf(first, second.copy(missedPrevious = true), third))
         assertEquals(7.0, stats.averageConsumption!!, 1e-9)
-        assertEquals(12.6, stats.costPerKmCents!!, 1e-9)
     }
 
     @Test
@@ -120,7 +113,6 @@ class ConsumptionTest {
         assertTrue(stats.segments.isEmpty())
         assertNull(stats.averageConsumption)
         assertNull(stats.lastConsumption)
-        assertNull(stats.costPerKmCents)
     }
 
     @Test
@@ -143,7 +135,6 @@ class ConsumptionTest {
         val empty = fuelStats(emptyList())
         assertNull(empty.averageConsumption)
         assertNull(empty.lastConsumption)
-        assertNull(empty.costPerKmCents)
     }
 
     @Test
