@@ -8,6 +8,8 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+## 0.2.0
+
 - An archived vehicle's history starts with its total cost of ownership, sale price included.
 - Fill-ups, services and expenses can carry receipts: photos from the camera or gallery, or PDFs.
 - A vehicle can have a photo, shown on its card in the garage.

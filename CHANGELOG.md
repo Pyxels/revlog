@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.2.0](https://github.com/Pyxels/revlog/compare/v0.1.0...v0.2.0) (2026-12-01)
+
+
+### Features
+
+* **app:** turn off android cloud backup ([3dcc1a2](https://github.com/Pyxels/revlog/commit/3dcc1a20a6680401473acc4f4558a39f6de2d397))
+* **attachments:** add, view and remove receipts on service entries, fill-ups and expenses ([6edcfc1](https://github.com/Pyxels/revlog/commit/6edcfc1617c5a1f634e3be69fa0f7620453dda50))
+* **attachments:** store attachments and vehicle photos with export format 4 ([10e4298](https://github.com/Pyxels/revlog/commit/10e429844f5eebfe074b840ce8745e02ab58a87a))
+* **costs:** show the total cost of ownership on an archived vehicle's history ([525ce98](https://github.com/Pyxels/revlog/commit/525ce98480af14e401f6a0a08cfa6ffffd4adffb))
+* **feedback:** add feedback mode with screen pictures, markup and reports saved as one zip ([7b0ed5d](https://github.com/Pyxels/revlog/commit/7b0ed5d4a2a8da77bd01909e2624c17a3ea1874f))
+* **ride:** elevation and speed graphs on the ride detail, scrubbed together with the track ([2ff3626](https://github.com/Pyxels/revlog/commit/2ff362623d7ac61bd40082d49991a89d5d42a82c))
+* **ride:** record gps rides with live screen, ride detail, manual rides and export format 5 ([ca04305](https://github.com/Pyxels/revlog/commit/ca043059b4379730a9ca6fef3458841b585e0567))
+* **stats:** scrub the consumption chart for each fill-up's date, consumption and km ([bee92d0](https://github.com/Pyxels/revlog/commit/bee92d0ad0ae3d0ec6487b9d3512dcaf90be5e13))
+* **vehicle:** add an optional photo on the vehicle form and garage card ([88d6894](https://github.com/Pyxels/revlog/commit/88d68947f4aa13a1fb37ebe456d984adc23e4836))
+* **vehicle:** ask a new car for a seasonal tyre change and skip its starter task when off ([72a28e2](https://github.com/Pyxels/revlog/commit/72a28e25968354d38f8062f3c68b8b1f3f63f87d))
+* **whats-new:** show the notes of new versions on the overview and in settings, about ([2330d46](https://github.com/Pyxels/revlog/commit/2330d467bbab5a8a1388d80a22a01f53da485692))
+
+
+### Bug Fixes
+
+* **attachments:** keep camera captures across process death and freeze picks once saving starts ([1ca93fd](https://github.com/Pyxels/revlog/commit/1ca93fd04296cc318ac596489c49680b777cd2de))
+* **expense:** open the copy's detail after saving a duplicate ([8915eff](https://github.com/Pyxels/revlog/commit/8915eff68acc69971a68fb8e616a6d97673905bf))
+* **export:** refuse a manual ride with an odometer reading ([07e4c75](https://github.com/Pyxels/revlog/commit/07e4c757d55c4206fe63ae532da9c868bd3fdd26))
+* **feedback:** fit markup strokes to the drawing area's size at each gesture ([08713d3](https://github.com/Pyxels/revlog/commit/08713d3a7ca547e16c4ec40fff1a33def78354da))
+* **feedback:** keep marks saved as the report page closes and never pair a marked picture with other marks ([1c3fc10](https://github.com/Pyxels/revlog/commit/1c3fc10c707341301e8817aec935f914457cde10))
+* **feedback:** record the current screen when feedback mode switches on ([bfd7760](https://github.com/Pyxels/revlog/commit/bfd7760772a1b17fd27f037421efb683cabf9303))
+* **import:** stage only the files data.json names, cap them and always clean the staging up ([1ae06e7](https://github.com/Pyxels/revlog/commit/1ae06e7661ed5a517e2291ae5ac3bfc0161cf6f6))
+* **ride:** keep a track scrub on its leg at a turnaround and hit-test without allocating ([3c5eb33](https://github.com/Pyxels/revlog/commit/3c5eb330f668e6228ec115f0974d2b32331ae719))
+* **ride:** pause the recording when its service cannot start ([1efaf97](https://github.com/Pyxels/revlog/commit/1efaf974c71a5be6aa27c99d926c95f4eecabee1))
+* **ride:** save a finished ride once and only for its vehicle, no ride start during an import ([68d149c](https://github.com/Pyxels/revlog/commit/68d149c95b855f85a9266316d6b6fdebb7dc760b))
+* **settings:** say no notes yet on an empty about list and tidy the feedback switch summary ([bb791ea](https://github.com/Pyxels/revlog/commit/bb791eab5c69eb82296e293faad9f8c9e119811b))
+* **timeline:** let filter chips take their own width and scroll so no label clips ([61d86e7](https://github.com/Pyxels/revlog/commit/61d86e7b155772b91feb1ac3b5e448057eb2cdc7))
+
+
+### Performance Improvements
+
+* **chart:** draw scrub overlays apart from the static charts and clear a scrub only from the gesture that set it ([72ffbc8](https://github.com/Pyxels/revlog/commit/72ffbc86588ce8d02a1b5b6016fe6129b50daa5c))
+* **ride:** keep the lowest and highest graph value with the ride profile ([daf573f](https://github.com/Pyxels/revlog/commit/daf573f753b3f8a29242444e06ea50d9c711bdec))
+
 ## 0.1.0 (2026-12-01)
 
 
