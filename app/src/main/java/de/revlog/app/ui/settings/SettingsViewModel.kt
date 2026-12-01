@@ -16,6 +16,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,6 +88,20 @@ class SettingsViewModel(
 ) : ViewModel() {
     /** The app's version name, for the About row. */
     val appVersion: String = container.appVersion
+
+    /** Whether feedback mode is on; null until loaded. */
+    val feedbackMode: StateFlow<Boolean?> =
+        container.preferences.feedbackMode.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** How many feedback reports are stored; null until read. */
+    val reportCount: StateFlow<Int?> =
+        container.feedbackReports.reports
+            .map { it.size }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setFeedbackMode(enabled: Boolean) {
+        viewModelScope.launch { container.preferences.setFeedbackMode(enabled) }
+    }
 
     /** Whether reminder notifications are on; null until loaded. */
     val remindersEnabled: StateFlow<Boolean?> =

@@ -64,6 +64,8 @@ import de.revlog.app.recording.RideRecordingService
 import de.revlog.app.recording.RideStatus
 import de.revlog.app.ride.MAX_ACCURACY_METRES
 import de.revlog.app.ui.components.RevlogIconButton
+import de.revlog.app.ui.feedback.FeedbackButton
+import de.revlog.app.ui.feedback.feedbackButtonShown
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 import kotlinx.coroutines.delay
@@ -175,7 +177,11 @@ private fun LiveHeader(
     onHide: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(56.dp).padding(start = 4.dp, end = 16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(start = 4.dp, end = if (feedbackButtonShown()) 4.dp else 16.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -199,6 +205,7 @@ private fun LiveHeader(
             style = RevlogTheme.typography.labelWide,
             color = RevlogTheme.colors.muted,
         )
+        FeedbackButton()
     }
 }
 

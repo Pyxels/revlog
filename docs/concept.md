@@ -80,6 +80,12 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - After an update the overview shows a "What's new" card with the notes of every version since the last one seen, newest first; OK puts it away for good. A fresh install counts its version as seen. The last seen version is an app setting: not exported, and an import leaves it.
 - Settings, About shows the app version and every version's notes, newest first.
 
+### Feedback mode
+- A switch in Settings, off by default. While on, every screen's header has a Feedback button as its last button on the right (never beside the back arrow).
+- The tap takes a picture of the app's own window at that moment (no permission, nothing outside the app), then a sheet asks for the kind (bug, idea, other), the words and whether to include the picture (on). "Mark up the picture" opens it full screen: a finger draws in the markup ink, with Undo, Clear, Cancel and Done. Back or a tap outside hides the sheet and keeps what was entered; Cancel or Save clears it, and the next tap takes a new picture.
+- A report keeps the kind, the words, the screen, the last 50 screen changes and actions (tabs, data changes by table, app shown or hidden; never anything typed), the app and Android version, the device, the screen size, the time, and the picture as taken plus the marked one. No copy of the data.
+- Reports live in app-private storage apart from the data: not exported, and an import leaves them. Settings, Feedback, Reports lists them newest first (picture, time, kind and screen, start of the words); a report's page changes its words and marks or deletes it. "Save all" writes one zip through the system file picker (`reports.json` and the pictures), "Delete all" asks inline first.
+
 ## Screens
 
 The app opens directly on the dashboard of the vehicle used last; with an empty garage it opens on the garage. Tapping the vehicle name in the header opens the vehicle switcher (the garage): a card per vehicle with odometer and most urgent reminder, plus adding a vehicle and settings.
@@ -92,7 +98,7 @@ Each vehicle has five bottom tabs:
 4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category. Below the year, the total cost of ownership over all years.
 5. **Rides**: ride list by month with the distance per month, ride detail with track and stats, live recording screen; "add ride" records one or enters one by hand.
 
-**Settings** (reminder notifications on or off and a link to their system settings, whether battery optimization applies to rides, with a way to turn it off, export, import, About with the version and what's new) and the **archived vehicles** are reached from the vehicle switcher.
+**Settings** (reminder notifications on or off and a link to their system settings, whether battery optimization applies to rides, with a way to turn it off, export, import, feedback mode and its reports, About with the version and what's new) and the **archived vehicles** are reached from the vehicle switcher.
 
 ## Visual style
 
@@ -100,7 +106,7 @@ Each vehicle has five bottom tabs:
 - Uppercase condensed labels, monospace numerals, the odometer shown as digit cells, a thin progress bar per service interval.
 - Status is never colour alone: overdue, due soon and ok always carry a text label.
 - Dark only. All colours live in theme tokens so a light palette stays possible later.
-- Colour tokens: ground `#0E0F11`, panel `#17191C`, line `#2A2D32`, text `#ECEDEE`, muted `#9BA1A8`, accent `#FFB000`, overdue `#FF6B5A`.
+- Colour tokens: ground `#0E0F11`, panel `#17191C`, line `#2A2D32`, text `#ECEDEE`, muted `#9BA1A8`, accent `#FFB000`, overdue `#FF6B5A`; markup `#FF2BD6` is the ink of feedback marks and nothing else.
 - Type: Barlow Condensed for uppercase labels and buttons, Barlow for content, JetBrains Mono for numbers. The fonts are bundled in the app.
 - Shape: panels radius 10, buttons 6 to 8, inset wells 4, 1 px borders, no shadows or gradients.
 - Reference designs for the core screens live on the [design canvas](https://claude.ai/code/artifact/12d44dcb-4b81-4979-b031-4b313295d964): overview, garage, add fill-up, timeline, stats, ride recording, ride detail. Screens without a design are derived from those: other forms from add fill-up, other lists from the timeline, other detail screens from ride detail.

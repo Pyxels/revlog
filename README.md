@@ -43,6 +43,10 @@ Some phones stop apps in the background to save battery, which ends a recording.
 
 Each service task can have an interval by distance, time or both. A task is "due soon" when about 10% of its interval is left and "overdue" past it; the status always shows as text. revlog checks once a day and after every new reading and posts a notification when a task becomes due soon or overdue. Turn notifications off, or open the system notification settings, in Settings.
 
+### Feedback
+
+Settings, Feedback mode puts a Feedback button at the top right of every screen. Tapping it takes a picture of revlog's own screen and lets you say what happened (bug, idea or other); you can draw on the picture to point at something. A report also keeps the screen, the last screens and actions (never anything you typed), app and Android version, device and screen size, but none of your data. Reports stay on the phone, outside the export; Settings, Feedback, Reports lists them, saves them all as one zip file to share, and deletes them.
+
 ### Backup
 
 Settings, Data, Export writes one zip file with all your data to a place you pick (Downloads, a cloud folder, a USB stick). Import replaces all data in the app with the file's content after showing a summary and asking for confirmation. Exports from older revlog versions keep importing.

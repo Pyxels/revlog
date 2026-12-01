@@ -126,6 +126,12 @@ object RevlogIcons {
             "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
         )
 
+    /** A speech bubble: the header's Feedback button while feedback mode is on. */
+    val Feedback = strokeIcon("Feedback", "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z")
+
+    /** A curved arrow back: Undo in the markup view. */
+    val Undo = strokeIcon("Undo", "M3 7v6h6", "M21 17a9 9 0 0 0-9-9a9 9 0 0 0-6 2.3L3 13")
+
     /** A circled i: Settings, About. */
     val Info = strokeIcon("Info", "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z", "M12 16v-4M12 8h.01")
 }

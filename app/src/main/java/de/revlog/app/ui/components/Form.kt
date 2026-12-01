@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import de.revlog.app.R
 import de.revlog.app.format.formatDate
 import de.revlog.app.format.groupingSeparator
+import de.revlog.app.ui.feedback.FeedbackButton
+import de.revlog.app.ui.feedback.feedbackButtonShown
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 import java.time.LocalDate
@@ -83,7 +85,7 @@ fun FormHeader(
             modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .padding(start = 4.dp, end = if (onDelete != null) 4.dp else 16.dp),
+                .padding(start = 4.dp, end = if (onDelete != null || feedbackButtonShown()) 4.dp else 16.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -95,6 +97,7 @@ fun FormHeader(
             }
         }
         if (onDelete != null) RevlogIconButton(RevlogIcons.Trash, deleteLabel, onDelete)
+        FeedbackButton()
     }
 }
 

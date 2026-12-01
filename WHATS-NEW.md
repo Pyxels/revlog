@@ -15,6 +15,7 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 - Rides you did not record can be entered by hand with date, distance and note.
 - revlog stays out of Android's cloud backup: the export is your backup.
 - After an update, the overview shows what changed, and Settings, About lists every version's notes.
+- Feedback mode in Settings adds a Feedback button to every screen, to note a bug or an idea with a marked-up picture of the screen.
 
 ## 0.1.0
 

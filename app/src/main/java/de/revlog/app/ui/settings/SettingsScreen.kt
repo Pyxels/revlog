@@ -71,6 +71,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenReports: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val exportLauncher =
@@ -188,6 +189,12 @@ fun SettingsScreen(
                 onConfirm = viewModel::confirmImport,
                 onCancel = viewModel::cancelImport,
             )
+            FeedbackSection(
+                enabled = viewModel.feedbackMode.collectAsStateWithLifecycle().value,
+                reportCount = viewModel.reportCount.collectAsStateWithLifecycle().value,
+                onToggle = viewModel::setFeedbackMode,
+                onOpenReports = onOpenReports,
+            )
             SectionLabel(stringResource(R.string.settings_about))
             Panel {
                 PanelRow(
@@ -264,6 +271,51 @@ private fun RidesSection(modifier: Modifier = Modifier) {
                     }
                 },
             )
+        }
+    }
+}
+
+/**
+ * Feedback mode (a Feedback button on every screen, off by default) and, while it is on or reports are stored, the
+ * Reports row with their count.
+ */
+@Composable
+private fun FeedbackSection(
+    enabled: Boolean?,
+    reportCount: Int?,
+    onToggle: (Boolean) -> Unit,
+    onOpenReports: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionLabel(stringResource(R.string.settings_feedback))
+        Panel {
+            PanelSwitchRow(
+                icon = RevlogIcons.Feedback,
+                title = stringResource(R.string.settings_feedback_mode),
+                summary =
+                    stringResource(
+                        if (enabled ==
+                            true
+                        ) {
+                            R.string.settings_feedback_mode_on
+                        } else {
+                            R.string.settings_feedback_mode_off
+                        },
+                    ),
+                checked = enabled == true,
+                onCheckedChange = onToggle,
+            )
+            if (enabled == true || (reportCount ?: 0) > 0) {
+                PanelDivider()
+                PanelRow(
+                    icon = RevlogIcons.Document,
+                    title = stringResource(R.string.feedback_reports),
+                    summary = stringResource(R.string.settings_feedback_reports_summary),
+                    count = reportCount,
+                    onClick = onOpenReports,
+                )
+            }
         }
     }
 }

@@ -28,6 +28,8 @@ data class RevlogColors(
     val okBar: Color,
     /** The vertical guide line and the marked point while a chart or track is scrubbed. */
     val guide: Color,
+    /** The ink of marks drawn on a feedback picture; used for nothing else. */
+    val markup: Color,
 )
 
 internal val InstrumentColors =
@@ -43,4 +45,5 @@ internal val InstrumentColors =
         overdue = Color(0xFFFF6B5A),
         okBar = Color(0xFF6F7780),
         guide = Color(0xFFC4C8CC),
+        markup = Color(0xFFFF2BD6),
     )

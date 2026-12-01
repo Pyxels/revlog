@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.revlog.app.R
 import de.revlog.app.ui.components.RevlogIconButton
+import de.revlog.app.ui.feedback.FeedbackButton
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 
@@ -69,7 +70,9 @@ fun PhotoViewerScreen(
                 text = stringResource(R.string.attachment_photo_title).uppercase(),
                 style = RevlogTheme.typography.cardTitle,
                 color = RevlogTheme.colors.text,
+                modifier = Modifier.weight(1f),
             )
+            FeedbackButton()
         }
         BoxWithConstraints(
             modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
