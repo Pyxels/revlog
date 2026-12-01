@@ -1,6 +1,7 @@
 package de.revlog.app.export
 
 import de.revlog.app.data.AllData
+import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
 import de.revlog.app.data.ServiceEntry
@@ -27,7 +28,7 @@ import java.time.format.DateTimeParseException
  */
 
 /** The format this app writes. Files with a higher version are refused. */
-const val FORMAT_VERSION = 1
+const val FORMAT_VERSION = 2
 
 @Serializable
 data class ExportDocument(
@@ -39,6 +40,8 @@ data class ExportDocument(
     val odometerReadings: List<OdometerReadingDto>,
     val serviceTasks: List<ServiceTaskDto>,
     val serviceEntries: List<ServiceEntryDto>,
+    /** Since format 2. */
+    val fuelEntries: List<FuelEntryDto> = emptyList(),
 )
 
 @Serializable
@@ -117,6 +120,20 @@ data class ServiceEntryDto(
     val taskIds: List<Long>,
 )
 
+/** A fill-up; its date and km are those of its reading ([readingId]). Litres as whole millilitres. */
+@Serializable
+data class FuelEntryDto(
+    val id: Long,
+    val vehicleId: Long,
+    val readingId: Long,
+    val millilitres: Int,
+    val totalPriceCents: Long,
+    val fullTank: Boolean,
+    val missedPrevious: Boolean,
+    val station: String? = null,
+    val notes: String? = null,
+)
+
 /** Calendar dates as ISO-8601 `2026-12-01`. */
 object LocalDateSerializer : KSerializer<LocalDate> {
     override val descriptor = PrimitiveSerialDescriptor("revlog.LocalDate", PrimitiveKind.STRING)
@@ -163,6 +180,7 @@ fun AllData.toDocument(
         serviceTasks = serviceTasks.sortedBy { it.id }.map { it.toDto() },
         serviceEntries =
             serviceEntries.sortedBy { it.id }.map { it.toDto(tasksByEntry[it.id].orEmpty().sorted()) },
+        fuelEntries = fuelEntries.sortedBy { it.id }.map { it.toDto() },
     )
 }
 
@@ -174,6 +192,7 @@ fun ExportDocument.toAllData(): AllData =
         serviceTasks = serviceTasks.map { it.toEntity() },
         serviceEntries = serviceEntries.map { it.toEntity() },
         serviceEntryTasks = serviceEntries.flatMap { entry -> entry.taskIds.map { ServiceEntryTask(entry.id, it) } },
+        fuelEntries = fuelEntries.map { it.toEntity() },
     )
 
 private fun Vehicle.toDto() =
@@ -292,5 +311,31 @@ private fun ServiceEntryDto.toEntity() =
         costCents = costCents,
         diy = diy,
         workshop = workshop,
+        notes = notes,
+    )
+
+private fun FuelEntry.toDto() =
+    FuelEntryDto(
+        id = id,
+        vehicleId = vehicleId,
+        readingId = readingId,
+        millilitres = millilitres,
+        totalPriceCents = totalPriceCents,
+        fullTank = fullTank,
+        missedPrevious = missedPrevious,
+        station = station,
+        notes = notes,
+    )
+
+private fun FuelEntryDto.toEntity() =
+    FuelEntry(
+        id = id,
+        vehicleId = vehicleId,
+        readingId = readingId,
+        millilitres = millilitres,
+        totalPriceCents = totalPriceCents,
+        fullTank = fullTank,
+        missedPrevious = missedPrevious,
+        station = station,
         notes = notes,
     )

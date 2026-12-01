@@ -1,6 +1,7 @@
 package de.revlog.app.export
 
 import de.revlog.app.data.AllData
+import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
 import de.revlog.app.data.ServiceEntry
@@ -15,7 +16,8 @@ import java.time.Instant
 import java.time.LocalDate
 
 class ExportFormatTest {
-    private val sample =
+    /** The data of the format 1 golden file: no fill-ups yet. */
+    private val sampleV1 =
         AllData(
             vehicles =
                 listOf(
@@ -67,11 +69,46 @@ class ExportFormatTest {
                     ServiceEntry(2, 2, readingId = 3, diy = false, workshop = "Autohaus Nord"),
                 ),
             serviceEntryTasks = listOf(ServiceEntryTask(1, 1), ServiceEntryTask(1, 2)),
+            fuelEntries = emptyList(),
+        )
+
+    private val sample =
+        sampleV1.copy(
+            odometerReadings =
+                sampleV1.odometerReadings +
+                    listOf(
+                        OdometerReading(4, 1, LocalDate.parse("2026-07-02"), 19_210, OdometerSource.Fuel),
+                        OdometerReading(5, 1, LocalDate.parse("2026-07-19"), 19_480, OdometerSource.Fuel),
+                    ),
+            fuelEntries =
+                listOf(
+                    FuelEntry(
+                        id = 1,
+                        vehicleId = 1,
+                        readingId = 4,
+                        millilitres = 14_200,
+                        totalPriceCents = 2485,
+                        fullTank = true,
+                        missedPrevious = false,
+                        station = "Aral Hauptstraße",
+                    ),
+                    FuelEntry(
+                        id = 2,
+                        vehicleId = 1,
+                        readingId = 5,
+                        millilitres = 12_634,
+                        totalPriceCents = 2205,
+                        fullTank = false,
+                        missedPrevious = true,
+                        notes = "Half tank before the pass",
+                    ),
+                ),
         )
 
     private val exportedAt = Instant.parse("2026-12-01T09:30:00Z")
 
-    private fun golden(): String = checkNotNull(javaClass.getResource("/export/format-v1.json")).readText()
+    private fun golden(version: Int = FORMAT_VERSION): String =
+        checkNotNull(javaClass.getResource("/export/format-v$version.json")).readText()
 
     private fun parseValid(text: String): ImportPreview {
         val parsed = parseExport(text)
@@ -113,6 +150,7 @@ class ExportFormatTest {
                 serviceTasks = sample.serviceTasks.reversed(),
                 serviceEntries = sample.serviceEntries.reversed(),
                 serviceEntryTasks = sample.serviceEntryTasks.reversed(),
+                fuelEntries = sample.fuelEntries.reversed(),
             )
         assertEquals(
             encodeExport(sample.toDocument("0.1.0", exportedAt)),
@@ -122,8 +160,16 @@ class ExportFormatTest {
 
     @Test
     fun `format 1 golden file keeps importing`() {
-        val preview = parseValid(golden())
+        val preview = parseValid(golden(1))
         assertEquals(1, preview.formatVersion)
+        assertEquals(sampleV1, preview.data)
+        assertEquals(exportedAt, preview.exportedAt)
+    }
+
+    @Test
+    fun `format 2 golden file keeps importing`() {
+        val preview = parseValid(golden(2))
+        assertEquals(2, preview.formatVersion)
         assertEquals(sample, preview.data)
         assertEquals(exportedAt, preview.exportedAt)
     }
@@ -141,17 +187,17 @@ class ExportFormatTest {
     fun `a newer format version is refused`() {
         assertEquals(
             ImportError.NewerVersion(FORMAT_VERSION + 1),
-            errorOf(goldenWith("\"formatVersion\": 1", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
+            errorOf(goldenWith("\"formatVersion\": 2", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
         )
     }
 
     @Test
     fun `a missing or impossible format version is refused`() {
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 1,", "")))
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 1", "\"formatVersion\": 0")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 2,", "")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 2", "\"formatVersion\": 0")))
         assertEquals(
             ImportError.UnknownVersion,
-            errorOf(goldenWith("\"formatVersion\": 1", "\"formatVersion\": \"1\"")),
+            errorOf(goldenWith("\"formatVersion\": 2", "\"formatVersion\": \"2\"")),
         )
     }
 
@@ -298,7 +344,62 @@ class ExportFormatTest {
 
     @Test
     fun `an empty export is valid`() {
-        val empty = AllData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        val empty = AllData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
         assertEquals(empty, parseValid(encodeExport(empty.toDocument("0.1.0", exportedAt))).data)
+    }
+
+    @Test
+    fun `a format 1 file without fill-ups gains an empty fuel section`() {
+        val preview = parseValid(golden(1))
+        assertEquals(emptyList<FuelEntry>(), preview.data.fuelEntries)
+        // A format 1 file cannot carry fill-ups: the section is unknown there
+        val withFuel = golden(1).replaceFirst("\"serviceEntries\":", "\"fuelEntries\": [], \"serviceEntries\":")
+        assertTrue(errorOf(withFuel) is ImportError.Malformed)
+    }
+
+    @Test
+    fun `a fill-up with a missing or unfitting reading is refused`() {
+        assertEquals(
+            ImportError.MissingReference(Section.FuelEntry, 1, Section.OdometerReading, 9),
+            errorOf(goldenWith("\"readingId\": 4", "\"readingId\": 9")),
+        )
+        // A service reading
+        assertEquals(
+            ImportError.Inconsistent(Section.FuelEntry, 1),
+            errorOf(goldenWith("\"readingId\": 4", "\"readingId\": 2")),
+        )
+        // A reading of the other vehicle
+        val otherVehicle =
+            sample.copy(
+                odometerReadings =
+                    sample.odometerReadings.map { if (it.id == 4L) it.copy(vehicleId = 2) else it },
+            )
+        assertEquals(ImportError.Inconsistent(Section.FuelEntry, 1), errorOf(otherVehicle))
+        // A reading shared with another fill-up
+        assertEquals(
+            ImportError.Inconsistent(Section.FuelEntry, 2),
+            errorOf(goldenWith("\"readingId\": 5", "\"readingId\": 4")),
+        )
+    }
+
+    @Test
+    fun `a fill-up without litres or with a negative price is refused`() {
+        assertEquals(
+            ImportError.BadValue(Section.FuelEntry, 1),
+            errorOf(goldenWith("\"millilitres\": 14200", "\"millilitres\": 0")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.FuelEntry, 2),
+            errorOf(goldenWith("\"totalPriceCents\": 2205", "\"totalPriceCents\": -2205")),
+        )
+        assertEquals(
+            ImportError.MissingReference(Section.FuelEntry, 1, Section.Vehicle, 7),
+            errorOf(
+                goldenWith(
+                    "\"vehicleId\": 1,\n            \"readingId\": 4",
+                    "\"vehicleId\": 7,\n            \"readingId\": 4",
+                ),
+            ),
+        )
     }
 }
