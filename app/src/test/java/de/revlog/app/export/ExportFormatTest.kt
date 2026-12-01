@@ -9,6 +9,8 @@ import de.revlog.app.data.ServiceEntryTask
 import de.revlog.app.data.ServiceTask
 import de.revlog.app.data.Vehicle
 import de.revlog.app.data.VehicleType
+import de.revlog.app.format.parseCents
+import de.revlog.app.format.parseMillilitres
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -401,5 +403,37 @@ class ExportFormatTest {
                 ),
             ),
         )
+    }
+
+    @Test
+    fun `amounts and litres above what the form takes are refused`() {
+        assertEquals(
+            ImportError.BadValue(Section.FuelEntry, 1),
+            errorOf(goldenWith("\"millilitres\": 14200", "\"millilitres\": ${MAX_MILLILITRES + 1}")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.FuelEntry, 2),
+            errorOf(goldenWith("\"totalPriceCents\": 2205", "\"totalPriceCents\": ${MAX_CENTS + 1}")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.ServiceEntry, 1),
+            errorOf(goldenWith("\"costCents\": 8990", "\"costCents\": ${MAX_CENTS + 1}")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 2),
+            errorOf(goldenWith("\"salePriceCents\": 450050", "\"salePriceCents\": ${MAX_CENTS + 1}")),
+        )
+        val edges =
+            sample.copy(
+                fuelEntries =
+                    sample.fuelEntries.map { it.copy(millilitres = MAX_MILLILITRES, totalPriceCents = MAX_CENTS) },
+            )
+        assertEquals(edges, parseValid(encodeExport(edges.toDocument("0.1.0", exportedAt))).data)
+    }
+
+    @Test
+    fun `the form maximums parse`() {
+        assertEquals(MAX_CENTS, parseCents("999999999.99"))
+        assertEquals(MAX_MILLILITRES, parseMillilitres("99999.999"))
     }
 }

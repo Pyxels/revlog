@@ -43,7 +43,7 @@ sealed interface ImportError {
     ) : ImportError
 
     /**
-     * [section] [id] has a blank name, a negative number, no litres, or a date outside [EarliestDate]..[LatestDate].
+     * [section] [id] has a blank name, a negative number, an amount or litres out of range, or a date outside [EarliestDate]..[LatestDate].
      */
     data class BadValue(
         val section: Section,
@@ -162,9 +162,17 @@ private fun Instant?.inRange() = this == null || (this >= EarliestInstant && thi
 
 private fun Number?.notNegative() = this == null || toLong() >= 0
 
+/** The largest amount the money inputs take (999,999,999.99 EUR), so imported amounts stay editable. */
+const val MAX_CENTS = 99_999_999_999L
+
+/** The most litres the litres input takes (99,999.999 l). */
+const val MAX_MILLILITRES = 99_999_999
+
+private fun Long?.isAmount() = this == null || this in 0..MAX_CENTS
+
 private fun VehicleDto.valuesFit() =
     name.isNotBlank() && purchaseDate.inRange() && archivedAt.inRange() && saleDate.inRange() &&
-        startOdometerKm.notNegative() && salePriceCents.notNegative()
+        startOdometerKm.notNegative() && salePriceCents.isAmount()
 
 private fun OdometerReadingDto.valuesFit() = date.inRange() && km.notNegative()
 
@@ -172,9 +180,9 @@ private fun ServiceTaskDto.valuesFit() =
     name.isNotBlank() && intervalKm.notNegative() && intervalMonths.notNegative() && warnKm.notNegative() &&
         warnDays.notNegative()
 
-private fun ServiceEntryDto.valuesFit() = costCents.notNegative()
+private fun ServiceEntryDto.valuesFit() = costCents.isAmount()
 
-private fun FuelEntryDto.valuesFit() = millilitres > 0 && totalPriceCents.notNegative()
+private fun FuelEntryDto.valuesFit() = millilitres in 1..MAX_MILLILITRES && totalPriceCents.isAmount()
 
 /** The first bad value, broken id or link of [document], or null when every record fits. */
 fun validate(document: ExportDocument): ImportError? {
