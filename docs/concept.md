@@ -12,7 +12,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 ## Features (v1)
 
 ### Vehicles
-- Name, type (motorcycle, car), make/model, year, plate, VIN, purchase date and starting odometer, optional photo.
+- Name, type (motorcycle, car), make/model, year, plate, VIN, purchase date and price, starting odometer, optional photo.
 - Both vehicles are assumed to be petrol/diesel. EVs are out of scope.
 - A sold or replaced vehicle is archived, not deleted: it leaves the garage and stops all reminders, keeps its full history, stays in exports, and can be viewed or restored from the archived vehicles in the garage. Optional sale date and price.
 
@@ -37,13 +37,14 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 ### Fuel log
 - Fill-up: date, odometer, litres, total price, full tank yes/no, optional station and note.
 - Consumption is computed full-to-full, so partial fill-ups are handled correctly. A "missed a fill-up" flag excludes a gap from the stats.
-- Stats tab: average and last consumption and the average price per litre per year, plus a consumption chart. The overview shows fuel cost per km, a fill-up's detail its price per litre.
+- Stats tab: average and last consumption and the average price per litre per year, plus a consumption chart. A fill-up's detail shows its price per litre.
 
 ### Costs
-- Standalone expenses for everything that is not a service or a fill-up: insurance, tax, parts, gear, parking, other.
+- Standalone expenses for everything that is not a service or a fill-up: date, category (insurance, tax, parts, gear, parking, other), amount and an optional note. Expenses carry no odometer reading.
 - Service and fuel costs flow into the totals automatically.
 - Recurring costs (insurance, tax) are entered by hand. Any expense can be duplicated with a new date in one tap; there is no automatic recurrence.
-- Overview per vehicle: totals by year and category, cost per km, total cost of ownership.
+- Overview per vehicle: totals by year and category, cost per km, total cost of ownership. The dashboard shows all costs per km over the whole distance logged.
+- Total cost of ownership = purchase price + all costs - sale price; the sale price counts only for an archived vehicle, and without a purchase price the total is all costs.
 
 ### Rides
 - GPS recording of a ride or trip for a chosen vehicle: start, pause, stop. Auto-pause when standing still.
@@ -73,7 +74,7 @@ Each vehicle has five bottom tabs:
 1. **Overview**: the dashboard. Odometer with quick update, due and upcoming tasks, key figures, quick actions (add fuel, add service, add expense, start ride).
 2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride). Manual odometer readings appear under "all" only and open for edit or delete.
 3. **Service**: task list with status and intervals, most urgent first.
-4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category.
+4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category. Below the year, the total cost of ownership over all years.
 5. **Rides**: ride list, ride detail with track and stats, live recording screen.
 
 **Settings** (export, import, reminder notifications on or off and a link to their system settings) and the **archived vehicles** are reached from the vehicle switcher.
@@ -96,7 +97,7 @@ Each vehicle has five bottom tabs:
 - **Timeline**: an "add entry" button on the list opens a picker of the four kinds plus an odometer reading, or the matching form directly when a filter is active. Month headings carry a total for the active filter.
 - **Ride recording**: trip distance is the dominant readout, since the vehicle already shows speed. Stopping needs a 2 second press and hold. Leaving the screen keeps recording; the ongoing notification and a banner on the overview lead back. States are recording, paused (manual) and auto-paused (standing still), each with a text label.
 - **Stats**: one year at a time with a previous and next control. Consumption is a line with a dot per fill-up, spaced evenly by fill-up, on a shortened value range, with the average as a labelled reference line and the lowest and highest point labelled directly. Costs by category are rows with the amount as text and a bar showing that category's share of the year's total. One accent colour, no legends.
-- **Entry detail**: facts as label and value rows, notes as a full-width block, an empty optional field reads "Not recorded" and is filled through edit. Edit and delete sit behind the "more" button.
+- **Entry detail**: facts as label and value rows, notes as a full-width block, an empty optional field reads "Not recorded" and is filled through edit. Edit and delete sit behind the "more" button; an expense adds duplicate there.
 
 ## Data model (sketch)
 

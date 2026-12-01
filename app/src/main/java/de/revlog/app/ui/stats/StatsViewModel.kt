@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
 import de.revlog.app.costs.CostOverview
+import de.revlog.app.costs.ExpenseCost
 import de.revlog.app.costs.FuelCost
 import de.revlog.app.costs.KmReading
 import de.revlog.app.costs.Ownership
@@ -25,7 +26,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 
-/** Cost and fuel figures of one vehicle; expenses join once they exist. */
+/** Cost and fuel figures of one vehicle. */
 data class VehicleFigures(
     val vehicle: Vehicle,
     val costs: CostOverview,
@@ -55,6 +56,17 @@ data class VehicleFigures(
     }
 }
 
+/**
+ * What the vehicle cost and, once archived (sold), what it was sold for. A restored vehicle keeps its sale price for
+ * a later archive, but is not sold, so the price stays out.
+ */
+fun Vehicle.ownership() =
+    Ownership(
+        startKm = startOdometerKm,
+        purchasePriceCents = purchasePriceCents,
+        salePriceCents = salePriceCents?.takeIf { archivedAt != null },
+    )
+
 /** The figures of one vehicle for the overview and the Stats tab; one instance per vehicle (keyed). */
 class StatsViewModel(
     container: AppContainer,
@@ -66,15 +78,16 @@ class StatsViewModel(
             container.vehicles.observe(vehicleId).filterNotNull(),
             container.service.observeEntries(vehicleId),
             container.fuel.observeEntries(vehicleId),
+            container.expenses.observeForVehicle(vehicleId),
             container.odometer.observeForVehicle(vehicleId),
-        ) { vehicle, services, fillUps, readings ->
+        ) { vehicle, services, fillUps, expenses, readings ->
             val costs =
                 costOverview(
-                    expenses = emptyList(),
+                    expenses = expenses.map { ExpenseCost(it.date, it.category, it.amountCents) },
                     services = services.map { ServiceCost(it.date, it.entry.costCents) },
                     fuel = fillUps.map { FuelCost(it.date, it.entry.totalPriceCents) },
                     readings = readings.map { KmReading(it.id, it.date, it.km) },
-                    ownership = Ownership(startKm = vehicle.startOdometerKm, salePriceCents = vehicle.salePriceCents),
+                    ownership = vehicle.ownership(),
                 )
             val all = fillUps.map { it.toFillUp() }
             VehicleFigures(vehicle, costs, fuelStats(all), all)

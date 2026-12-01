@@ -24,6 +24,10 @@ import de.revlog.app.ui.archive.ArchivedHistoryScreen
 import de.revlog.app.ui.archive.ArchivedHistoryViewModel
 import de.revlog.app.ui.archive.ArchivedVehiclesScreen
 import de.revlog.app.ui.archive.ArchivedVehiclesViewModel
+import de.revlog.app.ui.expense.ExpenseDetailScreen
+import de.revlog.app.ui.expense.ExpenseDetailViewModel
+import de.revlog.app.ui.expense.ExpenseFormScreen
+import de.revlog.app.ui.expense.ExpenseFormViewModel
 import de.revlog.app.ui.fuel.FuelDetailScreen
 import de.revlog.app.ui.fuel.FuelDetailViewModel
 import de.revlog.app.ui.fuel.FuelFormScreen
@@ -183,6 +187,34 @@ fun RevlogNavHost(
                 onDone = { navController.popBackStack() },
             )
         }
+        composable<ExpenseFormRoute> { entry ->
+            val route = entry.toRoute<ExpenseFormRoute>()
+            ExpenseFormScreen(
+                viewModel =
+                    appViewModel { ExpenseFormViewModel(it, route.vehicleId, route.entryId, route.copyOfId) },
+                onClose = dropUnlessResumed { navController.popBackStack() },
+                onDone = { navController.popBackStack() },
+            )
+        }
+        composable<ExpenseDetailRoute> { entry ->
+            val route = entry.toRoute<ExpenseDetailRoute>()
+            val onEdit =
+                dropUnlessResumedWith<Pair<Long, Long>> { (vehicleId, entryId) ->
+                    navController.navigate(ExpenseFormRoute(vehicleId, entryId))
+                }
+            val onDuplicate =
+                dropUnlessResumedWith<Pair<Long, Long>> { (vehicleId, entryId) ->
+                    navController.navigate(ExpenseFormRoute(vehicleId, copyOfId = entryId))
+                }
+            ExpenseDetailScreen(
+                viewModel = appViewModel { ExpenseDetailViewModel(it, route.entryId) },
+                readOnly = route.readOnly,
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onEdit = { vehicleId, entryId -> onEdit(vehicleId to entryId) },
+                onDuplicate = { vehicleId, entryId -> onDuplicate(vehicleId to entryId) },
+                onDone = { navController.popBackStack() },
+            )
+        }
         composable<ArchivedHistoryRoute> { entry ->
             val route = entry.toRoute<ArchivedHistoryRoute>()
             ArchivedHistoryScreen(
@@ -196,6 +228,10 @@ fun RevlogNavHost(
                 onOpenFuel =
                     dropUnlessResumedWith { entryId ->
                         navController.navigate(FuelDetailRoute(entryId, readOnly = true))
+                    },
+                onOpenExpense =
+                    dropUnlessResumedWith { entryId ->
+                        navController.navigate(ExpenseDetailRoute(entryId, readOnly = true))
                     },
             )
         }
@@ -246,6 +282,8 @@ private fun VehicleDestination(
                         onOpenService = dropUnlessResumedWith { navController.navigate(ServiceEntryDetailRoute(it)) },
                         onAddFuel = dropUnlessResumed { navController.navigate(FuelFormRoute(id)) },
                         onOpenFuel = dropUnlessResumedWith { navController.navigate(FuelDetailRoute(it)) },
+                        onAddExpense = dropUnlessResumed { navController.navigate(ExpenseFormRoute(id)) },
+                        onOpenExpense = dropUnlessResumedWith { navController.navigate(ExpenseDetailRoute(it)) },
                         onAddTask = dropUnlessResumed { navController.navigate(TaskFormRoute(id)) },
                         onEditTask = dropUnlessResumedWith { navController.navigate(TaskFormRoute(id, it)) },
                     ),

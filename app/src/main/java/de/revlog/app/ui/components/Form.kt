@@ -3,6 +3,7 @@ package de.revlog.app.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -489,35 +490,100 @@ fun <T> MultiChoiceField(
         ) {
             options.forEach { option ->
                 val isSelected = option in selected
-                val shape = RevlogTheme.shapes.button
-                Row(
-                    modifier =
-                        Modifier
-                            .height(48.dp)
-                            .clip(shape)
-                            .background(if (isSelected) RevlogTheme.colors.accent else RevlogTheme.colors.panel)
-                            .border(
-                                RevlogTheme.shapes.hairline,
-                                if (isSelected) RevlogTheme.colors.accent else RevlogTheme.colors.line,
-                                shape,
-                            ).toggleable(value = isSelected, role = Role.Checkbox) { onToggle(option) }
-                            .padding(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val color = if (isSelected) RevlogTheme.colors.onAccent else RevlogTheme.colors.text
-                    if (isSelected) {
-                        Icon(
-                            RevlogIcons.Check,
-                            contentDescription = null,
-                            tint = color,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                    Text(optionLabel(option), style = RevlogTheme.typography.body, color = color)
-                }
+                ChoiceChip(
+                    text = optionLabel(option),
+                    selected = isSelected,
+                    toggle = true,
+                    onClick = { onToggle(option) },
+                )
             }
         }
+    }
+}
+
+/**
+ * One choice out of more than fit in a row, as chips that wrap; the selected one is filled and carries a check mark.
+ * [selected] may be null while nothing is picked yet. [focusRequester] lets saving move focus to the field.
+ */
+@Composable
+fun <T> WrappingChoiceField(
+    label: String,
+    options: List<T>,
+    selected: T?,
+    optionLabel: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    note: FieldNote? = null,
+    focusRequester: FocusRequester = remember { FocusRequester() },
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    FormField(label = label, focused = focused, note = note, modifier = modifier) {
+        FlowRow(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .focusable(interactionSource = interaction)
+                    .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                ChoiceChip(
+                    text = optionLabel(option),
+                    selected = isSelected,
+                    toggle = false,
+                    onClick = { onSelect(option) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A 48 dp chip, filled with a check mark while [selected]. A [toggle] chip is a checkbox (one of many), otherwise a
+ * radio button (one of one).
+ */
+@Composable
+private fun ChoiceChip(
+    text: String,
+    selected: Boolean,
+    toggle: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RevlogTheme.shapes.button
+    Row(
+        modifier =
+            Modifier
+                .height(48.dp)
+                .clip(shape)
+                .background(if (selected) RevlogTheme.colors.accent else RevlogTheme.colors.panel)
+                .border(
+                    RevlogTheme.shapes.hairline,
+                    if (selected) RevlogTheme.colors.accent else RevlogTheme.colors.line,
+                    shape,
+                ).then(
+                    if (toggle) {
+                        Modifier.toggleable(value = selected, role = Role.Checkbox) { onClick() }
+                    } else {
+                        Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                    },
+                ).padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val color = if (selected) RevlogTheme.colors.onAccent else RevlogTheme.colors.text
+        if (selected) {
+            Icon(
+                RevlogIcons.Check,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        Text(text, style = RevlogTheme.typography.body, color = color)
     }
 }
 
