@@ -275,7 +275,7 @@ private fun WellInput.transformation(maxLength: Int): InputTransformation {
         }
 
         WellInput.Money -> {
-            length.then { if (!asCharSequence().all { it.isDigit() || it == '.' || it == ',' }) revertAllChanges() }
+            length.then { if (!asCharSequence().all { it in '0'..'9' || it == '.' || it == ',' }) revertAllChanges() }
         }
     }
 }
