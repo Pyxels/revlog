@@ -178,11 +178,11 @@ private fun TimelineList(
     ) {
         months.forEach { month ->
             item(key = month.month.toString()) {
-                val total = month.totalCents?.let { stringResource(R.string.money_eur, formatCents(it)) }
+                val total = stringResource(R.string.money_eur, formatCents(month.totalCents))
                 ListHeading(
                     title = formatMonthYear(month.month),
                     trailing = total,
-                    trailingDescription = total?.let { stringResource(R.string.timeline_total, it) },
+                    trailingDescription = stringResource(R.string.timeline_total, total),
                 )
             }
             items(month.items, key = { it.key }) { item ->
