@@ -23,12 +23,15 @@ class VehicleRepository(
     fun observe(id: Long): Flow<Vehicle?> = dao.observe(id)
 
     /**
-     * Inserts a new vehicle with the starter tasks of its type, or updates an existing one; returns its id. A photo
-     * the update replaced or removed is deleted after the write.
+     * Inserts a new vehicle with the starter tasks of its type (the seasonal tyre change only with [seasonalTyres]),
+     * or updates an existing one; returns its id. A photo the update replaced or removed is deleted after the write.
      */
-    suspend fun save(vehicle: Vehicle): Long =
+    suspend fun save(
+        vehicle: Vehicle,
+        seasonalTyres: Boolean = true,
+    ): Long =
         if (vehicle.id == 0L) {
-            dao.insertWithTasks(vehicle) { id -> starterTasksFor(id, vehicle.type, text) }
+            dao.insertWithTasks(vehicle) { id -> starterTasksFor(id, vehicle.type, text, seasonalTyres) }
         } else {
             val before = dao.get(vehicle.id)?.photoFile
             dao.change(vehicle)

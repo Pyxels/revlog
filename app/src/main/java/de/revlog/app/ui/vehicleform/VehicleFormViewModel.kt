@@ -41,6 +41,9 @@ class VehicleFormViewModel(
     val startOdometer = TextFieldState()
     val purchasePrice = TextFieldState()
     var type by mutableStateOf(VehicleType.Motorcycle)
+
+    /** A new car only: whether it gets the seasonal tyre change task (off for all-season tyres). */
+    var seasonalTyres by mutableStateOf(true)
     var purchaseDate by mutableStateOf<LocalDate?>(null)
     var showVin by mutableStateOf(false)
     var showPurchasePrice by mutableStateOf(false)
@@ -119,7 +122,7 @@ class VehicleFormViewModel(
                 startOdometerKm = startOdometer.text.toString().toInt(),
             )
         viewModelScope.launch {
-            val id = container.vehicles.save(vehicle.copy(photoFile = photo.commit()))
+            val id = container.vehicles.save(vehicle.copy(photoFile = photo.commit()), seasonalTyres)
             // A new vehicle becomes the current one
             if (vehicleId == null) container.preferences.setLastVehicleId(id)
             saved = true

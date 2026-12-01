@@ -303,6 +303,8 @@
     <string name="starter_inspection">Inspection</string>
     <string name="starter_cabin_filter">Cabin filter</string>
     <string name="starter_tyre_change">Seasonal tyre change</string>
+    <string name="vehicle_seasonal_tyres">Seasonal tyre change?</string>
+    <string name="vehicle_seasonal_tyres_help">Summer and winter tyres: a reminder every 6 months. Off for all-season tyres.</string>
 
     <string name="entry_kind_service">Service</string>
     <string name="entry_add_service">Log service</string>

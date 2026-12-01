@@ -24,9 +24,11 @@ import de.revlog.app.ui.components.DateWell
 import de.revlog.app.ui.components.FieldNote
 import de.revlog.app.ui.components.FormHeader
 import de.revlog.app.ui.components.FormScaffold
+import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.components.PanelButton
 import de.revlog.app.ui.components.PrimaryButton
 import de.revlog.app.ui.components.RevlogDatePicker
+import de.revlog.app.ui.components.SwitchRow
 import de.revlog.app.ui.components.TextWell
 import de.revlog.app.ui.components.WellInput
 import de.revlog.app.ui.icons.RevlogIcons
@@ -82,6 +84,16 @@ fun VehicleFormScreen(
             optionLabel = { vehicleTypeLabel(it) },
             onSelect = { viewModel.type = it },
         )
+        if (original == null && viewModel.type == VehicleType.Car) {
+            Panel {
+                SwitchRow(
+                    title = stringResource(R.string.vehicle_seasonal_tyres),
+                    help = stringResource(R.string.vehicle_seasonal_tyres_help),
+                    checked = viewModel.seasonalTyres,
+                    onCheckedChange = { viewModel.seasonalTyres = it },
+                )
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextWell(stringResource(R.string.vehicle_make), viewModel.make, Modifier.weight(1f))
             TextWell(stringResource(R.string.vehicle_model), viewModel.model, Modifier.weight(1f))
