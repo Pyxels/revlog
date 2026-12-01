@@ -27,6 +27,7 @@
       default = import ./nix/devshell.nix {
         inherit pkgs;
         git-hooks = self.checks.${system}.git-hooks;
+        android-sdk = import ./nix/android.nix {inherit nixpkgs system;};
       };
     });
 
