@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -37,6 +38,7 @@ import de.revlog.app.ui.settings.SettingsScreen
 import de.revlog.app.ui.settings.SettingsViewModel
 import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.timeline.TimelineViewModel
+import de.revlog.app.ui.vehicle.NotificationPermissionPrompt
 import de.revlog.app.ui.vehicle.VehicleActions
 import de.revlog.app.ui.vehicle.VehicleScaffold
 import de.revlog.app.ui.vehicle.VehicleState
@@ -47,17 +49,26 @@ import de.revlog.app.ui.vehicleform.VehicleFormViewModel
 /**
  * Top-level destinations. The vehicle tabs live in a nested host inside [VehicleScaffold].
  * Callbacks only act while their destination is resumed, so a double tap navigates once.
+ * [openServiceOf] (a tapped reminder, already made the current vehicle) brings back the vehicle tabs and selects
+ * the Service tab of that vehicle, then calls [onServiceShow].
  */
 @Composable
-fun RevlogNavHost(modifier: Modifier = Modifier) {
+fun RevlogNavHost(
+    openServiceOf: Long?,
+    onServiceShow: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val navController = rememberNavController()
+    LaunchedEffect(openServiceOf) {
+        if (openServiceOf != null) navController.backToVehicle()
+    }
     NavHost(
         navController = navController,
         startDestination = VehicleRoute,
         modifier = modifier.background(RevlogTheme.colors.ground),
     ) {
         composable<VehicleRoute> {
-            VehicleDestination(navController)
+            VehicleDestination(navController, openServiceOf, onServiceShow)
         }
         composable<GarageRoute> {
             GarageScreen(
@@ -163,7 +174,11 @@ fun RevlogNavHost(modifier: Modifier = Modifier) {
 
 /** The current vehicle's tabs, or the garage as first-run screen while the garage is empty. */
 @Composable
-private fun VehicleDestination(navController: NavController) {
+private fun VehicleDestination(
+    navController: NavController,
+    openServiceOf: Long?,
+    onServiceShow: () -> Unit,
+) {
     val viewModel = appViewModel { VehicleViewModel(it) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (val current = state) {
@@ -184,9 +199,12 @@ private fun VehicleDestination(navController: NavController) {
 
         is VehicleState.Ready -> {
             val id = current.vehicle.id
+            NotificationPermissionPrompt()
             VehicleScaffold(
                 vehicle = current.vehicle,
                 currentReading = current.currentReading,
+                openService = openServiceOf == id,
+                onServiceShow = onServiceShow,
                 actions =
                     VehicleActions(
                         onOpenGarage = dropUnlessResumed { navController.navigate(GarageRoute) },

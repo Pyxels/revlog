@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -54,7 +56,8 @@ class VehicleActions(
 
 /**
  * A vehicle: header, the selected tab and the bottom tab bar. The tab destinations outlive a vehicle switch, so
- * their ViewModels are keyed by the vehicle id.
+ * their ViewModels are keyed by the vehicle id. [openService] selects the Service tab (a tapped reminder), then
+ * calls [onServiceShow].
  */
 @Composable
 fun VehicleScaffold(
@@ -62,8 +65,17 @@ fun VehicleScaffold(
     currentReading: OdometerReading?,
     actions: VehicleActions,
     modifier: Modifier = Modifier,
+    openService: Boolean = false,
+    onServiceShow: () -> Unit = {},
 ) {
     val tabController = rememberNavController()
+    val currentOnServiceShow by rememberUpdatedState(onServiceShow)
+    LaunchedEffect(openService) {
+        if (openService) {
+            tabController.selectTab(VehicleTab.Service)
+            currentOnServiceShow()
+        }
+    }
     val backStackEntry by tabController.currentBackStackEntryAsState()
     val selectedTab =
         VehicleTab.entries.firstOrNull { tab ->

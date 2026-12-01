@@ -13,6 +13,10 @@ import de.revlog.app.export.ImportPreview
 import de.revlog.app.export.ParsedExport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -64,6 +68,29 @@ sealed interface TransferState {
 class SettingsViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
+    /** Whether reminder notifications are on; null until loaded. */
+    val remindersEnabled: StateFlow<Boolean?> =
+        container.preferences.remindersEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Whether the system lets the app post notifications; refreshed when the screen resumes. */
+    var canNotify by mutableStateOf(container.notifier.canPost())
+        private set
+
+    fun refreshCanNotify() {
+        canNotify = container.notifier.canPost()
+    }
+
+    fun setRemindersEnabled(enabled: Boolean) {
+        viewModelScope.launch { container.preferences.setRemindersEnabled(enabled) }
+    }
+
+    /** Whether the app asked for the notification permission before, so a refusal now is final. */
+    suspend fun permissionAsked(): Boolean = container.preferences.notificationPermissionAsked.first()
+
+    fun markPermissionAsked() {
+        viewModelScope.launch { container.preferences.setNotificationPermissionAsked() }
+    }
+
     var state by mutableStateOf<TransferState>(TransferState.Idle)
         private set
 

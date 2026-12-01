@@ -22,6 +22,7 @@ object RevlogIcons {
                 "l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
         )
     val Stats = strokeIcon("Stats", "M5 20V10M12 20V4M19 20v-7")
+    val Bell = strokeIcon("Bell", "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0")
     val Rides = strokeIcon("Rides", "M3 11l19-9-9 19-2-8-8-2z")
     val ChevronDown = strokeIcon("ChevronDown", "M6 9l6 6 6-6", strokeWidth = 2.5f)
     val Close = strokeIcon("Close", "M18 6L6 18M6 6l12 12")

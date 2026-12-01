@@ -23,7 +23,7 @@ import de.revlog.app.ui.components.ListHeading
 import de.revlog.app.ui.components.Placeholder
 import de.revlog.app.ui.components.bottomHairline
 
-/** The Service tab: the vehicle's tasks with their intervals and when they were done last. */
+/** The Service tab: the vehicle's tasks, most urgent first, with status, interval and when they were done last. */
 @Composable
 fun ServiceScreen(
     viewModel: ServiceTasksViewModel,
@@ -50,6 +50,7 @@ fun ServiceScreen(
                 items(list, key = { it.task.id }) { item ->
                     TaskRow(
                         item = item,
+                        showLastDone = true,
                         modifier =
                             Modifier
                                 .fillMaxWidth()

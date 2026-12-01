@@ -1,6 +1,12 @@
 package de.revlog.app.ui.settings
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -14,8 +20,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -23,6 +32,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
 import de.revlog.app.export.ImportError
 import de.revlog.app.export.ImportPreview
@@ -30,23 +41,26 @@ import de.revlog.app.export.MAX_DATA_BYTES
 import de.revlog.app.export.Section
 import de.revlog.app.export.exportFileName
 import de.revlog.app.format.formatDate
+import de.revlog.app.notification.REMINDER_CHANNEL_ID
 import de.revlog.app.ui.components.FactPanel
 import de.revlog.app.ui.components.FactRow
 import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.components.PanelButton
 import de.revlog.app.ui.components.PanelDivider
 import de.revlog.app.ui.components.PanelRow
+import de.revlog.app.ui.components.PanelSwitchRow
 import de.revlog.app.ui.components.PrimaryButton
 import de.revlog.app.ui.components.ScreenHeader
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 
 /** Accepted when picking an export; providers label zips differently, and the content is checked anyway. */
 private val ZipTypes = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
 
-/** Export and import through the system file picker, with progress and the result below the rows. */
+/** Reminder notifications, and export and import through the system file picker with progress and result. */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -62,6 +76,19 @@ fun SettingsScreen(
             if (uri != null) viewModel.read(uri)
         }
     val state = viewModel.state
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val scope = rememberCoroutineScope()
+    val remindersEnabled by viewModel.remindersEnabled.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshCanNotify()
+        onPauseOrDispose {}
+    }
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            viewModel.refreshCanNotify()
+            if (granted) viewModel.setRemindersEnabled(true)
+        }
     Column(
         modifier =
             modifier
@@ -83,6 +110,42 @@ fun SettingsScreen(
                     .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            RemindersSection(
+                enabled = remindersEnabled,
+                canNotify = viewModel.canNotify,
+                onToggle = { checked ->
+                    if (viewModel.canNotify) {
+                        viewModel.setRemindersEnabled(checked)
+                    } else {
+                        // Not allowed: ask while the system still shows its dialog, else open the app's settings
+                        scope.launch {
+                            val permission = Manifest.permission.POST_NOTIFICATIONS
+                            val dialogShows =
+                                !viewModel.permissionAsked() ||
+                                    activity?.shouldShowRequestPermissionRationale(permission) == true
+                            val granted =
+                                context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+                            if (!granted && dialogShows) {
+                                viewModel.markPermissionAsked()
+                                permissionLauncher.launch(permission)
+                            } else {
+                                viewModel.setRemindersEnabled(true)
+                                context.openSettings(
+                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                )
+                            }
+                        }
+                    }
+                },
+                onOpenChannel = {
+                    context.openSettings(
+                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .putExtra(Settings.EXTRA_CHANNEL_ID, REMINDER_CHANNEL_ID),
+                    )
+                },
+            )
             SectionLabel(stringResource(R.string.settings_data))
             Panel {
                 PanelRow(
@@ -119,6 +182,52 @@ fun SettingsScreen(
                 onCancel = viewModel::cancelImport,
             )
         }
+    }
+}
+
+/** The reminder notification switch and a shortcut to the system settings of the reminder channel. */
+@Composable
+private fun RemindersSection(
+    enabled: Boolean?,
+    canNotify: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onOpenChannel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionLabel(stringResource(R.string.settings_reminders))
+        Panel {
+            PanelSwitchRow(
+                icon = RevlogIcons.Bell,
+                title = stringResource(R.string.settings_notifications),
+                summary =
+                    stringResource(
+                        when {
+                            !canNotify -> R.string.settings_notifications_blocked
+                            enabled == false -> R.string.settings_notifications_off
+                            else -> R.string.settings_notifications_on
+                        },
+                    ),
+                checked = canNotify && enabled == true,
+                onCheckedChange = onToggle,
+            )
+            PanelDivider()
+            PanelRow(
+                icon = RevlogIcons.Settings,
+                title = stringResource(R.string.settings_notification_channel),
+                summary = stringResource(R.string.settings_notification_channel_summary),
+                onClick = onOpenChannel,
+            )
+        }
+    }
+}
+
+/** Opens a system settings screen; does nothing where the device has none for it. */
+private fun Context.openSettings(intent: Intent) {
+    try {
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        // No such settings screen on this device
     }
 }
 

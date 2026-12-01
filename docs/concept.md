@@ -31,7 +31,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - A task is due soon when 10% of its interval is left, but at least 500 km or 30 days before it is due, and at most 25% of the interval. The margin can be overridden per task.
 - Starter task templates per vehicle type (chain care for the motorcycle, etc.): every vehicle starts with them, and they can be edited or deleted. Deleting a task keeps the entries that performed it.
 - Time-based intervals are checked by a daily background job. Distance-based intervals are checked against the last real odometer reading, so they can only change status when a new reading is logged. The "due soon" margin covers the gap between readings.
-- A notification is posted when a task becomes due soon or overdue.
+- A notification is posted when a task becomes due soon or overdue, one per task; tapping it opens the vehicle's Service tab. A task that is already due when it enters the check (first run, new vehicle or task, edited interval, restored vehicle, import) is not notified, only its later changes are. Reminder notifications can be switched off in settings.
 - A parked vehicle needs no special handling: without new readings its distance-based tasks stay as they are, while time-based ones (HU, brake fluid) keep counting, which is correct.
 
 ### Fuel log
@@ -60,7 +60,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 
 ### Export and import
 - Manual only, from settings. Export writes `revlog-export-YYYY-MM-DD.zip` through the system file picker: `data.json` at the root, `attachments/` and `tracks/` beside it once those exist.
-- `data.json` holds every record, archived vehicles included, with its original id, so links survive. App settings are not exported. Dates are ISO-8601, money integer cents, enums lowercase names.
+- `data.json` holds every record, archived vehicles included, with its original id, so links survive. App settings and the reminder notification state are not exported; the state is rebuilt silently after an import. Dates are ISO-8601, money integer cents, enums lowercase names.
 - The format carries a `formatVersion`. Older versions are upgraded on import; a newer version is refused with a message.
 - Import reads and checks the whole file first (version, required fields, ids, links). A broken file is refused and nothing changes. A valid one shows a summary (export date, counts per kind), and after an explicit confirmation replaces all app data in one transaction. The app then shows the first vehicle of the imported garage.
 
@@ -72,11 +72,11 @@ Each vehicle has five bottom tabs:
 
 1. **Overview**: the dashboard. Odometer with quick update, due and upcoming tasks, key figures, quick actions (add fuel, add service, add expense, start ride).
 2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride). Manual odometer readings appear under "all" only and open for edit or delete.
-3. **Service**: task list with status and intervals.
+3. **Service**: task list with status and intervals, most urgent first.
 4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category.
 5. **Rides**: ride list, ride detail with track and stats, live recording screen.
 
-**Settings** (export, import, notification preferences) and the **archived vehicles** are reached from the vehicle switcher.
+**Settings** (export, import, reminder notifications on or off and a link to their system settings) and the **archived vehicles** are reached from the vehicle switcher.
 
 ## Visual style
 

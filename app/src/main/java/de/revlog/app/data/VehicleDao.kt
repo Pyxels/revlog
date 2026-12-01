@@ -44,7 +44,17 @@ abstract class VehicleDao {
     abstract suspend fun update(vehicle: Vehicle)
 
     @Query("UPDATE vehicle SET archivedAt = NULL WHERE id = :id")
-    abstract suspend fun restore(id: Long)
+    protected abstract suspend fun clearArchived(id: Long)
+
+    @Query("DELETE FROM task_reminder WHERE taskId IN (SELECT id FROM service_task WHERE vehicleId = :vehicleId)")
+    protected abstract suspend fun deleteReminders(vehicleId: Long)
+
+    /** Brings a vehicle back; its tasks start without reminder state, so the next check seeds them silently. */
+    @Transaction
+    open suspend fun restore(id: Long) {
+        clearArchived(id)
+        deleteReminders(id)
+    }
 
     @Query("UPDATE vehicle SET archivedAt = :at, saleDate = :saleDate, salePriceCents = :salePriceCents WHERE id = :id")
     abstract suspend fun setArchived(
