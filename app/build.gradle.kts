@@ -1,3 +1,5 @@
+import java.security.KeyStore
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,34 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
 }
+
+// One version for the app: version.txt at the repository root, which release-please bumps
+val revlogVersion: String =
+    providers
+        .fileContents(rootProject.layout.projectDirectory.file("version.txt"))
+        .asText
+        .get()
+        .trim()
+val revlogVersionCode: Int =
+    Regex("""(\d+)\.(\d+)\.(\d+)""")
+        .matchEntire(revlogVersion)
+        .let { requireNotNull(it) { "version.txt holds no major.minor.patch version: $revlogVersion" } }
+        .destructured
+        .let { (major, minor, patch) ->
+            val (ma, mi, pa) = listOf(major, minor, patch).map(String::toInt)
+            // Two digits each for minor and patch, and the code stays within Android's limit
+            require(mi < 100 && pa < 100 && ma <= 2099) { "version $revlogVersion does not fit the versionCode" }
+            (ma * 10_000 + mi * 100 + pa).also { require(it > 0) { "version $revlogVersion gives versionCode 0" } }
+        }
+
+// Release key: named by four Gradle properties kept outside the repository (~/.gradle/gradle.properties
+// or ORG_GRADLE_PROJECT_<name> environment variables). With none set the release build signs with the
+// debug key; with only some set, or a key that does not open, it fails before it signs
+// (checkReleaseKey). Debug builds and tests never check it.
+val releaseKeyProperties =
+    listOf("revlog.keystore", "revlog.keystore.password", "revlog.key.alias", "revlog.key.password")
+        .associateWith { providers.gradleProperty(it).orNull?.takeIf(String::isNotEmpty) }
+val releaseKeySet = releaseKeyProperties.values.all { it != null }
 
 android {
     namespace = "de.revlog.app"
@@ -16,14 +46,25 @@ android {
         applicationId = "de.revlog.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = revlogVersionCode
+        versionName = revlogVersion
+    }
+
+    signingConfigs {
+        if (releaseKeySet) {
+            create("release") {
+                storeFile = file(releaseKeyProperties.getValue("revlog.keystore")!!)
+                storePassword = releaseKeyProperties.getValue("revlog.keystore.password")
+                keyAlias = releaseKeyProperties.getValue("revlog.key.alias")
+                keyPassword = releaseKeyProperties.getValue("revlog.key.password")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // Debug key until release signing is set up in CI
-            signingConfig = signingConfigs.getByName("debug")
+            // Not minified for now
+            signingConfig = signingConfigs.getByName(if (releaseKeySet) "release" else "debug")
         }
     }
 
@@ -42,6 +83,45 @@ android {
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
 }
+
+// Fails a release build whose key is set only in part or does not open, before AGP's own checks, whose
+// messages would name the keystore's path and the alias
+val checkReleaseKey by tasks.registering {
+    val anySet = releaseKeyProperties.values.any { it != null }
+    val missing = releaseKeyProperties.filterValues { it == null }.keys.joinToString()
+    val keystore = releaseKeyProperties.getValue("revlog.keystore")?.let(::file)
+    val storePassword = releaseKeyProperties.getValue("revlog.keystore.password")
+    val alias = releaseKeyProperties.getValue("revlog.key.alias")
+    val keyPassword = releaseKeyProperties.getValue("revlog.key.password")
+    doLast {
+        if (!anySet) return@doLast
+        if (missing.isNotEmpty()) {
+            throw GradleException("Release key: set all four properties or none; missing: $missing")
+        }
+        if (!keystore!!.isFile) throw GradleException("Release key: revlog.keystore names no file")
+        val store =
+            runCatching { KeyStore.getInstance(keystore, storePassword!!.toCharArray()) }.getOrNull()
+                ?: throw GradleException("Release key: the keystore does not open with revlog.keystore.password")
+        runCatching { store.getKey(alias, keyPassword!!.toCharArray()) }.getOrNull()
+            ?: throw GradleException(
+                "Release key: revlog.key.alias with revlog.key.password names no key in the keystore",
+            )
+    }
+}
+
+tasks
+    .matching { it.name == "preReleaseBuild" || it.name == "validateSigningRelease" }
+    .configureEach { dependsOn(checkReleaseKey) }
+
+// Says which key signs the release APK, never its path or alias
+val releaseKeyName = if (releaseKeySet) "release key" else "debug key"
+
+tasks
+    .matching { it.name == "packageRelease" }
+    .configureEach {
+        val line = "Release APK signed with the $releaseKeyName"
+        doFirst { logger.lifecycle(line) }
+    }
 
 room {
     // Exported schemas are checked in; every change ships a migration
