@@ -21,3 +21,22 @@ fun AllData.withFileNames(names: Map<String, String>): AllData =
         vehicles = vehicles.map { vehicle -> vehicle.copy(photoFile = vehicle.photoFile?.let(names::getValue)) },
         attachments = attachments.map { it.copy(file = names.getValue(it.file)) },
     )
+
+/**
+ * [this] without the records whose file is not in [present]: attachments are dropped, vehicle photos cleared. An
+ * export uses it, so a file lost (e.g. with a cloud backup restore, which has no files) cannot make it unimportable.
+ */
+fun AllData.withoutMissingFiles(present: Set<String>): AllData =
+    copy(
+        vehicles =
+            vehicles.map {
+                if (it.photoFile == null ||
+                    it.photoFile in present
+                ) {
+                    it
+                } else {
+                    it.copy(photoFile = null)
+                }
+            },
+        attachments = attachments.filter { it.file in present },
+    )

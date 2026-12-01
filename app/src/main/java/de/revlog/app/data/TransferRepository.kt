@@ -39,11 +39,7 @@ class TransferRepository(
         try {
             val all = dao.readAll()
             val present = attachments.files.existing(all.fileNames())
-            val data =
-                all.copy(
-                    vehicles = all.vehicles.map { if (it.photoFile in present) it else it.copy(photoFile = null) },
-                    attachments = all.attachments.filter { it.file in present },
-                )
+            val data = all.withoutMissingFiles(present)
             val text = encodeExport(data.toDocument(appVersion, Instant.now()))
             val files = data.fileNames().associateWith { attachments.files.file(it) }
             withContext(Dispatchers.IO) {
