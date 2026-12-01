@@ -25,7 +25,7 @@ class VehicleRepository(
         if (vehicle.id == 0L) {
             dao.insertWithTasks(vehicle) { id -> starterTasksFor(id, vehicle.type, text) }
         } else {
-            dao.update(vehicle)
+            dao.change(vehicle)
             vehicle.id
         }
 
