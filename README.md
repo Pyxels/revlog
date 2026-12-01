@@ -12,7 +12,7 @@ Updates install the same way: open the newer APK and it replaces the old version
 
 ### First start
 
-The app opens on the garage. Add a vehicle with its name, type and starting odometer; make, model, plate, VIN, purchase date and price are optional. Each new vehicle gets a set of starter service tasks for its type (chain lube, oil, brake fluid, HU/TÜV and so on), which you can edit or delete.
+The app opens on the garage. Add a vehicle with its name, type and starting odometer; make, model, plate, VIN, purchase date and price are optional. Each new vehicle gets a set of starter service tasks for its type (chain lube, oil, brake fluid, HU/TÜV and so on), which you can edit or delete. A new car asks "Seasonal tyre change?": switch it off for all-season tyres and the car gets no tyre change reminder.
 
 Tap the vehicle name in the header to switch vehicles or reach Settings.
 
