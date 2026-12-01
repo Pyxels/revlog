@@ -21,6 +21,10 @@ jobs:
   # What's new: the open release PR gets its version's section from the notes under Unreleased in WHATS-NEW.md.
   # Runs after every release-please run, also one that released and opened the next PR, so a release PR that
   # release-please rewrote gets it again; a branch that already has it stays as it is.
+  # release-please only rewrites its branch when the PR body changes, so commits on master that are not in the
+  # changelog leave the branch behind: master is merged in first, and WHATS-NEW.md is always master's with the
+  # version's section made again from its Unreleased notes, so the section holds every note and never conflicts.
+  # Pushes with GITHUB_TOKEN start no workflow, so this never loops.
   whats-new:
     needs: release-please
     runs-on: ubuntu-latest
@@ -40,17 +44,33 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ steps.pr.outputs.branch }}
-      - name: Notes under the release's version
+          # The merge needs the history of both branches
+          fetch-depth: 0
+      - name: Master and the notes under the release's version
         if: steps.pr.outputs.branch != ''
         env:
           BRANCH: ${{ steps.pr.outputs.branch }}
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q --no-tags origin master
+          if ! git merge -q --no-edit origin/master; then
+            # WHATS-NEW.md is made again below; any other conflict needs a person
+            git checkout origin/master -- WHATS-NEW.md
+            unmerged=$(git diff --name-only --diff-filter=U)
+            if [ -n "$unmerged" ]; then
+              echo "::error::Merging master into $BRANCH conflicts in: $unmerged"
+              exit 1
+            fi
+            git commit -q --no-edit
+          fi
           version=$(tr -d '[:space:]' < version.txt)
+          git checkout origin/master -- WHATS-NEW.md
           .github/whats-new-release.sh "$version"
-          if ! git diff --quiet -- WHATS-NEW.md; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet HEAD -- WHATS-NEW.md; then
             git commit -q -m "chore: what's new for $version" -- WHATS-NEW.md
+          fi
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH")" ]; then
             git push origin "HEAD:$BRANCH"
           fi
   # The release's body is its version's section of WHATS-NEW.md, in place of the commit list release-please wrote
@@ -109,6 +129,9 @@ jobs:
             echo "::error::version.txt holds $version, which does not match the tag $TAG"
             exit 1
           fi
+      # The APK carries WHATS-NEW.md: it ships only with notes for its version
+      - name: What's new for the version
+        run: nix develop -c ./gradlew testDebugUnitTest --tests de.revlog.app.whatsnew.WhatsNewTest
       - name: Release key
         env:
           KEYSTORE_BASE64: ${{ secrets.REVLOG_KEYSTORE_BASE64 }}
