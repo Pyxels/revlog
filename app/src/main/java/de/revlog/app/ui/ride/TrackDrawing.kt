@@ -1,0 +1,205 @@
+package de.revlog.app.ui.ride
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import de.revlog.app.R
+import de.revlog.app.format.formatWhole
+import de.revlog.app.ride.ProjectedTrack
+import de.revlog.app.ride.Track
+import de.revlog.app.ride.projectTrack
+import de.revlog.app.ride.scaleBar
+import de.revlog.app.ui.theme.RevlogTheme
+import kotlin.math.roundToLong
+
+/** Space around the track inside the drawing, for the markers and their labels. */
+private val TrackPadding = 28.dp
+
+/** Distance between the grid lines of the ride detail drawing. */
+private val GridStep = 44.dp
+
+/**
+ * The track on a blank canvas, north up, aspect-correct (see [projectTrack]). The live version marks the start
+ * with a ring and the current position with a ring and dot; the detail version adds a grid, a north arrow, a scale
+ * bar and labelled start and end markers. [description] is what a screen reader says.
+ */
+@Composable
+fun TrackDrawing(
+    track: Track,
+    live: Boolean,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = RevlogTheme.colors
+    val labelStyle = RevlogTheme.typography.label
+    val measurer = rememberTextMeasurer()
+    val startLabel = stringResource(R.string.ride_track_start).uppercase()
+    val endLabel = stringResource(R.string.ride_track_end).uppercase()
+    val north = stringResource(R.string.ride_track_north)
+    val kmUnit = stringResource(R.string.unit_km).uppercase()
+    val mUnit = stringResource(R.string.unit_m).uppercase()
+    val segments = remember(track) { track.filter { it.isNotEmpty() } }
+    Canvas(
+        modifier.clearAndSetSemantics {
+            contentDescription = description
+            role = Role.Image
+        },
+    ) {
+        val padding = TrackPadding.toPx()
+        if (!live) drawGrid(GridStep.toPx(), colors.line)
+        val projected = projectTrack(segments, size.width, size.height, padding) ?: return@Canvas
+        val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        projected.segments.forEach { xy ->
+            if (xy.size >= 4) {
+                val path = Path()
+                path.moveTo(xy[0], xy[1])
+                for (i in 2 until xy.size step 2) path.lineTo(xy[i], xy[i + 1])
+                drawPath(path, colors.accent, style = stroke)
+            } else {
+                drawCircle(colors.accent, radius = 1.5.dp.toPx(), center = Offset(xy[0], xy[1]))
+            }
+        }
+        val first = projected.segments.first()
+        val last = projected.segments.last()
+        val start = Offset(first[0], first[1])
+        val end = Offset(last[last.size - 2], last[last.size - 1])
+        if (live) {
+            drawCircle(colors.panel, radius = 5.dp.toPx(), center = start)
+            drawCircle(colors.muted, radius = 5.dp.toPx(), center = start, style = Stroke(2.dp.toPx()))
+            drawCircle(colors.accent, radius = 12.dp.toPx(), center = end, style = Stroke(2.dp.toPx()))
+            drawCircle(colors.accent, radius = 6.dp.toPx(), center = end)
+        } else {
+            drawNorthArrow(north, measurer, labelStyle.copy(color = colors.muted), colors.muted)
+            drawScaleBar(projected, measurer, labelStyle.copy(color = colors.muted), colors.muted, kmUnit, mUnit)
+            drawCircle(colors.ground, radius = 6.dp.toPx(), center = start)
+            drawCircle(colors.accent, radius = 6.dp.toPx(), center = start, style = Stroke(2.5.dp.toPx()))
+            val half = 5.dp.toPx()
+            drawRect(colors.accent, topLeft = end - Offset(half, half), size = Size(2 * half, 2 * half))
+            drawRect(
+                colors.ground,
+                topLeft = end - Offset(half, half),
+                size = Size(2 * half, 2 * half),
+                style = Stroke(1.5.dp.toPx()),
+            )
+            val text = labelStyle.copy(color = colors.text)
+            drawMarkerLabel(measurer.measure(startLabel, text), start, above = false)
+            drawMarkerLabel(measurer.measure(endLabel, text), end, above = true)
+        }
+    }
+}
+
+private fun DrawScope.drawGrid(
+    step: Float,
+    color: androidx.compose.ui.graphics.Color,
+) {
+    val width = 1.dp.toPx()
+    var x = step
+    while (x < size.width) {
+        drawLine(color, Offset(x, 0f), Offset(x, size.height), width)
+        x += step
+    }
+    var y = step
+    while (y < size.height) {
+        drawLine(color, Offset(0f, y), Offset(size.width, y), width)
+        y += step
+    }
+}
+
+/** An arrow pointing up with an "N" below it, top left. */
+private fun DrawScope.drawNorthArrow(
+    label: String,
+    measurer: TextMeasurer,
+    style: TextStyle,
+    color: androidx.compose.ui.graphics.Color,
+) {
+    val x = 20.dp.toPx()
+    val top = 14.dp.toPx()
+    val bottom = 34.dp.toPx()
+    val wing = 5.dp.toPx()
+    val stroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawLine(color, Offset(x, bottom), Offset(x, top), stroke.width, StrokeCap.Round)
+    val head =
+        Path().apply {
+            moveTo(x - wing, top + 6.dp.toPx())
+            lineTo(x, top)
+            lineTo(x + wing, top + 6.dp.toPx())
+        }
+    drawPath(head, color, style = stroke)
+    val text = measurer.measure(label, style)
+    drawText(text, topLeft = Offset(x - text.size.width / 2f, bottom + 2.dp.toPx()))
+}
+
+/** A round-length scale bar bottom right, its length written to its left ("10 KM", "500 M"). */
+private fun DrawScope.drawScaleBar(
+    projected: ProjectedTrack,
+    measurer: TextMeasurer,
+    style: TextStyle,
+    color: androidx.compose.ui.graphics.Color,
+    kmUnit: String,
+    mUnit: String,
+) {
+    val bar = scaleBar(projected.metresPerUnit, size.width / 5) ?: return
+    val right = size.width - 20.dp.toPx()
+    val baseline = size.height - 12.dp.toPx()
+    val tick = 6.dp.toPx()
+    val left = right - bar.length
+    val stroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val path =
+        Path().apply {
+            moveTo(left, baseline - tick)
+            lineTo(left, baseline)
+            lineTo(right, baseline)
+            lineTo(right, baseline - tick)
+        }
+    drawPath(path, color, style = stroke)
+    val label =
+        if (bar.metres >= 1000) {
+            "${formatWhole((bar.metres / 1000).roundToLong())} $kmUnit"
+        } else {
+            "${formatWhole(bar.metres.roundToLong())} $mUnit"
+        }
+    val text = measurer.measure(label, style)
+    drawText(text, topLeft = Offset(left - 8.dp.toPx() - text.size.width, baseline - text.size.height + 2.dp.toPx()))
+}
+
+/** A marker's label beside it: left of it where it fits, else right; [above] or below it otherwise. */
+private fun DrawScope.drawMarkerLabel(
+    text: TextLayoutResult,
+    at: Offset,
+    above: Boolean,
+) {
+    val gap = 10.dp.toPx()
+    val width = text.size.width.toFloat()
+    val height = text.size.height.toFloat()
+    val x =
+        when {
+            at.x - gap - width >= 0 -> at.x - gap - width
+            else -> (at.x + gap).coerceAtMost(size.width - width)
+        }
+    val y =
+        when {
+            above && at.y - gap - height >= 0 -> at.y - gap - height
+            !above && at.y + gap + height <= size.height -> at.y + gap
+            else -> at.y - height / 2
+        }.coerceIn(0f, (size.height - height).coerceAtLeast(0f))
+    drawText(text, topLeft = Offset(x, y))
+}

@@ -17,18 +17,21 @@ import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** The filter chips, in order. Ride joins when rides exist. */
-enum class TimelineFilter { All, Fuel, Service, Expense }
+/** The filter chips, in order. */
+enum class TimelineFilter { All, Fuel, Service, Expense, Ride }
 
 /** One row of the timeline. */
 sealed interface TimelineItem {
     val date: LocalDate
 
     /**
-     * Id of the item's reading: orders items of the same date like their readings. Null for an expense, which has
-     * no reading and sorts below the items with one on its date.
+     * Id of the item's reading: orders items of the same date like their readings. Null for an expense or a ride
+     * without one, which sort below the items with one on their date.
      */
     val readingId: Long?
+
+    /** Orders items of the same date without a reading: newest id first. */
+    val tieId: Long get() = 0
 
     val costCents: Long?
 
@@ -57,6 +60,17 @@ sealed interface TimelineItem {
         override val date get() = expense.date
         override val readingId: Long? get() = null
         override val costCents: Long get() = expense.amountCents
+        override val tieId: Long get() = expense.id
+    }
+
+    /** A recorded or manual ride; it has no cost. */
+    data class Ride(
+        val ride: de.revlog.app.data.Ride,
+    ) : TimelineItem {
+        override val date get() = ride.date
+        override val readingId: Long? get() = ride.readingId
+        override val costCents: Long? get() = null
+        override val tieId: Long get() = ride.id
     }
 
     /** A manual odometer reading; shown under "all" only. */
@@ -94,11 +108,12 @@ fun timelineMonths(
                 TimelineFilter.Fuel -> it is TimelineItem.Fuel
                 TimelineFilter.Service -> it is TimelineItem.Service
                 TimelineFilter.Expense -> it is TimelineItem.Expense
+                TimelineFilter.Ride -> it is TimelineItem.Ride
             }
         }.sortedWith(
             compareByDescending<TimelineItem> { it.date }
                 .thenByDescending { it.readingId ?: 0L }
-                .thenByDescending { (it as? TimelineItem.Expense)?.expense?.id ?: 0L },
+                .thenByDescending { it.tieId },
         ).groupBy { YearMonth.from(it.date) }
         .map { (month, monthItems) ->
             TimelineMonth(month, monthItems.sumOf { it.costCents ?: 0L }, monthItems)
@@ -117,16 +132,16 @@ class TimelineViewModel(
             container.fuel.observeEntries(vehicleId),
             container.expenses.observeForVehicle(vehicleId),
             container.odometer.observeForVehicle(vehicleId),
-            filter,
-        ) { entries, fillUps, expenses, readings, filter ->
+            container.rides.observeForVehicle(vehicleId),
+        ) { entries, fillUps, expenses, readings, rides ->
             val stats = fuelStats(fillUps.map { it.toFillUp() })
-            val items =
-                entries.map(TimelineItem::Service) +
-                    fillUps.map { TimelineItem.Fuel(it, stats.consumptionOf(it.entry.id)) } +
-                    expenses.map(TimelineItem::Expense) +
-                    readings.filter { it.source == OdometerSource.Manual }.map(TimelineItem::Reading)
-            TimelineState(filter, timelineMonths(items, filter))
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, TimelineState())
+            entries.map(TimelineItem::Service) +
+                fillUps.map { TimelineItem.Fuel(it, stats.consumptionOf(it.entry.id)) } +
+                expenses.map(TimelineItem::Expense) +
+                readings.filter { it.source == OdometerSource.Manual }.map(TimelineItem::Reading) +
+                rides.map { TimelineItem.Ride(it.ride) }
+        }.combine(filter) { items, filter -> TimelineState(filter, timelineMonths(items, filter)) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, TimelineState())
 
     fun select(filter: TimelineFilter) {
         this.filter.value = filter

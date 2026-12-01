@@ -182,4 +182,24 @@ class ExportZipTest {
         )
         assertEquals(ZipContent.TooManyFiles, readStaged(two, maxFiles = 1))
     }
+
+    @Test
+    fun `track files are written under tracks and staged from there`() {
+        val out = ByteArrayOutputStream()
+        writeExportZip(out, "{}", tracks = mapOf("1.csv" to { writer -> writer.write("segment\n") }))
+        val staging = temp.newFolder("tracks-staging")
+        assertEquals(
+            ZipContent.Data("{}", mapOf("1.csv" to null)),
+            readStaged(out.toByteArray(), named = setOf("1.csv"), staging = staging),
+        )
+        assertEquals("segment\n", File(staging, "1.csv").readText())
+        // A track file under attachments/, or an attachment under tracks/, is not the file data.json names
+        val wrongPlace = zipOfBytes(data, "attachments/1.csv" to "x".toByteArray(), "tracks/a.jpg" to jpeg)
+        assertEquals(ZipContent.Data("{}"), readStaged(wrongPlace, named = setOf("1.csv", "a.jpg")))
+        // Before data.json like any other file
+        assertEquals(
+            ZipContent.FilesBeforeData,
+            readStaged(zipOfBytes("tracks/1.csv" to "x".toByteArray(), data), named = setOf("1.csv")),
+        )
+    }
 }

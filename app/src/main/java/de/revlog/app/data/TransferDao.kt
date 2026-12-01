@@ -32,8 +32,21 @@ abstract class TransferDao {
     @Query("SELECT * FROM attachment ORDER BY id")
     protected abstract suspend fun attachments(): List<Attachment>
 
+    @Query("SELECT * FROM ride ORDER BY id")
+    protected abstract suspend fun rides(): List<Ride>
+
+    /** The stored track of one ride, blocking: the export writes it straight into the zip. */
+    @Query("SELECT * FROM track_point WHERE rideId = :rideId ORDER BY id")
+    abstract fun trackPointsBlocking(rideId: Long): List<TrackPoint>
+
     @Query("DELETE FROM task_reminder")
     protected abstract suspend fun deleteTaskReminders()
+
+    @Query("DELETE FROM track_point")
+    protected abstract suspend fun deleteTrackPoints()
+
+    @Query("DELETE FROM ride")
+    protected abstract suspend fun deleteRides()
 
     @Query("DELETE FROM attachment")
     protected abstract suspend fun deleteAttachments()
@@ -83,6 +96,12 @@ abstract class TransferDao {
     @Insert
     protected abstract suspend fun insertAttachments(attachments: List<Attachment>)
 
+    @Insert
+    protected abstract suspend fun insertRides(rides: List<Ride>)
+
+    @Insert
+    abstract suspend fun insertTrackPoints(points: List<TrackPoint>)
+
     /** A consistent snapshot of every table. */
     @Transaction
     open suspend fun readAll(): AllData =
@@ -95,15 +114,22 @@ abstract class TransferDao {
             fuelEntries = fuelEntries(),
             expenses = expenses(),
             attachments = attachments(),
+            rides = rides(),
         )
 
     /**
-     * Deletes everything and inserts [data] with its ids, parents before children; all or nothing. Reminder states
-     * are not part of an export: they go too, so the next reminder check seeds the imported tasks silently.
+     * Deletes everything and inserts [data] with its ids, parents before children, then runs [insertTracks] (which
+     * adds the rides' track points); all or nothing. Reminder states are not part of an export: they go too, so the
+     * next reminder check seeds the imported tasks silently.
      */
     @Transaction
-    open suspend fun replaceAll(data: AllData) {
+    open suspend fun replaceAll(
+        data: AllData,
+        insertTracks: suspend () -> Unit,
+    ) {
         deleteTaskReminders()
+        deleteTrackPoints()
+        deleteRides()
         deleteAttachments()
         deleteExpenses()
         deleteFuelEntries()
@@ -120,5 +146,7 @@ abstract class TransferDao {
         insertFuelEntries(data.fuelEntries)
         insertExpenses(data.expenses)
         insertAttachments(data.attachments)
+        insertRides(data.rides)
+        insertTracks()
     }
 }

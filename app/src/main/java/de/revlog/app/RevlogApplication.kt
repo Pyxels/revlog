@@ -2,6 +2,7 @@ package de.revlog.app
 
 import android.app.Application
 import de.revlog.app.notification.ReminderWorker
+import de.revlog.app.recording.RideRecordingService
 
 class RevlogApplication : Application() {
     lateinit var container: AppContainer
@@ -12,6 +13,8 @@ class RevlogApplication : Application() {
         val startedAt = System.currentTimeMillis()
         container = AppContainer(this)
         container.sweepAttachments(startedAt)
+        container.restoreRecording()
+        RideRecordingService.createChannel(this)
         container.notifier.createChannel()
         container.watchReminders()
         ReminderWorker.schedule(this)

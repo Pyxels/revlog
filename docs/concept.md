@@ -48,13 +48,16 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Total cost of ownership = purchase price + all costs - sale price; the sale price counts only for an archived vehicle, and without a purchase price the total is all costs. An archived vehicle's history shows its total cost of ownership above its entries.
 
 ### Rides
-- GPS recording of a ride or trip for a chosen vehicle: start, pause, stop. Auto-pause when standing still.
-- Runs as a foreground service with an ongoing notification, so it survives the screen being off. Uses the platform `LocationManager`, no Google Play Services.
+- GPS recording of a ride or trip for a chosen vehicle: start, pause, stop. Auto-pause when standing still. One recording at a time; it starts from the overview's ride action or the Rides tab, which ask for precise location (only while in use, no background location) and explain a refusal without blocking anything else.
+- Runs as a foreground service with an ongoing notification, so it survives the screen being off. Uses the platform `LocationManager`, no Google Play Services. While Android's battery optimization applies to the app, the Rides tab, the live screen and settings show a notice that leads to the system dialog to turn it off.
+- The raw points are written to a log in app storage as they come in. A recording cut off by the app being closed comes back paused on the next start and can be resumed or stopped.
+- Stopping leads to the finish form: the figures, a title (defaults to time of day and date, "Morning ride, 21 Nov"), a note and the optional odometer. Closing it keeps the stopped ride for later; it can also be discarded.
 - Per ride: distance, duration, moving time, average and max speed, elevation gain, title and note.
-- Points are recorded once per second. On save the stats are computed from the full data, then the track is simplified (points on straights dropped, corners kept) and only the simplified track is stored.
+- Points are recorded once per second. On save the stats are computed from the full data, then the track is simplified (points on straights dropped, corners kept, plus at least one point every 5 seconds so speed and elevation over time stay) and only the simplified track is stored.
 - Display is **track only**: the route shape drawn on a blank canvas, no basemap, so no network is needed.
 - GPX export per ride for viewing in other apps.
 - Rides can also be entered manually (date, distance, note) when nothing was recorded.
+- Ride detail: date and times, the track (north up, start and end marked, scale bar), distance and moving time, duration, average and max speed, elevation gain, the odometer at the finish and the note. Edit (title, note, odometer; a manual ride's date, distance and note) and delete sit behind "more".
 
 ### Attachments
 - Photos (camera or picker) and PDFs on service entries, fill-ups and expenses, e.g. receipts and workshop invoices.
@@ -64,10 +67,10 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Deleting an entry deletes its attachments. They are in the export.
 
 ### Export and import
-- Manual only, from settings. Export writes `revlog-export-YYYY-MM-DD.zip` through the system file picker: `data.json` at the root, the files of attachments and vehicle photos in `attachments/` beside it, and `tracks/` once rides exist.
+- Manual only, from settings. Export writes `revlog-export-YYYY-MM-DD.zip` through the system file picker: `data.json` at the root, the files of attachments and vehicle photos in `attachments/` beside it, and the track of each recorded ride as a CSV file in `tracks/`.
 - `data.json` holds every record, archived vehicles included, with its original id, so links survive. App settings and the reminder notification state are not exported; the state is rebuilt silently after an import. Dates are ISO-8601, money integer cents, enums lowercase names.
 - The format carries a `formatVersion`. Older versions are upgraded on import; a newer version is refused with a message.
-- Import reads and checks the whole file first (version, required fields, ids, links, and that every file the data names is in `attachments/` and of its type). A broken file is refused and nothing changes. A valid one shows a summary (export date, counts per kind), and after an explicit confirmation replaces all app data in one transaction. The app then shows the first vehicle of the imported garage.
+- Import reads and checks the whole file first (version, required fields, ids, links, and that every file the data names is in `attachments/` or `tracks/` and of its type). A broken file is refused and nothing changes. A valid one shows a summary (export date, counts per kind), and after an explicit confirmation replaces all app data in one transaction. The app then shows the first vehicle of the imported garage.
 - The app is left out of Android cloud backup; the export is the backup. Device-to-device transfer to a new phone copies all data.
 
 ## Screens
@@ -80,7 +83,7 @@ Each vehicle has five bottom tabs:
 2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride). Manual odometer readings appear under "all" only and open for edit or delete.
 3. **Service**: task list with status and intervals, most urgent first.
 4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category. Below the year, the total cost of ownership over all years.
-5. **Rides**: ride list, ride detail with track and stats, live recording screen.
+5. **Rides**: ride list by month with the distance per month, ride detail with track and stats, live recording screen; "add ride" records one or enters one by hand.
 
 **Settings** (export, import, reminder notifications on or off and a link to their system settings) and the **archived vehicles** are reached from the vehicle switcher.
 
@@ -100,7 +103,7 @@ Each vehicle has five bottom tabs:
 - **Most urgent task**: overdue before due soon before ok, then the smallest share of its interval left. Compact rows show the remaining distance or time; the exact due date belongs to the task detail.
 - **Forms**: large numeric input wells with the unit inside, calculated values appear live once their inputs are filled, optional fields (station, note) start collapsed, the primary action is a full-width button at the bottom. A field error replaces the hint line under the field and never disables saving; tapping save moves focus to the first error.
 - **Timeline**: an "add entry" button on the list opens a picker of the four kinds plus an odometer reading, or the matching form directly when a filter is active. Month headings carry a total for the active filter.
-- **Ride recording**: trip distance is the dominant readout, since the vehicle already shows speed. Stopping needs a 2 second press and hold. Leaving the screen keeps recording; the ongoing notification and a banner on the overview lead back. States are recording, paused (manual) and auto-paused (standing still), each with a text label.
+- **Ride recording**: trip distance is the dominant readout, since the vehicle already shows speed. Stopping needs a 2 second press and hold. Leaving the screen keeps recording; the ongoing notification and a banner on the overview and the Rides tab lead back. States are recording, paused (manual) and auto-paused (standing still), each with a text label.
 - **Stats**: one year at a time with a previous and next control. Consumption is a line with a dot per fill-up, spaced evenly by fill-up, on a shortened value range, with the average as a labelled reference line and the lowest and highest point labelled directly. Costs by category are rows with the amount as text and a bar showing that category's share of the year's total. One accent colour, no legends.
 - **Entry detail**: facts as label and value rows, notes as a full-width block, an empty optional field reads "Not recorded" and is filled through edit; attachments as thumbnails below. Edit and delete sit behind the "more" button; an expense adds duplicate there.
 
@@ -114,8 +117,8 @@ Each vehicle has five bottom tabs:
 | `ServiceEntry` | vehicle, reading (its date and km), cost?, diy, workshop?, notes, tasks (n:m to `ServiceTask`) |
 | `FuelEntry` | vehicle, reading (its date and km), litres, totalPrice, fullTank, missedPrevious, station?, notes |
 | `Expense` | vehicle, date, category, amount, notes? (no reading) |
-| `Ride` | vehicle, start, end, distance, movingTime, stats, title, notes |
-| `TrackPoint` | ride, time, lat, lon, elevation, speed (simplified track only) |
+| `Ride` | vehicle, date, manual, distance, start?, end?, duration?, movingTime?, avg and max speed?, elevation gain?, title?, notes?, reading? (odometer at the finish, source ride) |
+| `TrackPoint` | ride, segment (split at pauses), time, lat, lon, elevation?, speed? (simplified track only) |
 | `Attachment` | owner (exactly one service entry, fill-up or expense), file name, mime type, createdAt |
 
 A service or fuel entry points to its `OdometerReading` (source service or fuel), which holds the date and km; editing or deleting the entry does the same to the reading.

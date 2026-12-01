@@ -101,6 +101,17 @@ object RevlogIcons {
             "M14 2v6h6",
             "M16 13H8M16 17H8M10 9H8",
         )
+    val Pause = strokeIcon("Pause", "M9 5v14M15 5v14")
+    val Play = strokeIcon("Play", "M7 4l13 8-13 8z")
+    val Stop = strokeIcon("Stop", "M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z")
+
+    /** Signal bars: GPS reception on the live ride screen. */
+    val Signal = strokeIcon("Signal", "M4 20v-3M9 20v-7M14 20V9M19 20V5")
+
+    /** Arrow down onto a line: export one ride as GPX, as on the ride detail design. */
+    val Download = strokeIcon("Download", "M12 3v12", "M7 10l5 5 5-5", "M5 21h14")
+    val Battery =
+        strokeIcon("Battery", "M3 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z", "M23 13v-2")
     val Settings =
         strokeIcon(
             "Settings",

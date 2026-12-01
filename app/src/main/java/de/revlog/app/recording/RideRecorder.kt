@@ -1,0 +1,298 @@
+package de.revlog.app.recording
+
+import de.revlog.app.ride.AutoPause
+import de.revlog.app.ride.GpsPoint
+import de.revlog.app.ride.LiveStats
+import de.revlog.app.ride.MAX_ACCURACY_METRES
+import de.revlog.app.ride.Track
+import de.revlog.app.ride.haversineMetres
+import de.revlog.app.ride.parseRecording
+import de.revlog.app.ride.recordingHeader
+import de.revlog.app.ride.recordingLine
+import de.revlog.app.ride.recordingStopLine
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import java.io.IOException
+import java.io.Writer
+import java.time.Duration
+import java.time.Instant
+
+/** What a ride recording is doing. */
+enum class RideStatus {
+    Recording,
+
+    /** Paused by the rider; also how a recording comes back after the app was closed. */
+    Paused,
+
+    /** Standing still, see [AutoPause]; resumes by itself. */
+    AutoPaused,
+
+    /** Stopped and waiting to be saved or discarded. */
+    Stopped,
+}
+
+/** The ride being recorded, as the live screen, the banner and the notification show it. */
+data class LiveRide(
+    val vehicleId: Long,
+    val startedAt: Instant,
+    val status: RideStatus,
+    val distanceMetres: Double,
+    val movingTime: Duration,
+    val averageSpeedMps: Double?,
+    val maxSpeedMps: Double?,
+    /** Speed of the last fix, if it had one and recording runs. */
+    val speedMps: Double?,
+    /** When the last fix arrived (device clock) and how accurate it was. */
+    val lastFixAt: Instant?,
+    val lastAccuracyMetres: Double?,
+    /** The accurate points so far, thinned out, for the live track. */
+    val preview: Track,
+    val stoppedAt: Instant?,
+)
+
+/** Points of the live track are at least this far apart. */
+private const val PREVIEW_SPACING_METRES = 10.0
+
+/**
+ * The one ride recording of the app: its state and its log in [dir], written fix by fix so the raw points survive
+ * the process dying. A recording found in the log at start comes back paused (or stopped, if it was), never
+ * running: only the rider resumes it, from the foreground. Thread-safe; fixes arrive on the recording thread.
+ */
+class RideRecorder(
+    private val dir: File,
+    private val clock: () -> Instant = Instant::now,
+) {
+    private val log = File(dir, "ride.log")
+    private val lock = Any()
+    private val mutableState = MutableStateFlow<LiveRide?>(null)
+
+    /** The recording, or null when there is none. */
+    val state: StateFlow<LiveRide?> = mutableState.asStateFlow()
+
+    private var restored = false
+    private var writer: Writer? = null
+    private var vehicleId = 0L
+    private var startedAt: Instant = Instant.EPOCH
+    private var status = RideStatus.Paused
+    private var stoppedAt: Instant? = null
+    private val raw = ArrayList<MutableList<GpsPoint>>()
+    private var segment = 0
+    private var segmentPoints: MutableList<GpsPoint>? = null
+    private var stats = LiveStats()
+    private var autoPause = AutoPause()
+    private val preview = ArrayList<MutableList<GpsPoint>>()
+    private var lastFixAt: Instant? = null
+    private var lastAccuracy: Double? = null
+    private var lastSpeed: Double? = null
+
+    /** Reads a recording left in the log by an earlier process; done once, before anything else touches it. */
+    fun restore() = synchronized(lock) { ensureRestored() }
+
+    private fun ensureRestored() {
+        if (restored) return
+        restored = true
+        val recovered =
+            try {
+                if (log.isFile) log.useLines { parseRecording(it) } else null
+            } catch (_: IOException) {
+                null
+            }
+        if (recovered == null) {
+            log.delete()
+            return
+        }
+        vehicleId = recovered.vehicleId
+        startedAt = recovered.startedAt
+        stoppedAt = recovered.stoppedAt
+        status = if (recovered.stoppedAt != null) RideStatus.Stopped else RideStatus.Paused
+        recovered.track.forEachIndexed { index, points ->
+            raw += points.toMutableList()
+            points.forEach { point ->
+                stats.add(index, point)
+                addPreview(index, point)
+            }
+        }
+        // Continue above every segment in the log, so a resumed stretch never joins an old one
+        segment = recovered.lastSegment + 1
+        segmentPoints = null
+        publish()
+    }
+
+    /** Starts recording for [vehicleId]; false when a recording exists already. */
+    fun start(vehicleId: Long): Boolean =
+        synchronized(lock) {
+            ensureRestored()
+            if (mutableState.value != null) return false
+            val now = clock()
+            dir.mkdirs()
+            val opened =
+                try {
+                    log.writer().also { it.write(recordingHeader(vehicleId, now) + "\n") }
+                } catch (_: IOException) {
+                    return false
+                }
+            writer = opened
+            opened.flush()
+            this.vehicleId = vehicleId
+            startedAt = now
+            status = RideStatus.Recording
+            stoppedAt = null
+            raw.clear()
+            preview.clear()
+            previewSegment = -1
+            segment = 0
+            segmentPoints = null
+            stats = LiveStats()
+            autoPause = AutoPause()
+            lastFixAt = null
+            lastAccuracy = null
+            lastSpeed = null
+            publish()
+            true
+        }
+
+    /** A fix from the receiver; recorded while recording, used to resume while auto-paused, else ignored. */
+    fun onFix(point: GpsPoint) =
+        synchronized(lock) {
+            if (status != RideStatus.Recording && status != RideStatus.AutoPaused) return
+            lastFixAt = clock()
+            lastAccuracy = point.accuracy
+            val accurate = (point.accuracy ?: 0.0) <= MAX_ACCURACY_METRES
+            if (accurate) {
+                val paused = autoPause.update(point.time, point.speed)
+                when {
+                    paused && status == RideStatus.Recording -> {
+                        status = RideStatus.AutoPaused
+                        newSegment()
+                    }
+
+                    !paused && status == RideStatus.AutoPaused -> {
+                        status = RideStatus.Recording
+                    }
+                }
+            }
+            lastSpeed = if (status == RideStatus.Recording) point.speed else null
+            if (status == RideStatus.Recording) record(point)
+            publish()
+        }
+
+    private fun record(point: GpsPoint) {
+        val points =
+            segmentPoints ?: ArrayList<GpsPoint>().also {
+                segmentPoints = it
+                raw += it
+            }
+        points += point
+        append(recordingLine(segment, point))
+        stats.add(segment, point)
+        addPreview(segment, point)
+    }
+
+    /** Ends the current segment; the next recorded fix starts a new one. */
+    private fun newSegment() {
+        if (segmentPoints != null) segment++
+        segmentPoints = null
+    }
+
+    private var previewSegment = -1
+
+    private fun addPreview(
+        index: Int,
+        point: GpsPoint,
+    ) {
+        if ((point.accuracy ?: 0.0) > MAX_ACCURACY_METRES) return
+        if (index != previewSegment) {
+            previewSegment = index
+            preview += ArrayList<GpsPoint>()
+        }
+        val points = preview.last()
+        val last = points.lastOrNull()
+        if (last == null || haversineMetres(last, point) >= PREVIEW_SPACING_METRES) points += point
+    }
+
+    fun pause() =
+        synchronized(lock) {
+            ensureRestored()
+            if (status != RideStatus.Recording && status != RideStatus.AutoPaused) return
+            status = RideStatus.Paused
+            newSegment()
+            lastSpeed = null
+            publish()
+        }
+
+    fun resume() =
+        synchronized(lock) {
+            ensureRestored()
+            if (mutableState.value == null || status != RideStatus.Paused) return
+            status = RideStatus.Recording
+            autoPause = AutoPause()
+            newSegment()
+            publish()
+        }
+
+    /** Stops recording; the ride then waits to be saved ([finish]) or discarded. */
+    fun stop() =
+        synchronized(lock) {
+            ensureRestored()
+            if (mutableState.value == null || status == RideStatus.Stopped) return
+            val now = clock()
+            status = RideStatus.Stopped
+            stoppedAt = now
+            lastSpeed = null
+            append(recordingStopLine(now))
+            publish()
+        }
+
+    /** The raw fixes so far, by segment. */
+    fun rawTrack(): Track = synchronized(lock) { raw.map { it.toList() } }
+
+    /** Ends the recording for good (saved or discarded) and deletes its log. */
+    fun clear() =
+        synchronized(lock) {
+            ensureRestored()
+            try {
+                writer?.close()
+            } catch (_: IOException) {
+                // Deleted next anyway
+            }
+            writer = null
+            log.delete()
+            raw.clear()
+            preview.clear()
+            previewSegment = -1
+            segmentPoints = null
+            mutableState.value = null
+        }
+
+    /** Appends a line to the log and pushes it to the file system, so a crash keeps it. */
+    private fun append(line: String) {
+        try {
+            val out = writer ?: java.io.FileWriter(log, true).also { writer = it }
+            out.write(line)
+            out.write("\n")
+            out.flush()
+        } catch (_: IOException) {
+            // A full or failing disk: the recording goes on in memory and is still saved on stop
+        }
+    }
+
+    private fun publish() {
+        mutableState.value =
+            LiveRide(
+                vehicleId = vehicleId,
+                startedAt = startedAt,
+                status = status,
+                distanceMetres = stats.distanceMetres,
+                movingTime = stats.movingTime,
+                averageSpeedMps = stats.averageSpeedMps,
+                maxSpeedMps = stats.maxSpeedMps,
+                speedMps = lastSpeed,
+                lastFixAt = lastFixAt,
+                lastAccuracyMetres = lastAccuracy,
+                preview = preview.map { it.toList() },
+                stoppedAt = stoppedAt,
+            )
+    }
+}

@@ -28,6 +28,7 @@ data class TransferCounts(
     val serviceEntries: Int,
     val fuelEntries: Int,
     val expenses: Int,
+    val rides: Int,
     val attachments: Int,
 )
 
@@ -39,6 +40,7 @@ fun AllData.counts() =
         serviceEntries.size,
         fuelEntries.size,
         expenses.size,
+        rides.size,
         attachments.size + vehicles.count { it.photoFile != null },
     )
 
@@ -75,6 +77,9 @@ sealed interface TransferState {
 
     /** Writing the import failed; the transaction rolled back, so nothing was changed. */
     data object ImportFailed : TransferState
+
+    /** A ride is being recorded for a vehicle the import would replace; it has to be saved or discarded first. */
+    data object RecordingBlocksImport : TransferState
 }
 
 class SettingsViewModel(
@@ -135,6 +140,10 @@ class SettingsViewModel(
     /** Reads and checks the picked file; a valid one waits in [TransferState.Confirm]. */
     fun read(uri: Uri) {
         if (busy) return
+        if (container.rideRecorder.state.value != null) {
+            state = TransferState.RecordingBlocksImport
+            return
+        }
         state = TransferState.Reading
         viewModelScope.launch {
             state =
@@ -154,6 +163,11 @@ class SettingsViewModel(
     /** Replaces all data with the confirmed export. Runs to the end even if the screen is left meanwhile. */
     fun confirmImport() {
         val preview = (state as? TransferState.Confirm)?.preview ?: return
+        if (container.rideRecorder.state.value != null) {
+            container.discardStagedImport()
+            state = TransferState.RecordingBlocksImport
+            return
+        }
         state = TransferState.Importing
         viewModelScope.launch {
             state =

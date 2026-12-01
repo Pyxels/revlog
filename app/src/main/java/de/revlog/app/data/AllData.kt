@@ -10,6 +10,8 @@ data class AllData(
     val fuelEntries: List<FuelEntry>,
     val expenses: List<Expense>,
     val attachments: List<Attachment> = emptyList(),
+    /** Without their tracks, which go through the export one ride at a time. */
+    val rides: List<Ride> = emptyList(),
 )
 
 /** The files the records point to: vehicle photos and attachments. */

@@ -14,11 +14,17 @@ import de.revlog.app.export.encodeExport
 import de.revlog.app.export.parseExport
 import de.revlog.app.export.readExportZip
 import de.revlog.app.export.toDocument
+import de.revlog.app.export.trackFileName
 import de.revlog.app.export.writeExportZip
+import de.revlog.app.ride.readTrack
+import de.revlog.app.ride.writeTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.Writer
 import java.time.Instant
 
 /** Export to and import from a zip the user picks through the system file picker. */
@@ -42,9 +48,16 @@ class TransferRepository(
             val data = all.withoutMissingFiles(present)
             val text = encodeExport(data.toDocument(appVersion, Instant.now()))
             val files = data.fileNames().associateWith { attachments.files.file(it) }
+            // Tracks go into the zip one ride at a time, so a long ride history never sits in memory at once
+            val tracks =
+                data.rides.filter { !it.manual }.associate { ride ->
+                    trackFileName(ride.id) to { out: Writer ->
+                        writeTrack(out, dao.trackPointsBlocking(ride.id).toTrack())
+                    }
+                }
             withContext(Dispatchers.IO) {
                 val out = resolver.openOutputStream(uri, "wt") ?: throw FileNotFoundException(uri.toString())
-                out.use { writeExportZip(it, text, files) }
+                out.use { writeExportZip(it, text, files, tracks) }
             }
             data
         } catch (e: Exception) {
@@ -72,11 +85,7 @@ class TransferRepository(
                         readExportZip(it, staging) { json ->
                             // The data alone, to learn which files to stage; their check follows below
                             val parsed = parseExport(json, files = null).also { parsed -> document = parsed }
-                            (parsed as? ParsedExport.Valid)
-                                ?.preview
-                                ?.data
-                                ?.fileNames()
-                                .orEmpty()
+                            (parsed as? ParsedExport.Valid)?.preview?.fileNames.orEmpty()
                         }
                     }
                 val parsed =
@@ -84,7 +93,8 @@ class TransferRepository(
                         is ZipContent.Data -> {
                             when (val read = checkNotNull(document)) {
                                 is ParsedExport.Valid -> {
-                                    checkFiles(read.preview.data, content.files)?.let { ParsedExport.Invalid(it) }
+                                    (checkFiles(read.preview, content.files) ?: checkTracks(read.preview, staging))
+                                        ?.let { ParsedExport.Invalid(it) }
                                         ?: read
                                 }
 
@@ -126,6 +136,17 @@ class TransferRepository(
         }
     }
 
+    /** The first staged track file that is not one the app writes; see [readTrack]. */
+    private fun checkTracks(
+        preview: ImportPreview,
+        staging: File,
+    ): ImportError? {
+        preview.trackFiles.values.forEach { name ->
+            File(staging, name).bufferedReader().use { readTrack(it) } ?: return ImportError.BadFile(name)
+        }
+        return null
+    }
+
     /** Drops the files a read export staged, when it is not imported. */
     suspend fun discardStaged() = withContext(NonCancellable) { attachments.files.clearStaging() }
 
@@ -135,14 +156,23 @@ class TransferRepository(
      *
      * Files first: the staged files move into the attachment directory under fresh names (so none collides with a
      * file in use), then the transaction points the records at them, and only after it committed the old files go.
-     * The database never points at a missing file; a crash in between leaves orphans for the startup sweep.
+     * The database never points at a missing file; a crash in between leaves orphans for the startup sweep. The
+     * staged track files are read into the transaction one ride at a time.
      */
     suspend fun replaceAll(preview: ImportPreview) {
         val names = preview.data.fileNames().associateWith { newFileName(checkNotNull(FileKind.ofName(it))) }
         val old = attachments.referencedFiles()
+        val staging = attachments.files.stagingDir
         try {
             attachments.files.moveFromStaging(names)
-            dao.replaceAll(preview.data.withFileNames(names))
+            dao.replaceAll(preview.data.withFileNames(names)) {
+                preview.trackFiles.forEach { (rideId, name) ->
+                    // On the transaction's background thread; checked when the export was read
+                    val track =
+                        File(staging, name).bufferedReader().use { readTrack(it) } ?: throw IOException("track $name")
+                    dao.insertTrackPoints(track.toTrackPoints(rideId))
+                }
+            }
         } catch (e: Exception) {
             attachments.files.delete(names.values)
             throw e

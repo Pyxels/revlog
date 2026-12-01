@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import de.revlog.app.notification.EXTRA_SERVICE_VEHICLE_ID
+import de.revlog.app.recording.ACTION_OPEN_RIDE
 import de.revlog.app.ui.navigation.RevlogNavHost
 import de.revlog.app.ui.theme.RevlogTheme
 import kotlinx.coroutines.launch
@@ -20,6 +21,9 @@ class MainActivity : ComponentActivity() {
     /** A vehicle whose Service tab a tapped reminder notification asks to show; null once shown. */
     private var openServiceOf by mutableStateOf<Long?>(null)
 
+    /** Whether the tapped recording notification asks for the live ride; false once shown. */
+    private var openRide by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Dark only: light system bar icons regardless of the system setting
         enableEdgeToEdge(
@@ -27,16 +31,33 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handleReminder(intent)
+        if (savedInstanceState == null) handleIntent(intent)
         setContent {
             RevlogTheme {
-                RevlogNavHost(openServiceOf = openServiceOf, onServiceShow = { openServiceOf = null })
+                RevlogNavHost(
+                    openServiceOf = openServiceOf,
+                    onServiceShow = { openServiceOf = null },
+                    openRide = openRide,
+                    onRideShow = { openRide = false },
+                )
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent) {
+        // Reopened from Recents: the task's root intent still carries the action of an old tap
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.action == ACTION_OPEN_RIDE) {
+            intent.action = null
+            openRide = (application as RevlogApplication)
+                .container.rideRecorder.state.value != null
+            return
+        }
         handleReminder(intent)
     }
 

@@ -54,6 +54,8 @@ import de.revlog.app.ui.components.Placeholder
 import de.revlog.app.ui.components.bottomHairline
 import de.revlog.app.ui.expense.label
 import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.ride.rideFacts
+import de.revlog.app.ui.ride.rideTitle
 import de.revlog.app.ui.serviceentry.doneByText
 import de.revlog.app.ui.serviceentry.entryTitle
 import de.revlog.app.ui.theme.RevlogTheme
@@ -63,11 +65,13 @@ class TimelineActions(
     val onOpenService: (entryId: Long) -> Unit,
     val onOpenFuel: (entryId: Long) -> Unit,
     val onOpenExpense: (entryId: Long) -> Unit,
+    val onOpenRide: (rideId: Long) -> Unit,
     val onEditReading: ((readingId: Long) -> Unit)?,
     val onAddService: (() -> Unit)?,
     val onAddFuel: (() -> Unit)?,
     val onAddExpense: (() -> Unit)?,
     val onAddReading: (() -> Unit)?,
+    val onAddRide: (() -> Unit)?,
 )
 
 /** The Timeline tab: all entries of the vehicle, newest first, by month, filterable by kind. */
@@ -192,6 +196,7 @@ private val TimelineFilter.label: Int
             TimelineFilter.Fuel -> R.string.entry_kind_fuel
             TimelineFilter.Service -> R.string.entry_kind_service
             TimelineFilter.Expense -> R.string.entry_kind_expense
+            TimelineFilter.Ride -> R.string.entry_kind_ride
         }
 
 @Composable
@@ -297,6 +302,19 @@ private fun TimelineList(
                         )
                     }
 
+                    is TimelineItem.Ride -> {
+                        val ride = item.ride
+                        EntryRow(
+                            icon = RevlogIcons.Rides,
+                            title = rideTitle(ride),
+                            amount = null,
+                            kind = stringResource(R.string.entry_kind_ride),
+                            facts = rideFacts(ride),
+                            date = formatDayMonth(item.date),
+                            onClick = { actions.onOpenRide(ride.id) },
+                        )
+                    }
+
                     is TimelineItem.Reading -> {
                         val onEdit = actions.onEditReading
                         EntryRow(
@@ -322,11 +340,12 @@ private val TimelineItem.key: String
             is TimelineItem.Fuel -> "fuel-${details.entry.id}"
             is TimelineItem.Expense -> "expense-${expense.id}"
             is TimelineItem.Reading -> "reading-${reading.id}"
+            is TimelineItem.Ride -> "ride-${ride.id}"
         }
 
 /** A 72 dp list row: kind icon, title and amount, then kind label, facts and date. */
 @Composable
-private fun EntryRow(
+fun EntryRow(
     icon: ImageVector,
     title: String,
     amount: String?,
@@ -400,6 +419,7 @@ private fun AddEntryButton(
     val onAddFuel = actions.onAddFuel ?: return
     val onAddExpense = actions.onAddExpense ?: return
     val onAddReading = actions.onAddReading ?: return
+    val onAddRide = actions.onAddRide ?: return
     Box(modifier) {
         FloatingAddButton(
             text = stringResource(R.string.timeline_add_entry),
@@ -408,6 +428,7 @@ private fun AddEntryButton(
                     TimelineFilter.Fuel -> onAddFuel()
                     TimelineFilter.Service -> onAddService()
                     TimelineFilter.Expense -> onAddExpense()
+                    TimelineFilter.Ride -> onAddRide()
                     TimelineFilter.All -> pickerOpen = true
                 }
             },
@@ -420,6 +441,7 @@ private fun AddEntryButton(
                     MenuAction(RevlogIcons.Fuel, stringResource(R.string.entry_kind_fuel), onAddFuel),
                     MenuAction(RevlogIcons.Service, stringResource(R.string.entry_kind_service), onAddService),
                     MenuAction(RevlogIcons.Expense, stringResource(R.string.entry_kind_expense), onAddExpense),
+                    MenuAction(RevlogIcons.Rides, stringResource(R.string.ride_manual), onAddRide),
                     MenuAction(RevlogIcons.Overview, stringResource(R.string.timeline_reading), onAddReading),
                 ),
         )

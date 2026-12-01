@@ -114,3 +114,26 @@ data class PhotoViewerRoute(
 data class ArchivedHistoryRoute(
     val vehicleId: Long,
 )
+
+/** The ride being recorded, full screen. */
+@Serializable
+data object RideLiveRoute
+
+/** Saving the stopped recording: title, note, odometer. */
+@Serializable
+data object RideFinishRoute
+
+/** Adding a manual ride ([rideId] null), or editing a ride. */
+@Serializable
+data class RideFormRoute(
+    val vehicleId: Long,
+    val rideId: Long? = null,
+    val manual: Boolean = true,
+)
+
+/** A ride; [readOnly] for an archived vehicle. */
+@Serializable
+data class RideDetailRoute(
+    val rideId: Long,
+    val readOnly: Boolean = false,
+)

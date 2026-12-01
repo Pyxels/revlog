@@ -32,6 +32,7 @@ fun ArchivedHistoryScreen(
     onOpenService: (entryId: Long) -> Unit,
     onOpenFuel: (entryId: Long) -> Unit,
     onOpenExpense: (entryId: Long) -> Unit,
+    onOpenRide: (rideId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val vehicle by vehicleViewModel.vehicle.collectAsStateWithLifecycle()
@@ -58,11 +59,13 @@ fun ArchivedHistoryScreen(
                     onOpenService = onOpenService,
                     onOpenFuel = onOpenFuel,
                     onOpenExpense = onOpenExpense,
+                    onOpenRide = onOpenRide,
                     onEditReading = null,
                     onAddService = null,
                     onAddFuel = null,
                     onAddExpense = null,
                     onAddReading = null,
+                    onAddRide = null,
                 ),
             header = figures?.let { { OwnershipPanel(it) } },
         )

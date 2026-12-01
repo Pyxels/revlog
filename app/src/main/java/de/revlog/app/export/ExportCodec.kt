@@ -2,6 +2,8 @@ package de.revlog.app.export
 
 import de.revlog.app.attachment.FileKind
 import de.revlog.app.data.AllData
+import de.revlog.app.data.fileNames
+import de.revlog.app.ride.isValidTrackFileName
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -15,7 +17,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** A kind of record in the export, named in import errors. */
-enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry, FuelEntry, Expense, Attachment }
+enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry, FuelEntry, Expense, Attachment, Ride }
 
 /** Why a file cannot be imported. */
 sealed interface ImportError {
@@ -66,19 +68,19 @@ sealed interface ImportError {
         val id: Long,
     ) : ImportError
 
-    /** [section] [id] names the file [file], which is not under attachments/ in the zip. */
+    /** [section] [id] names the file [file], which is not under attachments/ or tracks/ in the zip. */
     data class MissingFile(
         val section: Section,
         val id: Long,
         val file: String,
     ) : ImportError
 
-    /** The file [file] under attachments/ is empty, too large, in the zip twice or not what its record says. */
+    /** The file [file] is empty, too large, in the zip twice or not what its record says (a broken track). */
     data class BadFile(
         val file: String,
     ) : ImportError
 
-    /** A file under attachments/ comes before data.json in the zip. */
+    /** A file under attachments/ or tracks/ comes before data.json in the zip. */
     data object FilesBeforeData : ImportError
 
     /** data.json names more files than one import takes ([MAX_STAGED_FILES]). */
@@ -94,7 +96,12 @@ data class ImportPreview(
     val appVersion: String,
     val exportedAt: Instant,
     val data: AllData,
-)
+    /** The track file of each recorded ride, by ride id; their points join the rides on import. */
+    val trackFiles: Map<Long, String> = emptyMap(),
+) {
+    /** Every file the export names: attachments, vehicle photos and tracks. */
+    val fileNames: Set<String> get() = data.fileNames() + trackFiles.values
+}
 
 sealed interface ParsedExport {
     data class Valid(
@@ -151,6 +158,11 @@ private val upgrades: Map<Int, (JsonObject) -> JsonObject> =
                     (vehicles?.let { mapOf("vehicles" to JsonArray(it)) } ?: emptyMap())
             JsonObject(document + added)
         },
+        // Format 5 adds rides
+        4 to { document ->
+            require("rides" !in document) { "Unexpected field rides in format 4" }
+            JsonObject(document + mapOf("formatVersion" to JsonPrimitive(5), "rides" to JsonArray(emptyList())))
+        },
     )
 
 /** The data.json of an export. */
@@ -158,8 +170,8 @@ fun encodeExport(document: ExportDocument): String = json.encodeToString(ExportD
 
 /**
  * Reads, upgrades and validates a data.json without touching anything; the result is all or nothing. [files] are
- * the files under attachments/ in the zip with the kind their first bytes show; null skips that check (see
- * [checkFiles]), for finding out which files to stage.
+ * the files under attachments/ and tracks/ in the zip with the kind their first bytes show; null skips that check
+ * (see [checkFiles]), for finding out which files to stage. The content of track files is checked by the caller.
  */
 fun parseExport(
     text: String,
@@ -202,9 +214,10 @@ fun parseExport(
         }
     val (decoded, version) = document
     validate(decoded)?.let { return invalid(it) }
-    val data = decoded.toAllData()
-    if (files != null) checkFiles(data, files)?.let { return invalid(it) }
-    return ParsedExport.Valid(ImportPreview(version, decoded.appVersion, decoded.exportedAt, data))
+    val preview =
+        ImportPreview(version, decoded.appVersion, decoded.exportedAt, decoded.toAllData(), decoded.trackFiles())
+    if (files != null) checkFiles(preview, files)?.let { return invalid(it) }
+    return ParsedExport.Valid(preview)
 }
 
 private fun invalid(error: ImportError) = ParsedExport.Invalid(error)
@@ -247,6 +260,21 @@ private fun FuelEntryDto.valuesFit() = millilitres in 1..MAX_MILLILITRES && tota
 
 private fun ExpenseDto.valuesFit() = date.inRange() && amountCents.isAmount()
 
+private fun Double?.fitsSpeed() = this == null || (isFinite() && this >= 0)
+
+private fun RideDto.valuesFit(): Boolean {
+    val common = date.inRange() && distanceMetres >= 0
+    return if (manual) {
+        common && startedAt == null && endedAt == null && durationSeconds == null && movingSeconds == null &&
+            averageSpeedMps == null && maxSpeedMps == null && elevationGainMetres == null && trackFile == null
+    } else {
+        common && startedAt != null && endedAt != null && startedAt.inRange() && endedAt.inRange() &&
+            startedAt <= endedAt && durationSeconds != null && durationSeconds >= 0 && movingSeconds != null &&
+            movingSeconds in 0..durationSeconds && averageSpeedMps.fitsSpeed() && maxSpeedMps.fitsSpeed() &&
+            elevationGainMetres.notNegative() && trackFile != null && isValidTrackFileName(trackFile)
+    }
+}
+
 private fun AttachmentDto.valuesFit() =
     listOfNotNull(serviceEntryId, fuelEntryId, expenseId).size == 1 && createdAt.inRange() &&
         FileKind.ofName(file)?.let { it.mimeType == mimeType } == true
@@ -260,6 +288,7 @@ fun validate(document: ExportDocument): ImportError? {
     badId(Section.FuelEntry, document.fuelEntries.map { it.id })?.let { return it }
     badId(Section.Expense, document.expenses.map { it.id })?.let { return it }
     badId(Section.Attachment, document.attachments.map { it.id })?.let { return it }
+    badId(Section.Ride, document.rides.map { it.id })?.let { return it }
 
     document.vehicles.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Vehicle, it.id) }
     document.odometerReadings.firstOrNull { !it.valuesFit() }?.let {
@@ -276,6 +305,7 @@ fun validate(document: ExportDocument): ImportError? {
     document.attachments.firstOrNull { !it.valuesFit() }?.let {
         return ImportError.BadValue(Section.Attachment, it.id)
     }
+    document.rides.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Ride, it.id) }
 
     val vehicleIds = document.vehicles.mapTo(HashSet()) { it.id }
     val readings = document.odometerReadings.associateBy { it.id }
@@ -336,6 +366,28 @@ fun validate(document: ExportDocument): ImportError? {
     document.expenses.forEach { expense ->
         missingVehicle(Section.Expense, expense.id, expense.vehicleId)?.let { return it }
     }
+    val usedTracks = HashSet<String>()
+    document.rides.forEach { ride ->
+        missingVehicle(Section.Ride, ride.id, ride.vehicleId)?.let { return it }
+        if (ride.readingId != null) {
+            val reading =
+                readings[ride.readingId]
+                    ?: return ImportError.MissingReference(
+                        Section.Ride,
+                        ride.id,
+                        Section.OdometerReading,
+                        ride.readingId,
+                    )
+            val fits =
+                reading.vehicleId == ride.vehicleId &&
+                    reading.source == OdometerSourceDto.Ride &&
+                    usedReadings.add(reading.id)
+            if (!fits) return ImportError.Inconsistent(Section.Ride, ride.id)
+        }
+        if (ride.trackFile != null && !usedTracks.add(ride.trackFile)) {
+            return ImportError.Inconsistent(Section.Ride, ride.id)
+        }
+    }
     val serviceEntryIds = document.serviceEntries.mapTo(HashSet()) { it.id }
     val fuelEntryIds = document.fuelEntries.mapTo(HashSet()) { it.id }
     val expenseIds = document.expenses.mapTo(HashSet()) { it.id }
@@ -373,19 +425,24 @@ fun validate(document: ExportDocument): ImportError? {
 }
 
 /**
- * The first file [data] names that [files] (the zip's attachments/ with the kind each one's first bytes show)
- * lacks or that is not of the named kind; null when all are there. Files no record names are ignored.
+ * The first file [preview] names that [files] (the zip's attachments/ and tracks/ with the kind each one's first
+ * bytes show) lacks or that is not of the named kind; null when all are there. A track file only has to be there;
+ * its content is read later. Files no record names are ignored.
  */
 fun checkFiles(
-    data: AllData,
+    preview: ImportPreview,
     files: Map<String, FileKind?>,
 ): ImportError? {
+    val data = preview.data
     val named =
         data.vehicles.mapNotNull { vehicle -> vehicle.photoFile?.let { Triple(Section.Vehicle, vehicle.id, it) } } +
             data.attachments.map { Triple(Section.Attachment, it.id, it.file) }
     named.forEach { (section, id, file) ->
         if (file !in files) return ImportError.MissingFile(section, id, file)
         if (files[file] != FileKind.ofName(file)) return ImportError.BadFile(file)
+    }
+    preview.trackFiles.forEach { (rideId, file) ->
+        if (file !in files) return ImportError.MissingFile(Section.Ride, rideId, file)
     }
     return null
 }

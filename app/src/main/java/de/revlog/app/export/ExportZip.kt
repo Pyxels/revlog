@@ -4,10 +4,13 @@ import de.revlog.app.attachment.FileKind
 import de.revlog.app.attachment.HEADER_BYTES
 import de.revlog.app.attachment.MAX_FILE_BYTES
 import de.revlog.app.attachment.isValidFileName
+import de.revlog.app.ride.isValidTrackFileName
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.OutputStreamWriter
+import java.io.Writer
 import java.time.LocalDate
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
@@ -16,7 +19,7 @@ import java.util.zip.ZipOutputStream
 
 /*
  * The export zip: data.json at the root, the files of attachments and vehicle photos under attachments/ beside
- * it; tracks/ is reserved for rides. Other entries are ignored on import.
+ * it, and the track files of recorded rides under tracks/. Other entries are ignored on import.
  */
 
 const val DATA_ENTRY = "data.json"
@@ -24,21 +27,41 @@ const val DATA_ENTRY = "data.json"
 /** The directory of attachment and photo files in the zip. */
 const val ATTACHMENTS_DIR = "attachments/"
 
+/** The directory of ride track files in the zip. */
+const val TRACKS_DIR = "tracks/"
+
+/** Where the file [name] sits in the zip: tracks under [TRACKS_DIR], everything else under [ATTACHMENTS_DIR]. */
+fun zipPath(name: String): String = (if (isValidTrackFileName(name)) TRACKS_DIR else ATTACHMENTS_DIR) + name
+
+/** The file name of the zip entry [path] when it is one an export writes, else null. */
+private fun fileNameOf(path: String): String? {
+    val name =
+        when {
+            path.startsWith(ATTACHMENTS_DIR) -> path.removePrefix(ATTACHMENTS_DIR).takeIf(::isValidFileName)
+            path.startsWith(TRACKS_DIR) -> path.removePrefix(TRACKS_DIR).takeIf(::isValidTrackFileName)
+            else -> null
+        }
+    return name?.takeIf { zipPath(it) == path }
+}
+
 /**
  * data.json larger than this is not read, so a wrong file cannot exhaust memory. Tracks and attachments get their
  * own entries, so data.json stays small.
  */
 const val MAX_DATA_BYTES = 16 * 1024 * 1024
 
-/** The most bytes all files under attachments/ of one import may take on disk (2 GiB). */
+/** The most bytes all files under attachments/ and tracks/ of one import may take on disk (2 GiB). */
 const val MAX_STAGED_BYTES = 2L * 1024 * 1024 * 1024
 
-/** The most files under attachments/ one import stages. */
+/** The most files under attachments/ and tracks/ one import stages. */
 const val MAX_STAGED_FILES = 10_000
 
 /** What an export zip holds. */
 sealed interface ZipContent {
-    /** data.json, and the files it names staged from attachments/ with the kind their first bytes show. */
+    /**
+     * data.json, and the files it names staged from attachments/ and tracks/ with the kind their first bytes show
+     * (null for a track file or anything the app does not write).
+     */
     data class Data(
         val json: String,
         val files: Map<String, FileKind?> = emptyMap(),
@@ -50,10 +73,10 @@ sealed interface ZipContent {
     /** data.json is larger than [MAX_DATA_BYTES]. */
     data object TooLarge : ZipContent
 
-    /** A file under attachments/ comes before data.json, so the import cannot tell which files it needs. */
+    /** A file under attachments/ or tracks/ comes before data.json, so the import cannot tell which it needs. */
     data object FilesBeforeData : ZipContent
 
-    /** A named file under attachments/ is empty, larger than allowed or in the zip twice. */
+    /** A named file is empty, larger than allowed or in the zip twice. */
     data class BadFile(
         val name: String,
     ) : ZipContent
@@ -68,11 +91,15 @@ sealed interface ZipContent {
 /** The suggested file name, e.g. `revlog-export-2026-12-01.zip`. */
 fun exportFileName(date: LocalDate): String = "revlog-export-$date.zip"
 
-/** Writes the export zip to [out], data.json first, then [files] (zip name to file) under attachments/. */
+/**
+ * Writes the export zip to [out], data.json first, then [files] (zip name to file) under attachments/ and the
+ * [tracks] (zip name to a writer of its content) under tracks/, one at a time.
+ */
 fun writeExportZip(
     out: OutputStream,
     dataJson: String,
     files: Map<String, File> = emptyMap(),
+    tracks: Map<String, (Writer) -> Unit> = emptyMap(),
 ) {
     val zip = ZipOutputStream(out)
     zip.putNextEntry(ZipEntry(DATA_ENTRY))
@@ -83,15 +110,23 @@ fun writeExportZip(
         file.inputStream().use { it.copyTo(zip) }
         zip.closeEntry()
     }
+    tracks.forEach { (name, write) ->
+        zip.putNextEntry(ZipEntry(TRACKS_DIR + name))
+        // Flushed, not closed: closing would close the zip
+        val writer = OutputStreamWriter(zip, Charsets.UTF_8).buffered()
+        write(writer)
+        writer.flush()
+        zip.closeEntry()
+    }
     zip.finish()
 }
 
 /**
  * Reads data.json of an export zip into memory, stopping as soon as it exceeds [maxBytes]; it comes first in the
- * zip, and a file under attachments/ before it is refused. [named] tells from data.json which files it needs (none
- * when it is not valid); only those stream into [stagingDir] (skipped without one), each up to [maxFileBytes] and
- * together up to [maxTotalBytes] and [maxFiles]. Entries other than those are ignored. The caller cleans the
- * directory up.
+ * zip, and a file under attachments/ or tracks/ before it is refused. [named] tells from data.json which files it
+ * needs (none when it is not valid); only those stream into [stagingDir] (skipped without one), each up to
+ * [maxFileBytes] and together up to [maxTotalBytes] and [maxFiles]. Entries other than those are ignored. The
+ * caller cleans the directory up.
  */
 fun readExportZip(
     input: InputStream,
@@ -111,7 +146,7 @@ fun readExportZip(
         for (entry in generateSequence { zip.nextEntry }) {
             if (entry.isDirectory) continue
             val name = entry.name
-            val fileName = name.removePrefix(ATTACHMENTS_DIR).takeIf { name.startsWith(ATTACHMENTS_DIR) }
+            val fileName = fileNameOf(name)
             when {
                 name == DATA_ENTRY && json == null -> {
                     val text = zip.readCapped(maxBytes)?.toString(Charsets.UTF_8) ?: return ZipContent.TooLarge
@@ -122,7 +157,7 @@ fun readExportZip(
                     if (wanted.isEmpty()) break
                 }
 
-                fileName == null || stagingDir == null || !isValidFileName(fileName) -> {
+                fileName == null || stagingDir == null -> {
                     continue
                 }
 

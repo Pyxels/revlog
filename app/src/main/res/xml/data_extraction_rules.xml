@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android backup (minSdk 33, so these rules decide, not allowBackup alone). -->
 <!-- Cloud backup is off: nothing of the app goes to the cloud; the export file is the backup. -->
-<!-- Device-to-device transfer takes everything but an unfinished import, so a new phone gets all data. -->
+<!-- Device-to-device transfer takes everything but an unfinished import or ride recording. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
@@ -12,5 +12,6 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="import-staging/" />
+        <exclude domain="file" path="recording/" />
     </device-transfer>
 </data-extraction-rules>
