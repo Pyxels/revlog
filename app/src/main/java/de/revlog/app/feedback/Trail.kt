@@ -23,10 +23,20 @@ class FeedbackTrail(
     private var page: String? = null
     private var tab: String? = null
 
+    /**
+     * Starts or stops recording. Starting records where the app is, as the first screen of a cold start can show
+     * before the mode is read; stopping empties the trail.
+     */
     @Synchronized
     fun on(enabled: Boolean) {
+        if (enabled == this.enabled) return
         this.enabled = enabled
-        if (!enabled) lines.clear()
+        if (enabled) {
+            page?.let { record("screen: $it") }
+            tab?.takeIf { page == VEHICLE_PAGE }?.let { record("tab: $it") }
+        } else {
+            lines.clear()
+        }
     }
 
     @Synchronized
