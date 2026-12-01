@@ -51,6 +51,14 @@ object RevlogIcons {
             "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
             "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6",
         )
+
+    /** Arrow out of a tray: export. */
+    val Export =
+        strokeIcon("Export", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M17 8l-5-5-5 5", "M12 3v12")
+
+    /** Arrow into a tray: import. */
+    val Import =
+        strokeIcon("Import", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3")
     val Settings =
         strokeIcon(
             "Settings",

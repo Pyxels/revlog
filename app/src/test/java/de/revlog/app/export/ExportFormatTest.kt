@@ -1,0 +1,228 @@
+package de.revlog.app.export
+
+import de.revlog.app.data.AllData
+import de.revlog.app.data.OdometerReading
+import de.revlog.app.data.OdometerSource
+import de.revlog.app.data.ServiceEntry
+import de.revlog.app.data.ServiceEntryTask
+import de.revlog.app.data.ServiceTask
+import de.revlog.app.data.Vehicle
+import de.revlog.app.data.VehicleType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+
+class ExportFormatTest {
+    private val sample =
+        AllData(
+            vehicles =
+                listOf(
+                    Vehicle(
+                        id = 1,
+                        name = "Tracer",
+                        type = VehicleType.Motorcycle,
+                        make = "Yamaha",
+                        model = "Tracer 9 GT",
+                        year = 2022,
+                        plate = "B-RL 900",
+                        vin = "JYARN531000012345",
+                        purchaseDate = LocalDate.parse("2022-04-09"),
+                        startOdometerKm = 1200,
+                    ),
+                    Vehicle(
+                        id = 2,
+                        name = "Golf",
+                        type = VehicleType.Car,
+                        startOdometerKm = 85_000,
+                        archivedAt = Instant.parse("2026-03-12T17:45:10.250Z"),
+                        saleDate = LocalDate.parse("2026-03-12"),
+                        salePriceCents = 450_050,
+                    ),
+                ),
+            odometerReadings =
+                listOf(
+                    OdometerReading(1, 1, LocalDate.parse("2026-06-01"), 18_250, OdometerSource.Manual),
+                    OdometerReading(2, 1, LocalDate.parse("2026-06-14"), 18_900, OdometerSource.Service),
+                    OdometerReading(3, 2, LocalDate.parse("2026-01-20"), 131_400, OdometerSource.Service),
+                ),
+            serviceTasks =
+                listOf(
+                    ServiceTask(1, 1, "Oil and filter", intervalKm = 10_000, intervalMonths = 12),
+                    ServiceTask(
+                        2,
+                        1,
+                        "Chain lube",
+                        intervalKm = 500,
+                        warnKm = 0,
+                        warnDays = 14,
+                        notes = "Motul chain paste",
+                    ),
+                    ServiceTask(3, 2, "Inspection", intervalKm = 30_000, intervalMonths = 24),
+                ),
+            serviceEntries =
+                listOf(
+                    ServiceEntry(1, 1, readingId = 2, costCents = 8990, diy = true, notes = "Oil 10W-40, Hiflo filter"),
+                    ServiceEntry(2, 2, readingId = 3, diy = false, workshop = "Autohaus Nord"),
+                ),
+            serviceEntryTasks = listOf(ServiceEntryTask(1, 1), ServiceEntryTask(1, 2)),
+        )
+
+    private val exportedAt = Instant.parse("2026-12-01T09:30:00Z")
+
+    private fun golden(): String = checkNotNull(javaClass.getResource("/export/format-v1.json")).readText()
+
+    private fun parseValid(text: String): ImportPreview {
+        val parsed = parseExport(text)
+        assertTrue("expected a valid export, got $parsed", parsed is ParsedExport.Valid)
+        return (parsed as ParsedExport.Valid).preview
+    }
+
+    private fun errorOf(text: String): ImportError {
+        val parsed = parseExport(text)
+        assertTrue("expected an invalid export, got $parsed", parsed is ParsedExport.Invalid)
+        return (parsed as ParsedExport.Invalid).error
+    }
+
+    /** The golden file with [find] replaced once by [replace]. */
+    private fun goldenWith(
+        find: String,
+        replace: String,
+    ): String {
+        val text = golden()
+        assertTrue("golden file lacks: $find", find in text)
+        return text.replaceFirst(find, replace)
+    }
+
+    @Test
+    fun `entities survive the round trip through JSON`() {
+        val text = encodeExport(sample.toDocument("0.1.0", exportedAt))
+        val preview = parseValid(text)
+        assertEquals(sample, preview.data)
+        assertEquals(exportedAt, preview.exportedAt)
+        assertEquals("0.1.0", preview.appVersion)
+    }
+
+    @Test
+    fun `export is ordered by id whatever order the database returns`() {
+        val shuffled =
+            sample.copy(
+                vehicles = sample.vehicles.reversed(),
+                odometerReadings = sample.odometerReadings.reversed(),
+                serviceTasks = sample.serviceTasks.reversed(),
+                serviceEntries = sample.serviceEntries.reversed(),
+                serviceEntryTasks = sample.serviceEntryTasks.reversed(),
+            )
+        assertEquals(
+            encodeExport(sample.toDocument("0.1.0", exportedAt)),
+            encodeExport(shuffled.toDocument("0.1.0", exportedAt)),
+        )
+    }
+
+    @Test
+    fun `format 1 golden file keeps importing`() {
+        val preview = parseValid(golden())
+        assertEquals(1, preview.formatVersion)
+        assertEquals(sample, preview.data)
+        assertEquals(exportedAt, preview.exportedAt)
+    }
+
+    @Test
+    fun `the current format writes the golden file`() {
+        // Fails when the written format changes; then bump FORMAT_VERSION and keep the old golden file importing
+        val written = encodeExport(sample.toDocument("0.1.0", exportedAt))
+        assertEquals(normalize(golden()), normalize(written))
+    }
+
+    private fun normalize(text: String) = text.filterNot(Char::isWhitespace)
+
+    @Test
+    fun `a newer format version is refused`() {
+        assertEquals(
+            ImportError.NewerVersion(FORMAT_VERSION + 1),
+            errorOf(goldenWith("\"formatVersion\": 1", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
+        )
+    }
+
+    @Test
+    fun `a missing or impossible format version is refused`() {
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 1,", "")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 1", "\"formatVersion\": 0")))
+        assertEquals(
+            ImportError.UnknownVersion,
+            errorOf(goldenWith("\"formatVersion\": 1", "\"formatVersion\": \"1\"")),
+        )
+    }
+
+    @Test
+    fun `broken JSON, missing fields and bad values are malformed`() {
+        assertTrue(errorOf("{\"formatVersion\": 1, \"vehicles\": [") is ImportError.Malformed)
+        assertTrue(errorOf(goldenWith("\"name\": \"Tracer\",", "")) is ImportError.Malformed)
+        assertTrue(errorOf(goldenWith("\"2026-06-01\"", "\"2026-13-01\"")) is ImportError.Malformed)
+        assertTrue(errorOf(goldenWith("\"motorcycle\"", "\"tractor\"")) is ImportError.Malformed)
+        assertEquals(ImportError.NotAnExport, errorOf("[]"))
+    }
+
+    @Test
+    fun `a reading of a missing vehicle is refused`() {
+        assertEquals(
+            ImportError.MissingReference(Section.OdometerReading, 3, Section.Vehicle, 9),
+            errorOf(goldenWith("\"vehicleId\": 2,\n            \"date\"", "\"vehicleId\": 9,\n            \"date\"")),
+        )
+    }
+
+    @Test
+    fun `an entry with a missing reading or task is refused`() {
+        assertEquals(
+            ImportError.MissingReference(Section.ServiceEntry, 1, Section.OdometerReading, 7),
+            errorOf(goldenWith("\"readingId\": 2", "\"readingId\": 7")),
+        )
+        assertEquals(
+            ImportError.MissingReference(Section.ServiceEntry, 1, Section.ServiceTask, 5),
+            errorOf(goldenWith("[1, 2]", "[1, 5]")),
+        )
+    }
+
+    @Test
+    fun `links that do not belong together are refused`() {
+        // Reading of the other vehicle
+        assertEquals(
+            ImportError.Inconsistent(Section.ServiceEntry, 1),
+            errorOf(goldenWith("\"readingId\": 2", "\"readingId\": 3")),
+        )
+        // A manual reading
+        assertEquals(
+            ImportError.Inconsistent(Section.ServiceEntry, 1),
+            errorOf(goldenWith("\"readingId\": 2", "\"readingId\": 1")),
+        )
+        // Task of the other vehicle, and a task listed twice
+        assertEquals(ImportError.Inconsistent(Section.ServiceEntry, 1), errorOf(goldenWith("[1, 2]", "[1, 3]")))
+        assertEquals(ImportError.Inconsistent(Section.ServiceEntry, 1), errorOf(goldenWith("[1, 2]", "[1, 1]")))
+    }
+
+    @Test
+    fun `duplicate and non-positive ids are refused`() {
+        assertEquals(
+            ImportError.BadId(Section.Vehicle, 1),
+            errorOf(
+                goldenWith("\"id\": 2,\n            \"name\": \"Golf\"", "\"id\": 1,\n            \"name\": \"Golf\""),
+            ),
+        )
+        assertEquals(
+            ImportError.BadId(Section.Vehicle, 0),
+            errorOf(
+                goldenWith(
+                    "\"id\": 1,\n            \"name\": \"Tracer\"",
+                    "\"id\": 0,\n            \"name\": \"Tracer\"",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `an empty export is valid`() {
+        val empty = AllData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        assertEquals(empty, parseValid(encodeExport(empty.toDocument("0.1.0", exportedAt))).data)
+    }
+}

@@ -1,0 +1,296 @@
+package de.revlog.app.export
+
+import de.revlog.app.data.AllData
+import de.revlog.app.data.OdometerReading
+import de.revlog.app.data.OdometerSource
+import de.revlog.app.data.ServiceEntry
+import de.revlog.app.data.ServiceEntryTask
+import de.revlog.app.data.ServiceTask
+import de.revlog.app.data.Vehicle
+import de.revlog.app.data.VehicleType
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+
+/*
+ * The export file format (data.json in the export zip). These DTOs are the format: their serial names are
+ * stable and independent of Room. Every change bumps FORMAT_VERSION and adds an upgrade from the previous
+ * version in ExportCodec, so older files stay importable. New sections and fields need defaults.
+ */
+
+/** The format this app writes. Files with a higher version are refused. */
+const val FORMAT_VERSION = 1
+
+@Serializable
+data class ExportDocument(
+    val formatVersion: Int,
+    /** The app version that wrote the file, for information only. */
+    val appVersion: String,
+    @Serializable(InstantSerializer::class) val exportedAt: Instant,
+    val vehicles: List<VehicleDto>,
+    val odometerReadings: List<OdometerReadingDto>,
+    val serviceTasks: List<ServiceTaskDto>,
+    val serviceEntries: List<ServiceEntryDto>,
+)
+
+@Serializable
+enum class VehicleTypeDto {
+    @SerialName("motorcycle")
+    Motorcycle,
+
+    @SerialName("car")
+    Car,
+}
+
+@Serializable
+data class VehicleDto(
+    val id: Long,
+    val name: String,
+    val type: VehicleTypeDto,
+    val make: String? = null,
+    val model: String? = null,
+    val year: Int? = null,
+    val plate: String? = null,
+    val vin: String? = null,
+    @Serializable(LocalDateSerializer::class) val purchaseDate: LocalDate? = null,
+    val startOdometerKm: Int,
+    @Serializable(InstantSerializer::class) val archivedAt: Instant? = null,
+    @Serializable(LocalDateSerializer::class) val saleDate: LocalDate? = null,
+    val salePriceCents: Long? = null,
+)
+
+@Serializable
+enum class OdometerSourceDto {
+    @SerialName("manual")
+    Manual,
+
+    @SerialName("fuel")
+    Fuel,
+
+    @SerialName("service")
+    Service,
+
+    @SerialName("ride")
+    Ride,
+}
+
+@Serializable
+data class OdometerReadingDto(
+    val id: Long,
+    val vehicleId: Long,
+    @Serializable(LocalDateSerializer::class) val date: LocalDate,
+    val km: Int,
+    val source: OdometerSourceDto,
+)
+
+@Serializable
+data class ServiceTaskDto(
+    val id: Long,
+    val vehicleId: Long,
+    val name: String,
+    val intervalKm: Int? = null,
+    val intervalMonths: Int? = null,
+    val warnKm: Int? = null,
+    val warnDays: Int? = null,
+    val notes: String? = null,
+)
+
+/** A service entry; its date and km are those of its reading ([readingId]). */
+@Serializable
+data class ServiceEntryDto(
+    val id: Long,
+    val vehicleId: Long,
+    val readingId: Long,
+    val costCents: Long? = null,
+    val diy: Boolean,
+    val workshop: String? = null,
+    val notes: String? = null,
+    /** The tasks performed, ascending. */
+    val taskIds: List<Long>,
+)
+
+/** Calendar dates as ISO-8601 `2026-12-01`. */
+object LocalDateSerializer : KSerializer<LocalDate> {
+    override val descriptor = PrimitiveSerialDescriptor("revlog.LocalDate", PrimitiveKind.STRING)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: LocalDate,
+    ) = encoder.encodeString(value.toString())
+
+    override fun deserialize(decoder: Decoder): LocalDate = parsing { LocalDate.parse(decoder.decodeString()) }
+}
+
+/** Instants as ISO-8601 UTC `2026-12-01T09:30:00Z`. */
+object InstantSerializer : KSerializer<Instant> {
+    override val descriptor = PrimitiveSerialDescriptor("revlog.Instant", PrimitiveKind.STRING)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: Instant,
+    ) = encoder.encodeString(value.toString())
+
+    override fun deserialize(decoder: Decoder): Instant = parsing { Instant.parse(decoder.decodeString()) }
+}
+
+private inline fun <T> parsing(block: () -> T): T =
+    try {
+        block()
+    } catch (e: DateTimeParseException) {
+        throw SerializationException(e.message, e)
+    }
+
+/** Builds the current-format document from the database contents. */
+fun AllData.toDocument(
+    appVersion: String,
+    exportedAt: Instant,
+): ExportDocument {
+    val tasksByEntry = serviceEntryTasks.groupBy({ it.entryId }, { it.taskId })
+    return ExportDocument(
+        formatVersion = FORMAT_VERSION,
+        appVersion = appVersion,
+        exportedAt = exportedAt,
+        vehicles = vehicles.sortedBy { it.id }.map { it.toDto() },
+        odometerReadings = odometerReadings.sortedBy { it.id }.map { it.toDto() },
+        serviceTasks = serviceTasks.sortedBy { it.id }.map { it.toDto() },
+        serviceEntries =
+            serviceEntries.sortedBy { it.id }.map { it.toDto(tasksByEntry[it.id].orEmpty().sorted()) },
+    )
+}
+
+/** The database contents of a document; assumes it passed [validate]. */
+fun ExportDocument.toAllData(): AllData =
+    AllData(
+        vehicles = vehicles.map { it.toEntity() },
+        odometerReadings = odometerReadings.map { it.toEntity() },
+        serviceTasks = serviceTasks.map { it.toEntity() },
+        serviceEntries = serviceEntries.map { it.toEntity() },
+        serviceEntryTasks = serviceEntries.flatMap { entry -> entry.taskIds.map { ServiceEntryTask(entry.id, it) } },
+    )
+
+private fun Vehicle.toDto() =
+    VehicleDto(
+        id = id,
+        name = name,
+        type =
+            when (type) {
+                VehicleType.Motorcycle -> VehicleTypeDto.Motorcycle
+                VehicleType.Car -> VehicleTypeDto.Car
+            },
+        make = make,
+        model = model,
+        year = year,
+        plate = plate,
+        vin = vin,
+        purchaseDate = purchaseDate,
+        startOdometerKm = startOdometerKm,
+        archivedAt = archivedAt,
+        saleDate = saleDate,
+        salePriceCents = salePriceCents,
+    )
+
+private fun VehicleDto.toEntity() =
+    Vehicle(
+        id = id,
+        name = name,
+        type =
+            when (type) {
+                VehicleTypeDto.Motorcycle -> VehicleType.Motorcycle
+                VehicleTypeDto.Car -> VehicleType.Car
+            },
+        make = make,
+        model = model,
+        year = year,
+        plate = plate,
+        vin = vin,
+        purchaseDate = purchaseDate,
+        startOdometerKm = startOdometerKm,
+        archivedAt = archivedAt,
+        saleDate = saleDate,
+        salePriceCents = salePriceCents,
+    )
+
+private fun OdometerReading.toDto() =
+    OdometerReadingDto(
+        id = id,
+        vehicleId = vehicleId,
+        date = date,
+        km = km,
+        source =
+            when (source) {
+                OdometerSource.Manual -> OdometerSourceDto.Manual
+                OdometerSource.Fuel -> OdometerSourceDto.Fuel
+                OdometerSource.Service -> OdometerSourceDto.Service
+                OdometerSource.Ride -> OdometerSourceDto.Ride
+            },
+    )
+
+private fun OdometerReadingDto.toEntity() =
+    OdometerReading(
+        id = id,
+        vehicleId = vehicleId,
+        date = date,
+        km = km,
+        source =
+            when (source) {
+                OdometerSourceDto.Manual -> OdometerSource.Manual
+                OdometerSourceDto.Fuel -> OdometerSource.Fuel
+                OdometerSourceDto.Service -> OdometerSource.Service
+                OdometerSourceDto.Ride -> OdometerSource.Ride
+            },
+    )
+
+private fun ServiceTask.toDto() =
+    ServiceTaskDto(
+        id = id,
+        vehicleId = vehicleId,
+        name = name,
+        intervalKm = intervalKm,
+        intervalMonths = intervalMonths,
+        warnKm = warnKm,
+        warnDays = warnDays,
+        notes = notes,
+    )
+
+private fun ServiceTaskDto.toEntity() =
+    ServiceTask(
+        id = id,
+        vehicleId = vehicleId,
+        name = name,
+        intervalKm = intervalKm,
+        intervalMonths = intervalMonths,
+        warnKm = warnKm,
+        warnDays = warnDays,
+        notes = notes,
+    )
+
+private fun ServiceEntry.toDto(taskIds: List<Long>) =
+    ServiceEntryDto(
+        id = id,
+        vehicleId = vehicleId,
+        readingId = readingId,
+        costCents = costCents,
+        diy = diy,
+        workshop = workshop,
+        notes = notes,
+        taskIds = taskIds,
+    )
+
+private fun ServiceEntryDto.toEntity() =
+    ServiceEntry(
+        id = id,
+        vehicleId = vehicleId,
+        readingId = readingId,
+        costCents = costCents,
+        diy = diy,
+        workshop = workshop,
+        notes = notes,
+    )

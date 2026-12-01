@@ -91,6 +91,60 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_summary">Export, import, notifications</string>
+    <string name="settings_data">Data</string>
+    <string name="settings_export">Export data</string>
+    <string name="settings_export_summary">Everything in one zip file</string>
+    <string name="settings_import">Import data</string>
+    <string name="settings_import_summary">Replace all data from an export</string>
+
+    <string name="transfer_exporting">Exporting…</string>
+    <string name="transfer_reading">Reading the export…</string>
+    <string name="transfer_importing">Importing…</string>
+    <string name="transfer_exported">Export saved</string>
+    <string name="transfer_imported">Import done</string>
+    <string name="transfer_export_failed">Export failed</string>
+    <string name="transfer_export_failed_text">The file could not be written. Try again or pick another place.</string>
+    <string name="transfer_import_failed">Import failed</string>
+    <string name="transfer_unchanged">Your current data was not changed.</string>
+    <plurals name="transfer_count_vehicles">
+        <item quantity="one">%1$d vehicle</item>
+        <item quantity="other">%1$d vehicles</item>
+    </plurals>
+    <plurals name="transfer_count_readings">
+        <item quantity="one">%1$d odometer reading</item>
+        <item quantity="other">%1$d odometer readings</item>
+    </plurals>
+    <plurals name="transfer_count_tasks">
+        <item quantity="one">%1$d service task</item>
+        <item quantity="other">%1$d service tasks</item>
+    </plurals>
+    <plurals name="transfer_count_entries">
+        <item quantity="one">%1$d service entry</item>
+        <item quantity="other">%1$d service entries</item>
+    </plurals>
+
+    <string name="import_confirm_title">Replace all data?</string>
+    <string name="import_exported_on">Exported</string>
+    <string name="import_app_version">App version</string>
+    <string name="import_vehicles">Vehicles</string>
+    <string name="import_readings">Odometer readings</string>
+    <string name="import_tasks">Service tasks</string>
+    <string name="import_entries">Service entries</string>
+    <string name="import_confirm_text">All vehicles, readings, tasks and services in the app are deleted and replaced by this export. This cannot be undone, so export your current data first if you might need it.</string>
+    <string name="import_confirm">Replace all data</string>
+    <string name="import_error_read">The file could not be read.</string>
+    <string name="import_error_not_export">This is not a revlog export: the file is no zip with a data.json.</string>
+    <string name="import_error_malformed">The export is damaged or incomplete (%1$s).</string>
+    <string name="import_error_newer">This export comes from a newer version of revlog (format %1$d). Update the app to import it.</string>
+    <string name="import_error_unknown_version">The export has no known format version.</string>
+    <string name="import_error_bad_id">The export is broken: an id is invalid or repeated (%1$s id %2$d).</string>
+    <string name="import_error_missing">The export is broken: a link points to a missing record (%1$s id %2$d, missing %3$s id %4$d).</string>
+    <string name="import_error_inconsistent">The export is broken: records that do not belong together are linked (%1$s id %2$d).</string>
+    <string name="import_error_write">The data could not be saved.</string>
+    <string name="section_vehicle">vehicle</string>
+    <string name="section_odometer_reading">odometer reading</string>
+    <string name="section_service_task">service task</string>
+    <string name="section_service_entry">service entry</string>
     <string name="navigate_back">Back</string>
 
     <string name="delete">Delete</string>
