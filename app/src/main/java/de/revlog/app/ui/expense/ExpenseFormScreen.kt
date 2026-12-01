@@ -27,16 +27,16 @@ import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.vehicle.vehicleFormSubtitle
 
-/** Log or edit an expense: date, category, amount, and a note that starts collapsed. */
+/** Log or edit an expense: date, category, amount, and a note that starts collapsed. [onDone] gets its id. */
 @Composable
 fun ExpenseFormScreen(
     viewModel: ExpenseFormViewModel,
     onClose: () -> Unit,
-    onDone: () -> Unit,
+    onDone: (expenseId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val currentOnDone by rememberUpdatedState(onDone)
-    LaunchedEffect(viewModel.saved) { if (viewModel.saved) currentOnDone() }
+    LaunchedEffect(viewModel.savedId) { viewModel.savedId?.let { currentOnDone(it) } }
     val focus = remember { ExpenseField.entries.associateWith { FocusRequester() } }
     val notesFocus = remember { FocusRequester() }
     val vehicle = viewModel.vehicle
