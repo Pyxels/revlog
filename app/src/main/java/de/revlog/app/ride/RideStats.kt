@@ -69,7 +69,8 @@ fun haversineMetres(
  * from the step) is at least [MOVING_SPEED_MPS]; only moving steps add distance and moving time, so standing still
  * neither adds time nor GPS jitter distance. Max speed is the highest median over a sliding window of
  * [SPEED_WINDOW] speed values, so a single or double spike does not count. Elevation gain uses a hysteresis of
- * [ELEVATION_THRESHOLD_METRES] per segment.
+ * [ELEVATION_THRESHOLD_METRES] per segment. Duration runs from the first to the last raw fix, inaccurate ones
+ * included, since the first fix marks the moment recording started.
  */
 fun rideStats(track: Track): RideStats {
     val recorded = track.filter { it.isNotEmpty() }
@@ -128,20 +129,41 @@ private fun medianMax(speeds: List<Double>): Double? =
     }
 
 /**
- * Total climb of an elevation series. A change in direction only counts once it exceeds the threshold against the
- * last turning point; while climbing every new high adds to the gain, while descending every new low becomes the
- * reference.
+ * Total climb of an elevation series. Until the first move of at least the threshold the direction is unknown, and
+ * that move counts from the lowest (or highest) point so far. After that, a change in direction only counts once it
+ * exceeds the threshold against the last turning point; while climbing every new high adds to the gain, while
+ * descending every new low becomes the reference.
  */
 internal fun elevationGain(
     elevations: List<Double>,
     threshold: Double = ELEVATION_THRESHOLD_METRES,
 ): Double {
     var gain = 0.0
-    var reference = elevations.firstOrNull() ?: return 0.0
+    val first = elevations.firstOrNull() ?: return 0.0
+    // Turning point once the direction is known; lowest and highest point while it is not
+    var reference = first
+    var low = first
+    var high = first
     // 1 climbing, -1 descending, 0 not yet known
     var direction = 0
     for (elevation in elevations) {
         when {
+            direction == 0 && elevation - low >= threshold -> {
+                gain += elevation - low
+                reference = elevation
+                direction = 1
+            }
+
+            direction == 0 && high - elevation >= threshold -> {
+                reference = elevation
+                direction = -1
+            }
+
+            direction == 0 -> {
+                low = minOf(low, elevation)
+                high = maxOf(high, elevation)
+            }
+
             direction == 1 && elevation > reference -> {
                 gain += elevation - reference
                 reference = elevation
@@ -151,15 +173,15 @@ internal fun elevationGain(
                 reference = elevation
             }
 
-            direction != 1 && elevation - reference >= threshold -> {
+            direction == 1 && reference - elevation >= threshold -> {
+                reference = elevation
+                direction = -1
+            }
+
+            direction == -1 && elevation - reference >= threshold -> {
                 gain += elevation - reference
                 reference = elevation
                 direction = 1
-            }
-
-            direction != -1 && reference - elevation >= threshold -> {
-                reference = elevation
-                direction = -1
             }
         }
     }
