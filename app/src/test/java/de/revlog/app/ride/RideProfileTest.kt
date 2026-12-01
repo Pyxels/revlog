@@ -73,6 +73,8 @@ class RideProfileTest {
         assertEquals(10.0, speed[4], 0.01)
         // A lone point without a stored speed has none
         assertTrue(speed[5].isNaN())
+        assertEquals(10.0, profile.speed!!.lowest, 0.01)
+        assertEquals(25.0, profile.speed!!.highest, 0.01)
         assertEquals(0.0, profile.speed!!.range.low, 0.0)
         assertEquals(25.0, profile.speed!!.range.high, 0.01)
     }
@@ -109,6 +111,8 @@ class RideProfileTest {
         assertEquals(505.0, elevation[6], 1e-9)
         assertEquals(105.0, profile.elevation!!.range.low, 1e-9)
         assertEquals(505.0, profile.elevation!!.range.high, 1e-9)
+        assertEquals(105.0, profile.elevation!!.lowest, 1e-9)
+        assertEquals(505.0, profile.elevation!!.highest, 1e-9)
     }
 
     @Test

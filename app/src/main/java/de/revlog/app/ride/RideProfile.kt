@@ -4,10 +4,15 @@ import de.revlog.app.chart.ValueRange
 import de.revlog.app.chart.valueRange
 import java.time.Duration
 
-/** One value per track point, NaN where it is unknown, and the range a graph of it shows. */
+/**
+ * One value per track point, NaN where it is unknown, the range a graph of it shows and the lowest and highest
+ * known value.
+ */
 class GraphSeries(
     val values: DoubleArray,
     val range: ValueRange,
+    val lowest: Double,
+    val highest: Double,
 )
 
 /**
@@ -44,8 +49,8 @@ internal const val ELEVATION_SMOOTHING_WINDOW = 5
  * The graphs of [track]. Distance adds up the steps within each segment plus the straight line across each pause,
  * so the axis matches the drawn track. Speed is the receiver's where stored, else derived from the step that ends
  * at the point (a segment's first point takes its first step); a step without elapsed time leaves it unknown.
- * Elevation is a centred moving mean of [ELEVATION_SMOOTHING_WINDOW] known values within a segment, since GPS
- * elevation jitters by several metres; speed is shown as it is. Null when the track has no point or no distance.
+ * Each known elevation becomes the mean of the known values within half an [ELEVATION_SMOOTHING_WINDOW] (2 index
+ * positions) on either side in its segment, since GPS elevation jitters by several metres; speed is shown as it is. Null when the track has no point or no distance.
  */
 fun rideProfile(track: Track): RideProfile? {
     val segments = track.filter { it.isNotEmpty() }
@@ -87,7 +92,11 @@ fun rideProfile(track: Track): RideProfile? {
 private fun graphSeries(
     values: DoubleArray,
     range: ValueRange?,
-): GraphSeries? = if (range != null && values.count { it.isFinite() } >= 2) GraphSeries(values, range) else null
+): GraphSeries? {
+    val known = values.filter { it.isFinite() }
+    if (range == null || known.size < 2) return null
+    return GraphSeries(values, range, known.min(), known.max())
+}
 
 /** m/s from [a] to [b]; NaN when no time passed between them. */
 private fun stepSpeed(
