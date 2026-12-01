@@ -287,6 +287,7 @@ private fun FeedbackSection(
     onOpenReports: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val on = enabled == true
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionLabel(stringResource(R.string.settings_feedback))
         Panel {
@@ -294,19 +295,11 @@ private fun FeedbackSection(
                 icon = RevlogIcons.Feedback,
                 title = stringResource(R.string.settings_feedback_mode),
                 summary =
-                    stringResource(
-                        if (enabled ==
-                            true
-                        ) {
-                            R.string.settings_feedback_mode_on
-                        } else {
-                            R.string.settings_feedback_mode_off
-                        },
-                    ),
-                checked = enabled == true,
+                    stringResource(if (on) R.string.settings_feedback_mode_on else R.string.settings_feedback_mode_off),
+                checked = on,
                 onCheckedChange = onToggle,
             )
-            if (enabled == true || (reportCount ?: 0) > 0) {
+            if (on || (reportCount ?: 0) > 0) {
                 PanelDivider()
                 PanelRow(
                     icon = RevlogIcons.Document,

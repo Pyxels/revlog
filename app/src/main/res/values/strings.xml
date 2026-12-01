@@ -520,7 +520,7 @@
     <string name="settings_about_summary">Version %1$s and what\'s new</string>
     <string name="about_title">About</string>
     <string name="about_version">Version</string>
-    <string name="about_no_notes">No notes for this version.</string>
+    <string name="about_no_notes">No notes yet.</string>
 
     <!-- Feedback mode -->
     <string name="settings_feedback">Feedback</string>
