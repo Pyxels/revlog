@@ -4,8 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Element
 import java.time.Instant
 import java.util.Locale
+import javax.xml.parsers.DocumentBuilderFactory
 
 class GpxTest {
     private val t0 = Instant.parse("2026-06-01T10:00:00Z")
@@ -51,6 +53,30 @@ class GpxTest {
 
             """.trimIndent()
         assertEquals(expected, gpx("Alps & back", t0.minusSeconds(30), track))
+    }
+
+    @Test
+    fun `output is well-formed GPX`() {
+        val track =
+            listOf(
+                listOf(GpsPoint(t0, 48.1, 11.5, elevation = 520.0), GpsPoint(t0.plusSeconds(1), 48.2, 11.6)),
+                listOf(GpsPoint(t0.plusSeconds(60), 48.3, 11.7, elevation = 530.0)),
+            )
+        val title = "<Pass> & \"Tal\" 'run' Großglockner 🏍\u0001\uD83C"
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val document = factory.newDocumentBuilder().parse(gpx(title, t0, track).byteInputStream())
+        val root = document.documentElement
+        assertEquals("gpx", root.localName)
+        assertEquals("http://www.topografix.com/GPX/1/1", root.namespaceURI)
+        assertEquals("1.1", root.getAttribute("version"))
+        val names = root.getElementsByTagNameNS("*", "name")
+        assertEquals(2, names.length)
+        assertEquals("<Pass> & \"Tal\" 'run' Großglockner 🏍", names.item(0).textContent)
+        assertEquals(2, root.getElementsByTagNameNS("*", "trkseg").length)
+        val points = root.getElementsByTagNameNS("*", "trkpt")
+        assertEquals(3, points.length)
+        assertEquals("48.2000000", (points.item(1) as Element).getAttribute("lat"))
+        assertEquals(2, root.getElementsByTagNameNS("*", "ele").length)
     }
 
     @Test
