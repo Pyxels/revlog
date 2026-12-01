@@ -56,6 +56,24 @@ class TrackHitTest {
     }
 
     @Test
+    fun `at the turnaround points within the tie distance keep the leg the scrub is on`() {
+        // Index 10 (100, 0) ends the way out, 11 (100, 4) starts the way back; 11 is a little nearer
+        assertEquals(11, trackHit(outAndBack, 100f, 2.1f, tolerance = 24f, previous = 9))
+        assertEquals(10, trackHit(outAndBack, 100f, 2.1f, tolerance = 24f, previous = 9, tie = 1f))
+        assertEquals(11, trackHit(outAndBack, 100f, 1.9f, tolerance = 24f, previous = 12, tie = 1f))
+        // Beyond the tie distance the nearer point wins
+        assertEquals(11, trackHit(outAndBack, 100f, 3.5f, tolerance = 24f, previous = 9, tie = 1f))
+    }
+
+    @Test
+    fun `a run goes on across a segment boundary`() {
+        // Two segments of a ride paused in place: points 0..4 and 5..9 along y = 0, the pause between 4 and 5
+        val paused = FloatArray(20).also { xy -> for (i in 0..9) xy[2 * i] = (if (i < 5) i else i - 1) * 10f }
+        assertEquals(6, trackHit(paused, 51f, 0f, tolerance = 24f, previous = 4, tie = 1f))
+        assertEquals(4, trackHit(paused, 40f, 0f, tolerance = 24f, previous = 3, tie = 1f))
+    }
+
+    @Test
     fun `an unknown previous index counts as none`() {
         assertEquals(18, trackHit(outAndBack, 31f, 3.5f, tolerance = 24f, previous = 99))
     }
