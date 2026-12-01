@@ -16,8 +16,8 @@ ktlint_code_style = ktlint_official
 max_line_length = 120
 # Composables are named like types
 ktlint_function_naming_ignore_when_annotated_with = Composable
-# compose-rules: the theme's token locals are the only CompositionLocals
-compose_allowed_composition_locals = LocalRevlogColors,LocalRevlogTypography,LocalRevlogShapes
+# compose-rules: the theme's token locals and the Feedback button's action are the only CompositionLocals
+compose_allowed_composition_locals = LocalRevlogColors,LocalRevlogTypography,LocalRevlogShapes,LocalFeedback
 
 [gradlew.bat]
 end_of_line = crlf

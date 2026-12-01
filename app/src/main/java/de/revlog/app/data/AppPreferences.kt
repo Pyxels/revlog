@@ -15,6 +15,7 @@ private val LastVehicleId = longPreferencesKey("last_vehicle_id")
 private val RemindersEnabled = booleanPreferencesKey("reminders_enabled")
 private val NotificationPermissionAsked = booleanPreferencesKey("notification_permission_asked")
 private val WhatsNewSeen = stringPreferencesKey("whats_new_seen")
+private val FeedbackMode = booleanPreferencesKey("feedback_mode")
 
 /** Small app settings kept in DataStore. */
 class AppPreferences(
@@ -53,5 +54,12 @@ class AppPreferences(
     /** Stores [version] as seen only while none is stored. */
     suspend fun initWhatsNewSeen(version: String) {
         context.dataStore.edit { if (it[WhatsNewSeen] == null) it[WhatsNewSeen] = version }
+    }
+
+    /** Whether feedback mode (a Feedback button on every screen) is on; off by default. */
+    val feedbackMode: Flow<Boolean> = context.dataStore.data.map { it[FeedbackMode] ?: false }
+
+    suspend fun setFeedbackMode(enabled: Boolean) {
+        context.dataStore.edit { it[FeedbackMode] = enabled }
     }
 }

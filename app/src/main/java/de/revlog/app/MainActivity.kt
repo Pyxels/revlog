@@ -44,6 +44,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as RevlogApplication).container.feedbackTrail.record("app shown")
+    }
+
+    override fun onStop() {
+        (application as RevlogApplication).container.feedbackTrail.record("app hidden")
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)

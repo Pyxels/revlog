@@ -1,6 +1,9 @@
 package de.revlog.app
 
+import android.content.ContentResolver
 import android.content.Context
+import android.os.Build
+import androidx.compose.ui.graphics.toArgb
 import de.revlog.app.attachment.AttachmentStore
 import de.revlog.app.data.AppPreferences
 import de.revlog.app.data.AttachmentRepository
@@ -12,19 +15,25 @@ import de.revlog.app.data.RideRepository
 import de.revlog.app.data.ServiceRepository
 import de.revlog.app.data.TransferRepository
 import de.revlog.app.data.VehicleRepository
+import de.revlog.app.feedback.FeedbackStore
+import de.revlog.app.feedback.FeedbackTrail
+import de.revlog.app.feedback.ReportContext
+import de.revlog.app.feedback.markPng
 import de.revlog.app.notification.ReminderChecker
 import de.revlog.app.notification.ReminderNotifier
 import de.revlog.app.recording.RideRecorder
+import de.revlog.app.ui.theme.InstrumentColors
 import de.revlog.app.whatsnew.WhatsNewRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.File
 
 /** App-wide dependencies, wired by hand (no DI framework). Created once in [RevlogApplication]. */
 class AppContainer(
-    appContext: Context,
+    private val appContext: Context,
 ) {
     private val database = RevlogDatabase.create(appContext)
 
@@ -55,6 +64,40 @@ class AppContainer(
             appContext.contentResolver,
             appVersion = appVersion,
         )
+
+    /** Feedback mode: the last screens and actions, and the reports in `files/feedback/`, apart from the data. */
+    val feedbackTrail = FeedbackTrail()
+    val feedbackReports =
+        FeedbackStore(File(appContext.filesDir, "feedback")) { png, strokes ->
+            markPng(png, strokes, InstrumentColors.markup.toArgb())
+        }
+
+    val contentResolver: ContentResolver = appContext.contentResolver
+
+    /** Saves a report's changed words; outlives the report's page, which saves them as it closes. */
+    fun saveReportWords(
+        id: String,
+        words: String,
+    ) {
+        appScope.launch { feedbackReports.updateWords(id, words) }
+    }
+
+    /** Where the app is now, for a feedback report: screen, trail, versions, device and screen size. */
+    fun reportContext(): ReportContext {
+        val metrics = appContext.resources.displayMetrics
+        val fontScale = appContext.resources.configuration.fontScale
+        return ReportContext(
+            screen = feedbackTrail.screen(),
+            trail = feedbackTrail.snapshot(),
+            appVersion = appVersion,
+            androidVersion = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            device = "${Build.MANUFACTURER} ${Build.MODEL}",
+            screenSize =
+                "${metrics.widthPixels} x ${metrics.heightPixels} px, density ${metrics.density}, " +
+                    "font scale $fontScale",
+        )
+    }
+
     val notifier = ReminderNotifier(appContext)
     val reminders = ReminderChecker(database.reminderDao(), notifier, preferences)
 
@@ -84,6 +127,16 @@ class AppContainer(
         appScope.launch { runCatching { transfer.discardStaged() } }
     }
 
+    /** Feeds the feedback trail while feedback mode is on: every data change, by table. */
+    fun watchFeedback() {
+        appScope.launch { preferences.feedbackMode.distinctUntilChanged().collect(feedbackTrail::on) }
+        appScope.launch {
+            database.invalidationTracker
+                .createFlow(*DATA_TABLES, emitInitialState = false)
+                .collect { tables -> feedbackTrail.record("data changed: ${tables.sorted().joinToString()}") }
+        }
+    }
+
     /** Checks reminders now and after every change to the data a task status depends on. */
     fun watchReminders() {
         val tables =
@@ -91,3 +144,18 @@ class AppContainer(
         reminders.watch(appScope, database.invalidationTracker.createFlow(*tables))
     }
 }
+
+/** The tables of the user's data, whose changes the feedback trail names. */
+private val DATA_TABLES =
+    arrayOf(
+        "vehicle",
+        "odometer_reading",
+        "service_task",
+        "service_entry",
+        "service_entry_task",
+        "fuel_entry",
+        "expense",
+        "attachment",
+        "ride",
+        "track_point",
+    )

@@ -138,6 +138,16 @@ data class RideDetailRoute(
     val readOnly: Boolean = false,
 )
 
+/** Settings, Feedback, Reports: the list of feedback reports. */
+@Serializable
+data object FeedbackReportsRoute
+
+/** One feedback report, by its id (the name of its folder). */
+@Serializable
+data class FeedbackReportRoute(
+    val id: String,
+)
+
 /** Settings, About: the app's version and every version's notes. */
 @Serializable
 data object AboutRoute

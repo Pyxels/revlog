@@ -1,9 +1,11 @@
 package de.revlog.app.ui.navigation
 
+import android.os.Bundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -14,11 +16,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import de.revlog.app.data.Ride
+import de.revlog.app.feedback.FeedbackTrail
+import de.revlog.app.feedback.routeName
 import de.revlog.app.ui.appViewModel
 import de.revlog.app.ui.appViewModelWithState
 import de.revlog.app.ui.archive.ArchiveVehicleScreen
@@ -32,6 +37,13 @@ import de.revlog.app.ui.expense.ExpenseDetailScreen
 import de.revlog.app.ui.expense.ExpenseDetailViewModel
 import de.revlog.app.ui.expense.ExpenseFormScreen
 import de.revlog.app.ui.expense.ExpenseFormViewModel
+import de.revlog.app.ui.feedback.FeedbackHost
+import de.revlog.app.ui.feedback.FeedbackSheet
+import de.revlog.app.ui.feedback.FeedbackViewModel
+import de.revlog.app.ui.feedback.ReportScreen
+import de.revlog.app.ui.feedback.ReportViewModel
+import de.revlog.app.ui.feedback.ReportsScreen
+import de.revlog.app.ui.feedback.ReportsViewModel
 import de.revlog.app.ui.fuel.FuelDetailScreen
 import de.revlog.app.ui.fuel.FuelDetailViewModel
 import de.revlog.app.ui.fuel.FuelFormScreen
@@ -63,6 +75,7 @@ import de.revlog.app.ui.vehicle.NotificationPermissionPrompt
 import de.revlog.app.ui.vehicle.VehicleActions
 import de.revlog.app.ui.vehicle.VehicleScaffold
 import de.revlog.app.ui.vehicle.VehicleState
+import de.revlog.app.ui.vehicle.VehicleTab
 import de.revlog.app.ui.vehicle.VehicleViewModel
 import de.revlog.app.ui.vehicleform.VehicleFormScreen
 import de.revlog.app.ui.vehicleform.VehicleFormViewModel
@@ -95,13 +108,37 @@ fun RevlogNavHost(
             currentOnRideShow()
         }
     }
+    val feedback = appViewModel { FeedbackViewModel(it) }
+    val trail = feedback.trail
+    DisposableEffect(navController, trail) {
+        val listener =
+            NavController.OnDestinationChangedListener { _, destination, arguments ->
+                trail.page(routeName(destination.route, arguments.routeArguments()))
+            }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
+    FeedbackHost(feedback, modifier) {
+        RevlogNavGraph(navController, openServiceOf, onServiceShow, trail)
+    }
+    if (feedback.sheetOpen) FeedbackSheet(feedback)
+}
+
+/** The destinations of [RevlogNavHost]. */
+@Composable
+private fun RevlogNavGraph(
+    navController: NavHostController,
+    openServiceOf: Long?,
+    onServiceShow: () -> Unit,
+    trail: FeedbackTrail,
+) {
     NavHost(
         navController = navController,
         startDestination = VehicleRoute,
-        modifier = modifier.background(RevlogTheme.colors.ground),
+        modifier = Modifier.background(RevlogTheme.colors.ground),
     ) {
         composable<VehicleRoute> {
-            VehicleDestination(navController, openServiceOf, onServiceShow)
+            VehicleDestination(navController, openServiceOf, onServiceShow, onTabShow = { trail.tab(it.name) })
         }
         composable<GarageRoute> {
             GarageScreen(
@@ -127,6 +164,22 @@ fun RevlogNavHost(
                 viewModel = appViewModel { SettingsViewModel(it) },
                 onBack = dropUnlessResumed { navController.popBackStack() },
                 onOpenAbout = dropUnlessResumed { navController.navigate(AboutRoute) },
+                onOpenReports = dropUnlessResumed { navController.navigate(FeedbackReportsRoute) },
+            )
+        }
+        composable<FeedbackReportsRoute> {
+            ReportsScreen(
+                viewModel = appViewModel { ReportsViewModel(it) },
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onOpen = dropUnlessResumedWith { navController.navigate(FeedbackReportRoute(it)) },
+            )
+        }
+        composable<FeedbackReportRoute> { entry ->
+            val route = entry.toRoute<FeedbackReportRoute>()
+            ReportScreen(
+                viewModel = appViewModel { ReportViewModel(it, route.id) },
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onDone = { navController.popBackStack() },
             )
         }
         composable<AboutRoute> {
@@ -371,6 +424,7 @@ private fun VehicleDestination(
     navController: NavController,
     openServiceOf: Long?,
     onServiceShow: () -> Unit,
+    onTabShow: (VehicleTab) -> Unit,
 ) {
     val viewModel = appViewModel { VehicleViewModel(it) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -399,6 +453,7 @@ private fun VehicleDestination(
                 currentReading = current.currentReading,
                 openService = openServiceOf == id,
                 onServiceShow = onServiceShow,
+                onTabShow = onTabShow,
                 actions =
                     VehicleActions(
                         onOpenGarage = dropUnlessResumed { navController.navigate(GarageRoute) },
@@ -429,6 +484,18 @@ private fun VehicleDestination(
             )
         }
     }
+}
+
+/** A destination's arguments for the trail (ids and flags of the route), without the navigation library's own. */
+private fun Bundle?.routeArguments(): Map<String, Any?> {
+    val bundle = this ?: return emptyMap()
+    return bundle
+        .keySet()
+        .filterNot { it.startsWith("android-support-nav") }
+        .associateWith {
+            @Suppress("DEPRECATION")
+            bundle.get(it)
+        }
 }
 
 /** Like [dropUnlessResumed], for a callback that takes a value such as an entry id. */

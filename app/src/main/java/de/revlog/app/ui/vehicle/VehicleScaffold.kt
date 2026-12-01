@@ -79,6 +79,7 @@ fun VehicleScaffold(
     modifier: Modifier = Modifier,
     openService: Boolean = false,
     onServiceShow: () -> Unit = {},
+    onTabShow: (VehicleTab) -> Unit = {},
 ) {
     val tabController = rememberNavController()
     val currentOnServiceShow by rememberUpdatedState(onServiceShow)
@@ -93,6 +94,8 @@ fun VehicleScaffold(
         VehicleTab.entries.firstOrNull { tab ->
             backStackEntry?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
         } ?: VehicleTab.Overview
+    val currentOnTabShown by rememberUpdatedState(onTabShow)
+    LaunchedEffect(selectedTab) { currentOnTabShown(selectedTab) }
     val key = "vehicle-${vehicle.id}"
 
     Column(

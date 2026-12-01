@@ -16,10 +16,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.revlog.app.R
+import de.revlog.app.ui.feedback.FeedbackButton
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 
-/** Header of a screen outside the vehicle tabs: a leading navigation button and the title. */
+/** Header of a screen outside the vehicle tabs: a leading navigation button, the title and the Feedback button. */
 @Composable
 fun ScreenHeader(
     title: String,
@@ -42,8 +43,11 @@ fun ScreenHeader(
             text = title.uppercase(),
             style = RevlogTheme.typography.screenTitle,
             color = RevlogTheme.colors.text,
-            modifier = Modifier.semantics { heading() },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
+        FeedbackButton()
     }
 }
 
@@ -86,5 +90,6 @@ fun DetailHeader(
             modifier = Modifier.weight(1f).padding(start = 6.dp),
         )
         if (actions.isNotEmpty()) MoreMenu(actions)
+        FeedbackButton()
     }
 }

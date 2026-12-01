@@ -520,4 +520,58 @@
     <string name="about_version">Version</string>
     <string name="about_no_notes">No notes for this version.</string>
 
+    <!-- Feedback mode -->
+    <string name="settings_feedback">Feedback</string>
+    <string name="settings_feedback_mode">Feedback mode</string>
+    <string name="settings_feedback_mode_on">A Feedback button on every screen</string>
+    <string name="settings_feedback_mode_off">Off</string>
+    <string name="settings_feedback_reports_summary">Saved on this phone, apart from your data</string>
+    <string name="feedback_button">Feedback</string>
+    <string name="feedback_title">Feedback</string>
+    <string name="feedback_kind">Kind</string>
+    <string name="feedback_kind_bug">Bug</string>
+    <string name="feedback_kind_idea">Idea</string>
+    <string name="feedback_kind_other">Other</string>
+    <string name="feedback_words">What happened, or what would help</string>
+    <string name="feedback_include_picture">Include a picture of the screen</string>
+    <string name="feedback_include_picture_help">Only revlog\'s own screen, as it was at the tap</string>
+    <string name="feedback_picture">Picture of the screen</string>
+    <string name="feedback_picture_failed">The picture could not be taken.</string>
+    <string name="feedback_markup">Mark up the picture</string>
+    <string name="feedback_markup_change">Change the marks</string>
+    <string name="feedback_markup_area">Picture to draw on</string>
+    <string name="feedback_markup_undo">Undo</string>
+    <string name="feedback_markup_clear">Clear</string>
+    <string name="feedback_markup_done">Done</string>
+    <string name="feedback_keeps">The report also keeps the screen, the last 50 screens and actions (never anything typed), the app and Android version, the device, the screen size and the time. It stays on this phone until you save it from Settings.</string>
+    <string name="feedback_save">Save report</string>
+    <string name="feedback_save_failed">The report could not be saved. Try again.</string>
+    <string name="feedback_reports">Reports</string>
+    <string name="feedback_reports_empty">No reports. With feedback mode on, tap Feedback at the top of any screen.</string>
+    <string name="feedback_save_all">Save all</string>
+    <string name="feedback_saving_all">Saving…</string>
+    <plurals name="feedback_saved_all">
+        <item quantity="one">Saved %1$d report in one file.</item>
+        <item quantity="other">Saved %1$d reports in one file.</item>
+    </plurals>
+    <string name="feedback_save_all_failed">The file could not be written.</string>
+    <string name="feedback_delete_all">Delete all</string>
+    <plurals name="feedback_delete_all_confirm">
+        <item quantity="one">Delete %1$d report for good?</item>
+        <item quantity="other">Delete all %1$d reports for good?</item>
+    </plurals>
+    <string name="feedback_report">Report</string>
+    <string name="feedback_delete_report">Delete report</string>
+    <string name="feedback_delete_report_title">Delete this report?</string>
+    <string name="feedback_delete_report_text">The report and its pictures are deleted for good.</string>
+    <string name="feedback_marks_failed">The marks could not be saved.</string>
+    <string name="feedback_save_words">Save words</string>
+    <string name="feedback_fact_screen">Screen</string>
+    <string name="feedback_fact_app">App version</string>
+    <string name="feedback_fact_android">Android</string>
+    <string name="feedback_fact_device">Device</string>
+    <string name="feedback_fact_screen_size">Screen size</string>
+    <string name="feedback_trail">Last screens and actions</string>
+    <string name="feedback_trail_empty">Nothing recorded.</string>
+
 </resources>

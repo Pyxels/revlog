@@ -15,6 +15,7 @@ class RevlogApplication : Application() {
         container.sweepAttachments(startedAt)
         container.restoreRecording()
         container.startWhatsNew()
+        container.watchFeedback()
         RideRecordingService.createChannel(this)
         container.notifier.createChannel()
         container.watchReminders()

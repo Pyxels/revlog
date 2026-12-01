@@ -44,6 +44,7 @@ import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.components.PanelDivider
 import de.revlog.app.ui.components.PanelRow
 import de.revlog.app.ui.components.ScreenHeader
+import de.revlog.app.ui.feedback.FeedbackButton
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.service.TaskRow
 import de.revlog.app.ui.theme.RevlogTheme
@@ -81,16 +82,17 @@ fun GarageScreen(
             )
         } else {
             // First run: nothing to close, so the title takes the place of the close button
-            Box(
-                Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp),
-                contentAlignment = Alignment.CenterStart,
+            Row(
+                Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.garage_title).uppercase(),
                     style = RevlogTheme.typography.screenTitle,
                     color = RevlogTheme.colors.text,
-                    modifier = Modifier.semantics { heading() },
+                    modifier = Modifier.weight(1f).semantics { heading() },
                 )
+                FeedbackButton()
             }
         }
         Column(
