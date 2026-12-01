@@ -102,12 +102,12 @@ Each vehicle has five bottom tabs:
 
 | Entity | Key fields |
 | --- | --- |
-| `Vehicle` | name, type, make, model, year, plate, vin, purchaseDate, startOdometer, archivedAt?, saleDate?, salePrice? |
+| `Vehicle` | name, type, make, model, year, plate, vin, purchaseDate, purchasePrice?, startOdometer, archivedAt?, saleDate?, salePrice? |
 | `OdometerReading` | vehicle, date, km, source (manual, fuel, service, ride) |
 | `ServiceTask` | vehicle, name, intervalKm?, intervalMonths?, warnKm?, warnDays?, notes |
 | `ServiceEntry` | vehicle, reading (its date and km), cost?, diy, workshop?, notes, tasks (n:m to `ServiceTask`) |
 | `FuelEntry` | vehicle, reading (its date and km), litres, totalPrice, fullTank, missedPrevious, station?, notes |
-| `Expense` | vehicle, date, category, amount, notes |
+| `Expense` | vehicle, date, category, amount, notes? (no reading) |
 | `Ride` | vehicle, start, end, distance, movingTime, stats, title, notes |
 | `TrackPoint` | ride, time, lat, lon, elevation, speed (simplified track only) |
 | `Attachment` | owner (service, fuel or expense entry), file name, mime type |

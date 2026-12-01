@@ -19,6 +19,8 @@ data class Vehicle(
     val plate: String? = null,
     val vin: String? = null,
     val purchaseDate: LocalDate? = null,
+    /** What the vehicle cost; total cost of ownership counts it (and the sale price) only when it is set. */
+    val purchasePriceCents: Long? = null,
     /** Odometer when tracking starts; the lower bound for the first reading. */
     val startOdometerKm: Int,
     val archivedAt: Instant? = null,

@@ -350,6 +350,7 @@ private fun ConfirmImport(
             FactRow(stringResource(R.string.import_tasks), counts.serviceTasks.toString(), numeric = true)
             FactRow(stringResource(R.string.import_entries), counts.serviceEntries.toString(), numeric = true)
             FactRow(stringResource(R.string.import_fuel_entries), counts.fuelEntries.toString(), numeric = true)
+            FactRow(stringResource(R.string.import_expenses), counts.expenses.toString(), numeric = true)
             Text(
                 text = stringResource(R.string.import_confirm_text),
                 style = RevlogTheme.typography.bodyLong,
@@ -375,6 +376,7 @@ private fun countsText(counts: TransferCounts): String =
         pluralStringResource(R.plurals.transfer_count_tasks, counts.serviceTasks, counts.serviceTasks),
         pluralStringResource(R.plurals.transfer_count_entries, counts.serviceEntries, counts.serviceEntries),
         pluralStringResource(R.plurals.transfer_count_fuel_entries, counts.fuelEntries, counts.fuelEntries),
+        pluralStringResource(R.plurals.transfer_count_expenses, counts.expenses, counts.expenses),
     ).joinToString(", ")
 
 @Composable
@@ -436,5 +438,6 @@ private fun sectionName(section: Section): String =
             Section.ServiceTask -> R.string.section_service_task
             Section.ServiceEntry -> R.string.section_service_entry
             Section.FuelEntry -> R.string.section_fuel_entry
+            Section.Expense -> R.string.section_expense
         },
     )

@@ -148,6 +148,10 @@
         <item quantity="one">%1$d fill-up</item>
         <item quantity="other">%1$d fill-ups</item>
     </plurals>
+    <plurals name="transfer_count_expenses">
+        <item quantity="one">%1$d expense</item>
+        <item quantity="other">%1$d expenses</item>
+    </plurals>
 
     <string name="import_confirm_title">Replace all data?</string>
     <string name="import_exported_on">Exported</string>
@@ -157,7 +161,8 @@
     <string name="import_tasks">Service tasks</string>
     <string name="import_entries">Service entries</string>
     <string name="import_fuel_entries">Fill-ups</string>
-    <string name="import_confirm_text">All vehicles, readings, tasks, services and fill-ups in the app are deleted and replaced by this export. This cannot be undone, so export your current data first if you might need it.</string>
+    <string name="import_expenses">Expenses</string>
+    <string name="import_confirm_text">All vehicles, readings, tasks, services, fill-ups and expenses in the app are deleted and replaced by this export. This cannot be undone, so export your current data first if you might need it.</string>
     <string name="import_confirm">Replace all data</string>
     <string name="import_error_read">The file could not be read.</string>
     <string name="import_error_not_export">This is not a revlog export: the file is no zip with a data.json.</string>
@@ -175,6 +180,7 @@
     <string name="section_service_task">service task</string>
     <string name="section_service_entry">service entry</string>
     <string name="section_fuel_entry">fill-up</string>
+    <string name="section_expense">expense</string>
     <string name="navigate_back">Back</string>
 
     <string name="delete">Delete</string>

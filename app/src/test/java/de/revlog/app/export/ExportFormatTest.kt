@@ -1,6 +1,8 @@
 package de.revlog.app.export
 
+import de.revlog.app.costs.ExpenseCategory
 import de.revlog.app.data.AllData
+import de.revlog.app.data.Expense
 import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
@@ -72,9 +74,11 @@ class ExportFormatTest {
                 ),
             serviceEntryTasks = listOf(ServiceEntryTask(1, 1), ServiceEntryTask(1, 2)),
             fuelEntries = emptyList(),
+            expenses = emptyList(),
         )
 
-    private val sample =
+    /** The data of the format 2 golden file: fill-ups, no expenses and no purchase price yet. */
+    private val sampleV2 =
         sampleV1.copy(
             odometerReadings =
                 sampleV1.odometerReadings +
@@ -104,6 +108,25 @@ class ExportFormatTest {
                         missedPrevious = true,
                         notes = "Half tank before the pass",
                     ),
+                ),
+        )
+
+    private val sample =
+        sampleV2.copy(
+            vehicles =
+                sampleV2.vehicles.map { if (it.id == 1L) it.copy(purchasePriceCents = 1_049_900) else it },
+            expenses =
+                listOf(
+                    Expense(
+                        id = 1,
+                        vehicleId = 1,
+                        date = LocalDate.parse("2026-03-01"),
+                        category = ExpenseCategory.Insurance,
+                        amountCents = 18_640,
+                        notes = "Yearly, paid in March",
+                    ),
+                    Expense(2, 1, LocalDate.parse("2026-11-02"), ExpenseCategory.Other, 3990),
+                    Expense(3, 2, LocalDate.parse("2026-01-10"), ExpenseCategory.Tax, 4600),
                 ),
         )
 
@@ -153,6 +176,7 @@ class ExportFormatTest {
                 serviceEntries = sample.serviceEntries.reversed(),
                 serviceEntryTasks = sample.serviceEntryTasks.reversed(),
                 fuelEntries = sample.fuelEntries.reversed(),
+                expenses = sample.expenses.reversed(),
             )
         assertEquals(
             encodeExport(sample.toDocument("0.1.0", exportedAt)),
@@ -172,6 +196,14 @@ class ExportFormatTest {
     fun `format 2 golden file keeps importing`() {
         val preview = parseValid(golden(2))
         assertEquals(2, preview.formatVersion)
+        assertEquals(sampleV2, preview.data)
+        assertEquals(exportedAt, preview.exportedAt)
+    }
+
+    @Test
+    fun `format 3 golden file keeps importing`() {
+        val preview = parseValid(golden(3))
+        assertEquals(3, preview.formatVersion)
         assertEquals(sample, preview.data)
         assertEquals(exportedAt, preview.exportedAt)
     }
@@ -189,17 +221,17 @@ class ExportFormatTest {
     fun `a newer format version is refused`() {
         assertEquals(
             ImportError.NewerVersion(FORMAT_VERSION + 1),
-            errorOf(goldenWith("\"formatVersion\": 2", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
+            errorOf(goldenWith("\"formatVersion\": 3", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
         )
     }
 
     @Test
     fun `a missing or impossible format version is refused`() {
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 2,", "")))
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 2", "\"formatVersion\": 0")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 3,", "")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 3", "\"formatVersion\": 0")))
         assertEquals(
             ImportError.UnknownVersion,
-            errorOf(goldenWith("\"formatVersion\": 2", "\"formatVersion\": \"2\"")),
+            errorOf(goldenWith("\"formatVersion\": 3", "\"formatVersion\": \"3\"")),
         )
     }
 
@@ -346,7 +378,7 @@ class ExportFormatTest {
 
     @Test
     fun `an empty export is valid`() {
-        val empty = AllData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        val empty = AllData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
         assertEquals(empty, parseValid(encodeExport(empty.toDocument("0.1.0", exportedAt))).data)
     }
 
@@ -435,5 +467,65 @@ class ExportFormatTest {
     fun `the form maximums parse`() {
         assertEquals(MAX_CENTS, parseCents("999999999.99"))
         assertEquals(MAX_MILLILITRES, parseMillilitres("99999.999"))
+    }
+
+    @Test
+    fun `a format 2 file gains no expenses and no purchase prices`() {
+        val preview = parseValid(golden(2))
+        assertEquals(emptyList<Expense>(), preview.data.expenses)
+        assertTrue(preview.data.vehicles.all { it.purchasePriceCents == null })
+        // Format 2 knows neither the section nor the field
+        val withExpenses = golden(2).replaceFirst("\"fuelEntries\":", "\"expenses\": [], \"fuelEntries\":")
+        assertTrue(errorOf(withExpenses) is ImportError.Malformed)
+        val withPrice =
+            golden(2).replaceFirst("\"startOdometerKm\": 1200", "\"purchasePriceCents\": 1, \"startOdometerKm\": 1200")
+        assertTrue(errorOf(withPrice) is ImportError.Malformed)
+    }
+
+    @Test
+    fun `an expense of a missing vehicle is refused`() {
+        assertEquals(
+            ImportError.MissingReference(Section.Expense, 3, Section.Vehicle, 9),
+            errorOf(sample.copy(expenses = sample.expenses.map { if (it.id == 3L) it.copy(vehicleId = 9) else it })),
+        )
+    }
+
+    @Test
+    fun `expense amounts, dates and purchase prices out of range are refused`() {
+        assertEquals(
+            ImportError.BadValue(Section.Expense, 1),
+            errorOf(goldenWith("\"amountCents\": 18640", "\"amountCents\": -18640")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Expense, 2),
+            errorOf(goldenWith("\"amountCents\": 3990", "\"amountCents\": ${MAX_CENTS + 1}")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Expense, 3),
+            errorOf(goldenWith("\"2026-01-10\"", "\"2201-01-01\"")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 1),
+            errorOf(goldenWith("\"purchasePriceCents\": 1049900", "\"purchasePriceCents\": -1")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 1),
+            errorOf(goldenWith("\"purchasePriceCents\": 1049900", "\"purchasePriceCents\": ${MAX_CENTS + 1}")),
+        )
+        assertTrue(errorOf(goldenWith("\"insurance\"", "\"fuel\"")) is ImportError.Malformed)
+        val edges =
+            sample.copy(
+                vehicles = sample.vehicles.map { it.copy(purchasePriceCents = MAX_CENTS) },
+                expenses = sample.expenses.mapIndexed { i, it -> it.copy(amountCents = if (i == 0) 0 else MAX_CENTS) },
+            )
+        assertEquals(edges, parseValid(encodeExport(edges.toDocument("0.1.0", exportedAt))).data)
+    }
+
+    @Test
+    fun `duplicate expense ids are refused`() {
+        assertEquals(
+            ImportError.BadId(Section.Expense, 1),
+            errorOf(sample.copy(expenses = sample.expenses + sample.expenses.first())),
+        )
     }
 }
