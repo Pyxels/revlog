@@ -41,7 +41,20 @@ abstract class VehicleDao {
     }
 
     @Update
-    abstract suspend fun update(vehicle: Vehicle)
+    protected abstract suspend fun update(vehicle: Vehicle)
+
+    /**
+     * Updates a vehicle. A changed purchase date or starting odometer moves the start of never-done tasks, so their
+     * reminder states go and the next check seeds them silently instead of notifying what the edit caused.
+     */
+    @Transaction
+    open suspend fun change(vehicle: Vehicle) {
+        val before = get(vehicle.id)
+        update(vehicle)
+        if (before?.purchaseDate != vehicle.purchaseDate || before?.startOdometerKm != vehicle.startOdometerKm) {
+            deleteReminders(vehicle.id)
+        }
+    }
 
     @Query("UPDATE vehicle SET archivedAt = NULL WHERE id = :id")
     protected abstract suspend fun clearArchived(id: Long)
