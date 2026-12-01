@@ -14,15 +14,15 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 ### Vehicles
 - Name, type (motorcycle, car), make/model, year, plate, VIN, purchase date and starting odometer, optional photo.
 - Both vehicles are assumed to be petrol/diesel. EVs are out of scope.
-- A sold or replaced vehicle is archived, not deleted: it leaves the garage and stops all reminders, keeps its full history, stays in exports, and can be viewed or restored from settings. Optional sale date and price.
+- A sold or replaced vehicle is archived, not deleted: it leaves the garage and stops all reminders, keeps its full history, stays in exports, and can be viewed or restored from the archived vehicles in the garage. Optional sale date and price.
 
 ### Odometer
 - Every service and fuel entry carries an odometer reading.
 - A one-tap "update odometer" action on the vehicle dashboard.
 - Finishing a ride offers an optional odometer field, since that is a natural moment to read it off.
 - The odometer is always the last real reading. There is no estimation between readings, and GPS ride distance does not change it. The dashboard shows how old the reading is.
-- Each reading is checked against its neighbours by date, not against the latest one, so backdated entries work. A value that does not fit between the reading before and the reading after triggers a warning that can be confirmed (typo, replaced instrument cluster); it never blocks saving.
-- The current odometer is the reading with the newest date.
+- Each reading is checked against its neighbours by date, not against the latest one, so backdated entries work. A value that does not fit between the reading before and the reading after triggers a warning that can be confirmed (typo, replaced instrument cluster); it never blocks saving. Without an earlier reading, the starting odometer is the lower bound.
+- The current odometer is the reading with the newest date (on the same date, the one saved last). Without readings it is the starting odometer.
 
 ### Service log and reminders
 - A **service task** is a reusable thing you do to a vehicle (oil change, chain lube, brake fluid, tyres, HU/TÜV) with an optional interval by distance, by time, or both (whichever comes first).
@@ -65,7 +65,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 
 ## Screens
 
-The app opens directly on the dashboard of the vehicle used last. Tapping the vehicle name in the header opens the vehicle switcher (the garage): a card per vehicle with odometer and most urgent reminder, plus adding a vehicle and settings.
+The app opens directly on the dashboard of the vehicle used last; with an empty garage it opens on the garage. Tapping the vehicle name in the header opens the vehicle switcher (the garage): a card per vehicle with odometer and most urgent reminder, plus adding a vehicle and settings.
 
 Each vehicle has five bottom tabs:
 
@@ -75,7 +75,7 @@ Each vehicle has five bottom tabs:
 4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category.
 5. **Rides**: ride list, ride detail with track and stats, live recording screen.
 
-**Settings** (export, import, notification preferences, archived vehicles) is reached from the vehicle switcher.
+**Settings** (export, import, notification preferences) and the **archived vehicles** are reached from the vehicle switcher.
 
 ## Visual style
 
@@ -101,7 +101,7 @@ Each vehicle has five bottom tabs:
 
 | Entity | Key fields |
 | --- | --- |
-| `Vehicle` | name, type, make, model, year, plate, vin, startOdometer, archivedAt?, salePrice? |
+| `Vehicle` | name, type, make, model, year, plate, vin, purchaseDate, startOdometer, archivedAt?, saleDate?, salePrice? |
 | `OdometerReading` | vehicle, date, km, source (manual, fuel, service, ride) |
 | `ServiceTask` | vehicle, name, intervalKm?, intervalMonths?, warnKm?, warnDays?, notes |
 | `ServiceEntry` | vehicle, date, km, cost, workshop?, notes, tasks (n:m to `ServiceTask`) |
@@ -111,7 +111,7 @@ Each vehicle has five bottom tabs:
 | `TrackPoint` | ride, time, lat, lon, elevation, speed (simplified track only) |
 | `Attachment` | owner (service, fuel or expense entry), file name, mime type |
 
-Money is stored as integer cents, distances as metres or whole km, timestamps in UTC.
+Money is stored as integer cents, distances as metres or whole km, timestamps in UTC, calendar dates as plain dates.
 
 ## Tech stack
 

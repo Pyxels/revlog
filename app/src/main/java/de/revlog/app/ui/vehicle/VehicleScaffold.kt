@@ -21,18 +21,26 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import de.revlog.app.R
+import de.revlog.app.data.OdometerReading
+import de.revlog.app.data.Vehicle
 import de.revlog.app.ui.components.Placeholder
 import de.revlog.app.ui.navigation.OverviewRoute
 import de.revlog.app.ui.navigation.RidesRoute
 import de.revlog.app.ui.navigation.ServiceRoute
 import de.revlog.app.ui.navigation.StatsRoute
 import de.revlog.app.ui.navigation.TimelineRoute
+import de.revlog.app.ui.overview.OverviewScreen
 import de.revlog.app.ui.theme.RevlogTheme
 
 /** A vehicle: header, the selected tab and the bottom tab bar. */
 @Composable
 fun VehicleScaffold(
+    vehicle: Vehicle,
+    currentReading: OdometerReading?,
     onOpenGarage: () -> Unit,
+    onEdit: () -> Unit,
+    onArchive: () -> Unit,
+    onUpdateReading: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tabController = rememberNavController()
@@ -53,13 +61,15 @@ fun VehicleScaffold(
                 ),
     ) {
         VehicleHeader(
-            name = stringResource(R.string.vehicle_placeholder_name),
-            subtitle = stringResource(R.string.vehicle_placeholder_subtitle),
+            name = vehicle.name,
+            subtitle = vehicleSubtitle(vehicle),
             onOpenGarage = onOpenGarage,
+            onEdit = onEdit,
+            onArchive = onArchive,
         )
         Box(modifier = Modifier.weight(1f)) {
             NavHost(navController = tabController, startDestination = OverviewRoute) {
-                composable<OverviewRoute> { Placeholder(stringResource(R.string.tab_overview)) }
+                composable<OverviewRoute> { OverviewScreen(vehicle, currentReading, onUpdateReading) }
                 composable<TimelineRoute> { Placeholder(stringResource(R.string.tab_timeline)) }
                 composable<ServiceRoute> { Placeholder(stringResource(R.string.tab_service)) }
                 composable<StatsRoute> { Placeholder(stringResource(R.string.tab_stats)) }

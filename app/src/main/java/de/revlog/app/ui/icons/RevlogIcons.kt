@@ -27,6 +27,23 @@ object RevlogIcons {
     val Close = strokeIcon("Close", "M18 6L6 18M6 6l12 12")
     val ChevronRight = strokeIcon("ChevronRight", "M9 6l6 6-6 6")
     val Back = strokeIcon("Back", "M19 12H5", "M12 19l-7-7 7-7")
+    val More = strokeIcon("More", "M12 5h.01M12 12h.01M12 19h.01", strokeWidth = 3.2f)
+    val Edit = strokeIcon("Edit", "M12 20h9", "M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z")
+    val Check = strokeIcon("Check", "M20 6L9 17l-5-5", strokeWidth = 2.5f)
+    val Plus = strokeIcon("Plus", "M12 5v14M5 12h14")
+    val Calendar =
+        strokeIcon(
+            "Calendar",
+            "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+            "M16 2v4M8 2v4M3 10h18",
+        )
+    val Archive =
+        strokeIcon(
+            "Archive",
+            "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z",
+            "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8",
+            "M10 12h4",
+        )
     val Settings =
         strokeIcon(
             "Settings",

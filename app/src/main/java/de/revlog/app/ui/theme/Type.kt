@@ -44,6 +44,10 @@ data class RevlogTypography(
     val vehicleName: TextStyle,
     /** Title of a screen without a vehicle header, e.g. the garage. */
     val screenTitle: TextStyle,
+    /** Title of a form, above its subtitle. */
+    val formTitle: TextStyle,
+    /** Vehicle name on a garage card. */
+    val cardTitle: TextStyle,
     /** Section headings and panel captions. */
     val section: TextStyle,
     /** Status lines, tab labels, figure captions. */
@@ -52,6 +56,8 @@ data class RevlogTypography(
     val labelWide: TextStyle,
     /** Text of buttons. */
     val button: TextStyle,
+    /** Text of the primary button at the bottom of a form. */
+    val buttonLarge: TextStyle,
     /** Unit next to a large readout. */
     val unit: TextStyle,
     /** Content text, e.g. task and entry names. */
@@ -64,6 +70,8 @@ data class RevlogTypography(
     val numberSmall: TextStyle,
     /** Key figures. */
     val numberMedium: TextStyle,
+    /** Values in short wells, e.g. a date. */
+    val numberInput: TextStyle,
     /** Input wells and prominent values. */
     val numberLarge: TextStyle,
     /** Odometer digit cells. */
@@ -94,16 +102,20 @@ internal val InstrumentTypography =
     RevlogTypography(
         vehicleName = style(BarlowCondensed, FontWeight.Bold, 26.sp, 32.sp, 0.5.sp),
         screenTitle = style(BarlowCondensed, FontWeight.Bold, 24.sp, 32.sp, 1.5.sp),
+        formTitle = style(BarlowCondensed, FontWeight.Bold, 22.sp, 26.sp, 0.5.sp),
+        cardTitle = style(BarlowCondensed, FontWeight.Bold, 24.sp, 32.sp, 0.5.sp),
         section = style(BarlowCondensed, FontWeight.SemiBold, 13.sp, 18.sp, 1.5.sp),
         label = style(BarlowCondensed, FontWeight.SemiBold, 13.sp, 16.sp, 1.2.sp),
         labelWide = style(BarlowCondensed, FontWeight.SemiBold, 13.sp, 16.sp, 1.4.sp),
         button = style(BarlowCondensed, FontWeight.SemiBold, 15.sp, 20.sp, 1.4.sp),
+        buttonLarge = style(BarlowCondensed, FontWeight.Bold, 18.sp, 24.sp, 1.5.sp),
         unit = style(BarlowCondensed, FontWeight.SemiBold, 16.sp, 24.sp, 1.5.sp),
         body = style(Barlow, FontWeight.Medium, 16.sp, 20.sp),
         bodyLong = style(Barlow, FontWeight.Normal, 16.sp, 22.sp),
         bodySmall = style(Barlow, FontWeight.Normal, 14.sp, 18.sp),
         numberSmall = style(JetBrainsMono, FontWeight.Medium, 14.sp, 20.sp),
         numberMedium = style(JetBrainsMono, FontWeight.Medium, 20.sp, 26.sp),
+        numberInput = style(JetBrainsMono, FontWeight.Medium, 18.sp, 24.sp),
         numberLarge = style(JetBrainsMono, FontWeight.Medium, 28.sp, 34.sp),
         odometerDigit = style(JetBrainsMono, FontWeight.Medium, 40.sp, 40.sp),
         readout = style(JetBrainsMono, FontWeight.Medium, 80.sp, 80.sp),

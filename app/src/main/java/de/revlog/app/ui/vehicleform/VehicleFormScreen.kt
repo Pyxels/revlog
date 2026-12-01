@@ -1,0 +1,186 @@
+package de.revlog.app.ui.vehicleform
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import de.revlog.app.R
+import de.revlog.app.data.VehicleType
+import de.revlog.app.ui.components.ChoiceField
+import de.revlog.app.ui.components.DateWell
+import de.revlog.app.ui.components.FieldNote
+import de.revlog.app.ui.components.FormHeader
+import de.revlog.app.ui.components.FormScaffold
+import de.revlog.app.ui.components.PanelButton
+import de.revlog.app.ui.components.PrimaryButton
+import de.revlog.app.ui.components.RevlogDatePicker
+import de.revlog.app.ui.components.TextWell
+import de.revlog.app.ui.components.WellInput
+import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.theme.RevlogTheme
+import de.revlog.app.ui.vehicle.vehicleFormSubtitle
+import de.revlog.app.ui.vehicle.vehicleTypeLabel
+
+/** Add or edit a vehicle. Optional VIN and purchase date start collapsed. */
+@Composable
+fun VehicleFormScreen(
+    viewModel: VehicleFormViewModel,
+    onClose: () -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val currentOnDone by rememberUpdatedState(onDone)
+    LaunchedEffect(viewModel.saved) { if (viewModel.saved) currentOnDone() }
+    val focus = remember { VehicleField.entries.associateWith { FocusRequester() } }
+    val vinFocus = remember { FocusRequester() }
+    val original = viewModel.original
+    FormScaffold(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(RevlogTheme.colors.ground)
+                .safeDrawingPadding(),
+        header = {
+            FormHeader(
+                title = stringResource(if (original == null) R.string.vehicle_add else R.string.vehicle_edit),
+                subtitle = original?.let { vehicleFormSubtitle(it) },
+                onClose = onClose,
+            )
+        },
+        action = {
+            PrimaryButton(
+                text = stringResource(R.string.form_save),
+                icon = RevlogIcons.Check,
+                onClick = { viewModel.save()?.let { focus.getValue(it).requestFocus() } },
+            )
+        },
+    ) {
+        if (!viewModel.loaded) return@FormScaffold
+        TextWell(
+            label = stringResource(R.string.vehicle_name),
+            state = viewModel.name,
+            note = errorNote(viewModel.hasError(VehicleField.Name), R.string.vehicle_name_error),
+            focusRequester = focus.getValue(VehicleField.Name),
+        )
+        ChoiceField(
+            label = stringResource(R.string.vehicle_type),
+            options = VehicleType.entries,
+            selected = viewModel.type,
+            optionLabel = { vehicleTypeLabel(it) },
+            onSelect = { viewModel.type = it },
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextWell(stringResource(R.string.vehicle_make), viewModel.make, Modifier.weight(1f))
+            TextWell(stringResource(R.string.vehicle_model), viewModel.model, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextWell(
+                label = stringResource(R.string.vehicle_year),
+                state = viewModel.year,
+                modifier = Modifier.weight(1f),
+                input = WellInput.Digits,
+                maxLength = 4,
+                note =
+                    if (viewModel.hasError(VehicleField.Year)) {
+                        FieldNote.Error(stringResource(R.string.vehicle_year_error, MIN_YEAR, viewModel.maxYear))
+                    } else {
+                        null
+                    },
+                focusRequester = focus.getValue(VehicleField.Year),
+            )
+            TextWell(
+                label = stringResource(R.string.vehicle_plate),
+                state = viewModel.plate,
+                modifier = Modifier.weight(1f),
+                input = WellInput.Code,
+                maxLength = 16,
+            )
+        }
+        TextWell(
+            label = stringResource(R.string.vehicle_start_odometer),
+            state = viewModel.startOdometer,
+            input = WellInput.Digits,
+            large = true,
+            maxLength = 7,
+            unit = stringResource(R.string.unit_km),
+            note =
+                if (viewModel.hasError(VehicleField.StartOdometer)) {
+                    FieldNote.Error(stringResource(R.string.vehicle_start_odometer_error))
+                } else {
+                    FieldNote.Hint(stringResource(R.string.vehicle_start_odometer_hint))
+                },
+            focusRequester = focus.getValue(VehicleField.StartOdometer),
+        )
+        if (viewModel.showVin) {
+            TextWell(
+                label = stringResource(R.string.vehicle_vin),
+                state = viewModel.vin,
+                input = WellInput.Code,
+                maxLength = 17,
+                focusRequester = vinFocus,
+            )
+            LaunchedEffect(Unit) { if (viewModel.vin.text.isEmpty()) vinFocus.requestFocus() }
+        }
+        val purchaseDate = viewModel.purchaseDate
+        if (purchaseDate != null) {
+            DateWell(
+                label = stringResource(R.string.vehicle_purchase_date),
+                date = purchaseDate,
+                today = viewModel.today,
+                pickerOpen = viewModel.datePickerOpen,
+                onOpenPicker = { viewModel.datePickerOpen = it },
+                onPick = { viewModel.purchaseDate = it },
+                onClear = { viewModel.purchaseDate = null },
+            )
+        }
+        if (!viewModel.showVin || purchaseDate == null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!viewModel.showVin) {
+                    PanelButton(
+                        text = stringResource(R.string.vehicle_vin),
+                        icon = RevlogIcons.Plus,
+                        onClick = { viewModel.showVin = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (purchaseDate == null) {
+                    PanelButton(
+                        text = stringResource(R.string.vehicle_purchase_date),
+                        icon = RevlogIcons.Plus,
+                        onClick = { viewModel.datePickerOpen = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        if (purchaseDate == null && viewModel.datePickerOpen) {
+            RevlogDatePicker(
+                initial = null,
+                today = viewModel.today,
+                onDismiss = { viewModel.datePickerOpen = false },
+                onPick = {
+                    viewModel.purchaseDate = it
+                    viewModel.datePickerOpen = false
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun errorNote(
+    show: Boolean,
+    @StringRes text: Int,
+): FieldNote? = if (show) FieldNote.Error(stringResource(text)) else null
