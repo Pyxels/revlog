@@ -25,6 +25,8 @@ Tap the vehicle name in the header to switch vehicles or reach Settings.
 - **Timeline**: every entry of the vehicle by month, filterable by kind, with a monthly total.
 - **Stats**: one year at a time: total cost, cost per km, consumption chart, costs by category, and the total cost of ownership over all years.
 
+**Receipts**: "Add receipt" at the bottom of the fill-up, service and expense forms takes a photo, picks one from your gallery or picks a PDF (a workshop invoice, say); an entry can have several. They show as thumbnails on the entry: a photo opens full screen, a PDF in your PDF app. Photos are stored downscaled (2048 px on the long edge, location data removed), PDFs as they are. Files live in revlog's private storage, and deleting the entry deletes them. A vehicle can also have a photo, set in its form and shown in the garage.
+
 An odometer value that does not fit between the readings before and after it shows a warning. You can still save it (for a replaced instrument cluster, say).
 
 A sold vehicle is archived from the header menu, optionally with sale date and price. It leaves the garage, stops its reminders and keeps its history, which you can view or restore from the garage.
@@ -37,7 +39,7 @@ Each service task can have an interval by distance, time or both. A task is "due
 
 Settings, Data, Export writes one zip file with all your data to a place you pick (Downloads, a cloud folder, a USB stick). Import replaces all data in the app with the file's content after showing a summary and asking for confirmation. Exports from older revlog versions keep importing.
 
-If Android backup is on in your phone's system settings, revlog's data is included in it as well.
+The export includes receipts and vehicle photos. If Android backup is on in your phone's system settings, revlog's data is included in it as well, but without receipts and photos (Android's cloud backup allows only 25 MB per app); moving to a new phone with the device-to-device transfer keeps them. Keep an export if you want them safe.
 
 ## Developer guide
 
