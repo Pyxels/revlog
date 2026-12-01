@@ -1,0 +1,78 @@
+package de.revlog.app.ui.stats
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.revlog.app.AppContainer
+import de.revlog.app.costs.CostOverview
+import de.revlog.app.costs.FuelCost
+import de.revlog.app.costs.KmReading
+import de.revlog.app.costs.Ownership
+import de.revlog.app.costs.ServiceCost
+import de.revlog.app.costs.costOverview
+import de.revlog.app.data.Vehicle
+import de.revlog.app.data.toFillUp
+import de.revlog.app.fuel.FuelStats
+import de.revlog.app.fuel.Segment
+import de.revlog.app.fuel.averageConsumption
+import de.revlog.app.fuel.fuelStats
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.stateIn
+import java.time.LocalDate
+
+/** Cost and fuel figures of one vehicle; expenses join once they exist. */
+data class VehicleFigures(
+    val vehicle: Vehicle,
+    val costs: CostOverview,
+    val fuel: FuelStats,
+) {
+    /** The years the stats can show: from the first year with data (or this year) to this year. */
+    fun years(today: LocalDate): IntRange {
+        val first = costs.years.firstOrNull()?.year ?: today.year
+        val last = maxOf(today.year, costs.years.lastOrNull()?.year ?: today.year)
+        return minOf(first, today.year)..last
+    }
+
+    /** The valid full-to-full segments that close in [year], oldest first. */
+    fun segmentsOf(year: Int): List<Segment> = fuel.segments.filter { it.closing.date.year == year }
+
+    fun averageConsumptionOf(year: Int): Double? = averageConsumption(segmentsOf(year))
+}
+
+/** The figures of one vehicle for the overview and the Stats tab; one instance per vehicle (keyed). */
+class StatsViewModel(
+    container: AppContainer,
+    vehicleId: Long,
+) : ViewModel() {
+    /** Null until loaded. */
+    val figures: StateFlow<VehicleFigures?> =
+        combine(
+            container.vehicles.observe(vehicleId).filterNotNull(),
+            container.service.observeEntries(vehicleId),
+            container.fuel.observeEntries(vehicleId),
+            container.odometer.observeForVehicle(vehicleId),
+        ) { vehicle, services, fillUps, readings ->
+            val costs =
+                costOverview(
+                    expenses = emptyList(),
+                    services = services.map { ServiceCost(it.date, it.entry.costCents) },
+                    fuel = fillUps.map { FuelCost(it.date, it.entry.totalPriceCents) },
+                    readings = readings.map { KmReading(it.id, it.date, it.km) },
+                    ownership = Ownership(startKm = vehicle.startOdometerKm, salePriceCents = vehicle.salePriceCents),
+                )
+            VehicleFigures(vehicle, costs, fuelStats(fillUps.map { it.toFillUp() }))
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val selectedYear = MutableStateFlow<Int?>(null)
+
+    /** The year the Stats tab shows; null for the current year. */
+    val year: StateFlow<Int?> = selectedYear.asStateFlow()
+
+    fun selectYear(year: Int) {
+        selectedYear.value = year
+    }
+}

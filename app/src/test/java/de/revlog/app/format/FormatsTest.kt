@@ -64,4 +64,48 @@ class FormatsTest {
         assertEquals("1,234.50", formatCents(123450, Locale.US))
         assertEquals("0,00", formatCents(0, Locale.GERMANY))
     }
+
+    @Test
+    fun `litres parse into millilitres with either decimal separator`() {
+        assertEquals(12_000, parseMillilitres("12"))
+        assertEquals(12_600, parseMillilitres("12.6"))
+        assertEquals(12_600, parseMillilitres("12,6"))
+        assertEquals(12_634, parseMillilitres("12,634"))
+        assertEquals(5, parseMillilitres("0.005"))
+        assertEquals(12_000, parseMillilitres("12."))
+    }
+
+    @Test
+    fun `malformed or grouped litres do not parse`() {
+        assertNull(parseMillilitres(""))
+        assertNull(parseMillilitres("12.6345"))
+        assertNull(parseMillilitres("1.234,5"))
+        assertNull(parseMillilitres("-3"))
+        assertNull(parseMillilitres(",5"))
+        assertNull(parseMillilitres("\u0661\u0662"))
+    }
+
+    @Test
+    fun `litres input text drops trailing zeros and parses back in every locale`() {
+        assertEquals("12,6", millilitresInputText(12_600, Locale.GERMANY))
+        assertEquals("12.6", millilitresInputText(12_600, Locale.UK))
+        assertEquals("40", millilitresInputText(40_000, Locale.GERMANY))
+        assertEquals("0.005", millilitresInputText(5, Locale.US))
+        val locales = listOf(Locale.GERMANY, Locale.UK, Locale.US, Locale.FRANCE, Locale.forLanguageTag("de-CH"))
+        for (locale in locales) {
+            for (ml in listOf(0, 5, 12_600, 12_634, 99_999_999)) {
+                assertEquals("$locale $ml", ml, parseMillilitres(millilitresInputText(ml, locale)))
+            }
+        }
+    }
+
+    @Test
+    fun `fuel figures follow the locale`() {
+        assertEquals("12,6", formatLitres(12_600, Locale.GERMANY))
+        assertEquals("12.634", formatLitres(12_634, Locale.UK))
+        assertEquals("40.0", formatLitres(40_000, Locale.UK))
+        assertEquals("4,6", formatConsumption(4.57, Locale.GERMANY))
+        assertEquals("1.750", formatPricePerLitre(175.0, Locale.UK))
+        assertEquals("0,21", formatCostPerKm(20.8, Locale.GERMANY))
+    }
 }

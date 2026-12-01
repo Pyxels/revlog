@@ -21,6 +21,7 @@ private class DateFormats(
     val dayMonth = formatter("dMMM")
     val weekdayDate = formatter("EEEdMMMy")
     val monthYear = formatter("MMMMy")
+    val monthShort = formatter("MMM")
 
     private fun formatter(skeleton: String) =
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
@@ -89,4 +90,68 @@ fun parseCents(text: String): Long? {
     return euros * 100 + fraction.toLong()
 }
 
-private val MoneyPattern = Regex("""(\d{1,9})(?:[.,](\d{0,2}))?""")
+private val MoneyPattern = Regex("""([0-9]{1,9})(?:[.,]([0-9]{0,2}))?""")
+
+/** "Apr", a month for chart axes */
+fun formatMonthShort(date: LocalDate): String = dateFormats().monthShort.format(date)
+
+private fun decimalFormat(
+    minDecimals: Int,
+    maxDecimals: Int,
+    locale: Locale,
+) = NumberFormat.getNumberInstance(locale).apply {
+    minimumFractionDigits = minDecimals
+    maximumFractionDigits = maxDecimals
+}
+
+/** Litres of [millilitres], "12.6" or "12.63" ("12,6" in German); at least one decimal, up to three. */
+fun formatLitres(
+    millilitres: Int,
+    locale: Locale = formatLocale(),
+): String = decimalFormat(1, 3, locale).format(BigDecimal.valueOf(millilitres.toLong(), 3))
+
+/** Consumption in l/100 km with one decimal, "4.6" */
+fun formatConsumption(
+    litresPer100Km: Double,
+    locale: Locale = formatLocale(),
+): String = decimalFormat(1, 1, locale).format(litresPer100Km)
+
+/** A price per litre given in cents, as euros with three decimals, "1.750" */
+fun formatPricePerLitre(
+    centsPerLitre: Double,
+    locale: Locale = formatLocale(),
+): String = decimalFormat(3, 3, locale).format(centsPerLitre / 100)
+
+/** A cost per km given in cents, as euros with two decimals, "0.21" */
+fun formatCostPerKm(
+    centsPerKm: Double,
+    locale: Locale = formatLocale(),
+): String = decimalFormat(2, 2, locale).format(centsPerKm / 100)
+
+/**
+ * Millilitres as they are typed back into a litres field: no grouping, the locale's decimal separator, no trailing
+ * zeros ("12,6" in German, "12.6" in English, "40" for whole litres). Always parses back with [parseMillilitres].
+ */
+fun millilitresInputText(
+    millilitres: Int,
+    locale: Locale = formatLocale(),
+): String {
+    val whole = millilitres / 1000
+    val fraction = (millilitres % 1000).toString().padStart(3, '0').trimEnd('0')
+    if (fraction.isEmpty()) return whole.toString()
+    val separator = DecimalFormatSymbols.getInstance(locale).decimalSeparator.takeIf { it == ',' } ?: '.'
+    return "$whole$separator$fraction"
+}
+
+/**
+ * Parses litres typed as "12", "12.6" or "12,634" into millilitres, with either '.' or ',' as the decimal separator
+ * whatever the locale. Returns null for anything else, including grouping separators and more than three decimals.
+ */
+fun parseMillilitres(text: String): Int? {
+    val match = LitresPattern.matchEntire(text.trim()) ?: return null
+    val litres = match.groupValues[1].toInt()
+    val fraction = match.groupValues[2].padEnd(3, '0')
+    return litres * 1000 + fraction.toInt()
+}
+
+private val LitresPattern = Regex("""([0-9]{1,5})(?:[.,]([0-9]{0,3}))?""")

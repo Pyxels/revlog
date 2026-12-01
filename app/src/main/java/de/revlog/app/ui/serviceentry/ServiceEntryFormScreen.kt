@@ -99,7 +99,7 @@ fun ServiceEntryFormScreen(
         TextWell(
             label = stringResource(R.string.entry_cost),
             state = viewModel.cost,
-            input = WellInput.Money,
+            input = WellInput.Decimal,
             large = true,
             maxLength = 12,
             unit = stringResource(R.string.unit_eur),

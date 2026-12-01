@@ -24,6 +24,10 @@ import de.revlog.app.ui.archive.ArchivedHistoryScreen
 import de.revlog.app.ui.archive.ArchivedHistoryViewModel
 import de.revlog.app.ui.archive.ArchivedVehiclesScreen
 import de.revlog.app.ui.archive.ArchivedVehiclesViewModel
+import de.revlog.app.ui.fuel.FuelDetailScreen
+import de.revlog.app.ui.fuel.FuelDetailViewModel
+import de.revlog.app.ui.fuel.FuelFormScreen
+import de.revlog.app.ui.fuel.FuelFormViewModel
 import de.revlog.app.ui.garage.GarageScreen
 import de.revlog.app.ui.garage.GarageViewModel
 import de.revlog.app.ui.odometer.OdometerFormScreen
@@ -157,6 +161,28 @@ fun RevlogNavHost(
                 onDone = { navController.popBackStack() },
             )
         }
+        composable<FuelFormRoute> { entry ->
+            val route = entry.toRoute<FuelFormRoute>()
+            FuelFormScreen(
+                viewModel = appViewModel { FuelFormViewModel(it, route.vehicleId, route.entryId) },
+                onClose = dropUnlessResumed { navController.popBackStack() },
+                onDone = { navController.popBackStack() },
+            )
+        }
+        composable<FuelDetailRoute> { entry ->
+            val route = entry.toRoute<FuelDetailRoute>()
+            val onEdit =
+                dropUnlessResumedWith<Pair<Long, Long>> { (vehicleId, entryId) ->
+                    navController.navigate(FuelFormRoute(vehicleId, entryId))
+                }
+            FuelDetailScreen(
+                viewModel = appViewModel { FuelDetailViewModel(it, route.entryId) },
+                readOnly = route.readOnly,
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onEdit = { vehicleId, entryId -> onEdit(vehicleId to entryId) },
+                onDone = { navController.popBackStack() },
+            )
+        }
         composable<ArchivedHistoryRoute> { entry ->
             val route = entry.toRoute<ArchivedHistoryRoute>()
             ArchivedHistoryScreen(
@@ -166,6 +192,10 @@ fun RevlogNavHost(
                 onOpenService =
                     dropUnlessResumedWith { entryId ->
                         navController.navigate(ServiceEntryDetailRoute(entryId, readOnly = true))
+                    },
+                onOpenFuel =
+                    dropUnlessResumedWith { entryId ->
+                        navController.navigate(FuelDetailRoute(entryId, readOnly = true))
                     },
             )
         }
@@ -214,6 +244,8 @@ private fun VehicleDestination(
                         onEditReading = dropUnlessResumedWith { navController.navigate(OdometerRoute(id, it)) },
                         onAddService = dropUnlessResumed { navController.navigate(ServiceEntryFormRoute(id)) },
                         onOpenService = dropUnlessResumedWith { navController.navigate(ServiceEntryDetailRoute(it)) },
+                        onAddFuel = dropUnlessResumed { navController.navigate(FuelFormRoute(id)) },
+                        onOpenFuel = dropUnlessResumedWith { navController.navigate(FuelDetailRoute(it)) },
                         onAddTask = dropUnlessResumed { navController.navigate(TaskFormRoute(id)) },
                         onEditTask = dropUnlessResumedWith { navController.navigate(TaskFormRoute(id, it)) },
                     ),

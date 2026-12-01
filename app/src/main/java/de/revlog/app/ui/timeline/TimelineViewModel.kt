@@ -3,9 +3,12 @@ package de.revlog.app.ui.timeline
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
+import de.revlog.app.data.FuelEntryDetails
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
 import de.revlog.app.data.ServiceEntryDetails
+import de.revlog.app.data.toFillUp
+import de.revlog.app.fuel.fuelStats
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,8 +17,8 @@ import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** The filter chips, in order. Fuel, expense and ride join when those entries exist. */
-enum class TimelineFilter { All, Service }
+/** The filter chips, in order. Expense and ride join when those entries exist. */
+enum class TimelineFilter { All, Fuel, Service }
 
 /** One row of the timeline. */
 sealed interface TimelineItem {
@@ -32,6 +35,16 @@ sealed interface TimelineItem {
         override val date get() = details.date
         override val readingId get() = details.reading.id
         override val costCents get() = details.entry.costCents
+    }
+
+    /** A fill-up with the consumption of the segment it closes, if it closes a valid one. */
+    data class Fuel(
+        val details: FuelEntryDetails,
+        val consumption: Double?,
+    ) : TimelineItem {
+        override val date get() = details.date
+        override val readingId get() = details.reading.id
+        override val costCents: Long get() = details.entry.totalPriceCents
     }
 
     /** A manual odometer reading; shown under "all" only. */
@@ -63,8 +76,13 @@ fun timelineMonths(
     filter: TimelineFilter,
 ): List<TimelineMonth> =
     items
-        .filter { filter == TimelineFilter.All || it is TimelineItem.Service }
-        .sortedWith(compareByDescending<TimelineItem> { it.date }.thenByDescending { it.readingId })
+        .filter {
+            when (filter) {
+                TimelineFilter.All -> true
+                TimelineFilter.Fuel -> it is TimelineItem.Fuel
+                TimelineFilter.Service -> it is TimelineItem.Service
+            }
+        }.sortedWith(compareByDescending<TimelineItem> { it.date }.thenByDescending { it.readingId })
         .groupBy { YearMonth.from(it.date) }
         .map { (month, monthItems) ->
             TimelineMonth(month, monthItems.sumOf { it.costCents ?: 0L }, monthItems)
@@ -80,11 +98,14 @@ class TimelineViewModel(
     val state: StateFlow<TimelineState> =
         combine(
             container.service.observeEntries(vehicleId),
+            container.fuel.observeEntries(vehicleId),
             container.odometer.observeForVehicle(vehicleId),
             filter,
-        ) { entries, readings, filter ->
+        ) { entries, fillUps, readings, filter ->
+            val stats = fuelStats(fillUps.map { it.toFillUp() })
             val items =
                 entries.map(TimelineItem::Service) +
+                    fillUps.map { TimelineItem.Fuel(it, stats.consumptionOf(it.entry.id)) } +
                     readings.filter { it.source == OdometerSource.Manual }.map(TimelineItem::Reading)
             TimelineState(filter, timelineMonths(items, filter))
         }.stateIn(viewModelScope, SharingStarted.Eagerly, TimelineState())
