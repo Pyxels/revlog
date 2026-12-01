@@ -5,7 +5,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 ## Principles
 
 - **Local only.** No account, no server, no sync. The manifest does not request the `INTERNET` permission.
-- **Personal scope.** Built for one user and a handful of vehicles. Fixed metric units (km, litres, l/100 km), EUR, English UI. Strings still live in resources so translation stays cheap.
+- **Personal scope.** Built for one user and a handful of vehicles. Fixed metric units (km, litres, l/100 km), EUR, English UI; numbers and dates follow the device locale. Strings still live in resources so translation stays cheap.
 - **Fast capture.** Logging a fill-up or an odometer reading takes a few seconds, one-handed, at the pump.
 - **Your data is portable.** One export file contains everything, and import restores it completely.
 

@@ -14,6 +14,7 @@ import de.revlog.app.data.ServiceEntry
 import de.revlog.app.data.ServiceEntryDetails
 import de.revlog.app.data.ServiceTask
 import de.revlog.app.data.Vehicle
+import de.revlog.app.format.centsInputText
 import de.revlog.app.format.parseCents
 import de.revlog.app.ui.components.trimmedOrNull
 import de.revlog.app.ui.odometer.OdometerField
@@ -21,7 +22,6 @@ import de.revlog.app.ui.odometer.SaveOutcome
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.util.Locale
 
 /** Fields that can hold an error or warning, in form order. */
 enum class EntryField { Odometer, Cost }
@@ -68,7 +68,7 @@ class ServiceEntryFormViewModel(
         odometer.editingId = details.reading.id
         odometer.fill(details.reading)
         val entry = details.entry
-        cost.setTextAndPlaceCursorAtEnd(entry.costCents?.let(::centsText).orEmpty())
+        cost.setTextAndPlaceCursorAtEnd(entry.costCents?.let { centsInputText(it) }.orEmpty())
         diy = entry.diy
         workshop.setTextAndPlaceCursorAtEnd(entry.workshop.orEmpty())
         notes.setTextAndPlaceCursorAtEnd(entry.notes.orEmpty())
@@ -116,7 +116,3 @@ class ServiceEntryFormViewModel(
         return null
     }
 }
-
-/** Cents as they are typed back into a money field: "148.5" stays "148.50", whole euros drop the decimals. */
-private fun centsText(cents: Long): String =
-    if (cents % 100 == 0L) (cents / 100).toString() else String.format(Locale.ROOT, "%d.%02d", cents / 100, cents % 100)
