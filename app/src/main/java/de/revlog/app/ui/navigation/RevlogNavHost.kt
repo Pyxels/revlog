@@ -44,6 +44,7 @@ import de.revlog.app.ui.serviceentry.ServiceEntryFormScreen
 import de.revlog.app.ui.serviceentry.ServiceEntryFormViewModel
 import de.revlog.app.ui.settings.SettingsScreen
 import de.revlog.app.ui.settings.SettingsViewModel
+import de.revlog.app.ui.stats.StatsViewModel
 import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.timeline.TimelineViewModel
 import de.revlog.app.ui.vehicle.NotificationPermissionPrompt
@@ -229,6 +230,7 @@ fun RevlogNavHost(
             ArchivedHistoryScreen(
                 timelineViewModel = appViewModel { TimelineViewModel(it, route.vehicleId) },
                 vehicleViewModel = appViewModel { ArchivedHistoryViewModel(it, route.vehicleId) },
+                statsViewModel = appViewModel { StatsViewModel(it, route.vehicleId) },
                 onBack = dropUnlessResumed { navController.popBackStack() },
                 onOpenService =
                     dropUnlessResumedWith { entryId ->

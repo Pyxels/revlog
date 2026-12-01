@@ -44,7 +44,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Service and fuel costs flow into the totals automatically.
 - Recurring costs (insurance, tax) are entered by hand. Any expense can be duplicated with a new date in one tap; there is no automatic recurrence.
 - Overview per vehicle: totals by year and category, cost per km, total cost of ownership. The dashboard shows all costs per km over the whole distance logged.
-- Total cost of ownership = purchase price + all costs - sale price; the sale price counts only for an archived vehicle, and without a purchase price the total is all costs.
+- Total cost of ownership = purchase price + all costs - sale price; the sale price counts only for an archived vehicle, and without a purchase price the total is all costs. An archived vehicle's history shows its total cost of ownership above its entries.
 
 ### Rides
 - GPS recording of a ride or trip for a chosen vehicle: start, pause, stop. Auto-pause when standing still.

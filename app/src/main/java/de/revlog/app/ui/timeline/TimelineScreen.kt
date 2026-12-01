@@ -81,34 +81,47 @@ fun TimelineScreen(
     TimelineContent(state = state, onSelectFilter = viewModel::select, actions = actions, modifier = modifier)
 }
 
-/** The filter chips over the list of months, with "add entry" unless read-only. */
+/**
+ * The filter chips over the list of months, with "add entry" unless read-only. [header] leads the list, whatever
+ * the filter.
+ */
 @Composable
 fun TimelineContent(
     state: TimelineState,
     onSelectFilter: (TimelineFilter) -> Unit,
     actions: TimelineActions,
     modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier.fillMaxSize()) {
         FilterChips(selected = state.filter, onSelect = onSelectFilter)
         Box(Modifier.weight(1f)) {
             val months = state.months ?: return@Box
             if (months.isEmpty()) {
-                Placeholder(
-                    title = stringResource(R.string.timeline_empty_title),
-                    body =
-                        stringResource(
-                            if (actions.onAddService ==
-                                null
-                            ) {
-                                R.string.timeline_empty_read_only
-                            } else {
-                                R.string.timeline_empty_body
-                            },
-                        ),
-                )
+                Column(Modifier.fillMaxSize()) {
+                    if (header != null) Box(Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) { header() }
+                    Placeholder(
+                        title = stringResource(R.string.timeline_empty_title),
+                        body =
+                            stringResource(
+                                if (actions.onAddService ==
+                                    null
+                                ) {
+                                    R.string.timeline_empty_read_only
+                                } else {
+                                    R.string.timeline_empty_body
+                                },
+                            ),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             } else {
-                TimelineList(months, actions, bottomPadding = if (actions.onAddService != null) 80.dp else 16.dp)
+                TimelineList(
+                    months = months,
+                    actions = actions,
+                    bottomPadding = if (actions.onAddService != null) 80.dp else 16.dp,
+                    header = header,
+                )
             }
             if (actions.onAddService != null) {
                 AddEntryButton(
@@ -187,11 +200,13 @@ private fun TimelineList(
     actions: TimelineActions,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPadding),
     ) {
+        if (header != null) item(key = "header") { Box(Modifier.padding(top = 8.dp)) { header() } }
         months.forEach { month ->
             item(key = month.month.toString()) {
                 val total = stringResource(R.string.money_eur, formatCents(month.totalCents))

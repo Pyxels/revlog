@@ -12,16 +12,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
 import de.revlog.app.ui.components.ScreenHeader
 import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.stats.OwnershipPanel
+import de.revlog.app.ui.stats.StatsViewModel
 import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.timeline.TimelineActions
 import de.revlog.app.ui.timeline.TimelineContent
 import de.revlog.app.ui.timeline.TimelineViewModel
 
-/** The timeline of an archived vehicle, read-only: entries open as they are, nothing is added or edited. */
+/**
+ * The timeline of an archived vehicle, read-only: entries open as they are, nothing is added or edited. Its total
+ * cost of ownership, the sale price included, leads the list.
+ */
 @Composable
 fun ArchivedHistoryScreen(
     timelineViewModel: TimelineViewModel,
     vehicleViewModel: ArchivedHistoryViewModel,
+    statsViewModel: StatsViewModel,
     onBack: () -> Unit,
     onOpenService: (entryId: Long) -> Unit,
     onOpenFuel: (entryId: Long) -> Unit,
@@ -30,6 +36,7 @@ fun ArchivedHistoryScreen(
 ) {
     val vehicle by vehicleViewModel.vehicle.collectAsStateWithLifecycle()
     val timeline by timelineViewModel.state.collectAsStateWithLifecycle()
+    val figures by statsViewModel.figures.collectAsStateWithLifecycle()
     Column(
         modifier =
             modifier
@@ -57,6 +64,7 @@ fun ArchivedHistoryScreen(
                     onAddExpense = null,
                     onAddReading = null,
                 ),
+            header = figures?.let { { OwnershipPanel(it) } },
         )
     }
 }
