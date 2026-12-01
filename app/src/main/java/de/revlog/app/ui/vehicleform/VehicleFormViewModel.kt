@@ -10,12 +10,14 @@ import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
 import de.revlog.app.data.Vehicle
 import de.revlog.app.data.VehicleType
+import de.revlog.app.format.centsInputText
+import de.revlog.app.format.parseCents
 import de.revlog.app.ui.components.trimmedOrNull
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /** Fields that can hold an error, in form order. */
-enum class VehicleField { Name, Year, StartOdometer }
+enum class VehicleField { Name, Year, StartOdometer, PurchasePrice }
 
 const val MIN_YEAR = 1900
 
@@ -34,9 +36,11 @@ class VehicleFormViewModel(
     val plate = TextFieldState()
     val vin = TextFieldState()
     val startOdometer = TextFieldState()
+    val purchasePrice = TextFieldState()
     var type by mutableStateOf(VehicleType.Motorcycle)
     var purchaseDate by mutableStateOf<LocalDate?>(null)
     var showVin by mutableStateOf(false)
+    var showPurchasePrice by mutableStateOf(false)
     var datePickerOpen by mutableStateOf(false)
 
     /** The vehicle being edited; null while loading and when adding. */
@@ -72,6 +76,8 @@ class VehicleFormViewModel(
         type = vehicle.type
         purchaseDate = vehicle.purchaseDate
         showVin = vehicle.vin != null
+        vehicle.purchasePriceCents?.let { purchasePrice.setTextAndPlaceCursorAtEnd(centsInputText(it)) }
+        showPurchasePrice = vehicle.purchasePriceCents != null
     }
 
     fun hasError(field: VehicleField): Boolean =
@@ -80,6 +86,7 @@ class VehicleFormViewModel(
                 VehicleField.Name -> name.trimmedOrNull() == null
                 VehicleField.Year -> year.text.isNotEmpty() && year.text.toString().toIntOrNull() !in MIN_YEAR..maxYear
                 VehicleField.StartOdometer -> startOdometer.text.toString().toIntOrNull() == null
+                VehicleField.PurchasePrice -> purchasePrice.trimmedOrNull()?.let { parseCents(it) == null } == true
             }
 
     /** Saves when every field is valid; otherwise returns the first field with an error. */
@@ -99,6 +106,7 @@ class VehicleFormViewModel(
                 plate = plate.trimmedOrNull(),
                 vin = vin.trimmedOrNull()?.uppercase(),
                 purchaseDate = purchaseDate,
+                purchasePriceCents = purchasePrice.trimmedOrNull()?.let(::parseCents),
                 startOdometerKm = startOdometer.text.toString().toInt(),
             )
         viewModelScope.launch {

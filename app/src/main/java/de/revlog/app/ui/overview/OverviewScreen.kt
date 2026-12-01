@@ -66,6 +66,7 @@ fun OverviewScreen(
     onUpdateReading: () -> Unit,
     onAddFuel: () -> Unit,
     onAddService: () -> Unit,
+    onAddExpense: () -> Unit,
     onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -84,7 +85,7 @@ fun OverviewScreen(
             readOn = currentReading?.date,
             onUpdateReading = onUpdateReading,
         )
-        QuickActions(onAddFuel = onAddFuel, onAddService = onAddService)
+        QuickActions(onAddFuel = onAddFuel, onAddService = onAddService, onAddExpense = onAddExpense)
         val list = tasks
         if (!list.isNullOrEmpty()) ServiceSection(list, onOpenTasks)
         figures?.let { KeyFigures(it) }
@@ -94,23 +95,25 @@ fun OverviewScreen(
 private const val QUICK_ACTION_SLOTS = 4
 private const val OVERVIEW_TASKS = 4
 
-/** The quick action tiles; expense and ride join fuel and service when they exist. */
+/** The quick action tiles; ride joins fuel, service and expense when it exists. */
 @Composable
 private fun QuickActions(
     onAddFuel: () -> Unit,
     onAddService: () -> Unit,
+    onAddExpense: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         QuickAction(RevlogIcons.Fuel, stringResource(R.string.entry_kind_fuel), onAddFuel, Modifier.weight(1f))
         QuickAction(RevlogIcons.Service, stringResource(R.string.entry_kind_service), onAddService, Modifier.weight(1f))
-        repeat(QUICK_ACTION_SLOTS - 2) { Spacer(Modifier.weight(1f)) }
+        QuickAction(RevlogIcons.Expense, stringResource(R.string.entry_kind_expense), onAddExpense, Modifier.weight(1f))
+        repeat(QUICK_ACTION_SLOTS - 3) { Spacer(Modifier.weight(1f)) }
     }
 }
 
 /**
- * Average consumption, fuel cost per km (all costs per km once expenses exist) and the distance of this year.
- * A figure without enough data shows a dash.
+ * Average consumption, all costs per km over the whole distance logged and the distance of this year. A figure
+ * without enough data shows a dash.
  */
 @Composable
 private fun KeyFigures(
@@ -126,8 +129,9 @@ private fun KeyFigures(
                     stringResource(R.string.overview_average_consumption),
                 ),
                 Figure(
-                    figures.fuel.costPerKmCents?.let { formatCostPerKm(it) },
-                    stringResource(R.string.overview_fuel_cost_per_km),
+                    figures.costs.overall.costPerKmCents
+                        ?.let { formatCostPerKm(it) },
+                    stringResource(R.string.overview_cost_per_km),
                 ),
                 Figure(
                     figures.costs

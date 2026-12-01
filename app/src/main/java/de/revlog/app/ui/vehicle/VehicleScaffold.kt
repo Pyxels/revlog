@@ -54,6 +54,8 @@ class VehicleActions(
     val onOpenService: (entryId: Long) -> Unit,
     val onAddFuel: () -> Unit,
     val onOpenFuel: (entryId: Long) -> Unit,
+    val onAddExpense: () -> Unit,
+    val onOpenExpense: (entryId: Long) -> Unit,
     val onAddTask: () -> Unit,
     val onEditTask: (taskId: Long) -> Unit,
 )
@@ -115,6 +117,7 @@ fun VehicleScaffold(
                         onUpdateReading = actions.onUpdateReading,
                         onAddFuel = actions.onAddFuel,
                         onAddService = actions.onAddService,
+                        onAddExpense = actions.onAddExpense,
                         onOpenTasks = { tabController.selectTab(VehicleTab.Service) },
                     )
                 }
@@ -125,9 +128,11 @@ fun VehicleScaffold(
                             TimelineActions(
                                 onOpenService = actions.onOpenService,
                                 onOpenFuel = actions.onOpenFuel,
+                                onOpenExpense = actions.onOpenExpense,
                                 onEditReading = actions.onEditReading,
                                 onAddService = actions.onAddService,
                                 onAddFuel = actions.onAddFuel,
+                                onAddExpense = actions.onAddExpense,
                                 onAddReading = actions.onUpdateReading,
                             ),
                     )

@@ -50,6 +50,7 @@ import de.revlog.app.ui.components.MenuAction
 import de.revlog.app.ui.components.PanelMenu
 import de.revlog.app.ui.components.Placeholder
 import de.revlog.app.ui.components.bottomHairline
+import de.revlog.app.ui.expense.label
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.serviceentry.doneByText
 import de.revlog.app.ui.serviceentry.entryTitle
@@ -59,9 +60,11 @@ import de.revlog.app.ui.theme.RevlogTheme
 class TimelineActions(
     val onOpenService: (entryId: Long) -> Unit,
     val onOpenFuel: (entryId: Long) -> Unit,
+    val onOpenExpense: (entryId: Long) -> Unit,
     val onEditReading: ((readingId: Long) -> Unit)?,
     val onAddService: (() -> Unit)?,
     val onAddFuel: (() -> Unit)?,
+    val onAddExpense: (() -> Unit)?,
     val onAddReading: (() -> Unit)?,
 )
 
@@ -152,10 +155,16 @@ private fun FilterChips(
                 if (isSelected) {
                     Icon(RevlogIcons.Check, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
                 }
-                Text(stringResource(filter.label).uppercase(), style = RevlogTheme.typography.label, color = color)
+                Text(
+                    text = stringResource(filter.label).uppercase(),
+                    style = RevlogTheme.typography.label,
+                    color = color,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
-        // The grid keeps room for the kinds still to come (expense, ride)
+        // The grid keeps room for the kind still to come (ride)
         repeat(FILTER_SLOTS - TimelineFilter.entries.size) { Spacer(Modifier.weight(1f)) }
     }
 }
@@ -168,6 +177,7 @@ private val TimelineFilter.label: Int
             TimelineFilter.All -> R.string.timeline_filter_all
             TimelineFilter.Fuel -> R.string.entry_kind_fuel
             TimelineFilter.Service -> R.string.entry_kind_service
+            TimelineFilter.Expense -> R.string.entry_kind_expense
         }
 
 @Composable
@@ -254,6 +264,23 @@ private fun TimelineList(
                         )
                     }
 
+                    is TimelineItem.Expense -> {
+                        val expense = item.expense
+                        EntryRow(
+                            icon = RevlogIcons.Expense,
+                            title = stringResource(expense.category.label),
+                            amount = stringResource(R.string.money_eur, formatCents(expense.amountCents)),
+                            kind = stringResource(R.string.entry_kind_expense),
+                            facts =
+                                expense.notes
+                                    ?.lineSequence()
+                                    ?.first()
+                                    .orEmpty(),
+                            date = formatDayMonth(item.date),
+                            onClick = { actions.onOpenExpense(expense.id) },
+                        )
+                    }
+
                     is TimelineItem.Reading -> {
                         val onEdit = actions.onEditReading
                         EntryRow(
@@ -277,6 +304,7 @@ private val TimelineItem.key: String
         when (this) {
             is TimelineItem.Service -> "service-${details.entry.id}"
             is TimelineItem.Fuel -> "fuel-${details.entry.id}"
+            is TimelineItem.Expense -> "expense-${expense.id}"
             is TimelineItem.Reading -> "reading-${reading.id}"
         }
 
@@ -354,6 +382,7 @@ private fun AddEntryButton(
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     val onAddService = actions.onAddService ?: return
     val onAddFuel = actions.onAddFuel ?: return
+    val onAddExpense = actions.onAddExpense ?: return
     val onAddReading = actions.onAddReading ?: return
     Box(modifier) {
         FloatingAddButton(
@@ -362,6 +391,7 @@ private fun AddEntryButton(
                 when (filter) {
                     TimelineFilter.Fuel -> onAddFuel()
                     TimelineFilter.Service -> onAddService()
+                    TimelineFilter.Expense -> onAddExpense()
                     TimelineFilter.All -> pickerOpen = true
                 }
             },
@@ -373,6 +403,7 @@ private fun AddEntryButton(
                 listOf(
                     MenuAction(RevlogIcons.Fuel, stringResource(R.string.entry_kind_fuel), onAddFuel),
                     MenuAction(RevlogIcons.Service, stringResource(R.string.entry_kind_service), onAddService),
+                    MenuAction(RevlogIcons.Expense, stringResource(R.string.entry_kind_expense), onAddExpense),
                     MenuAction(RevlogIcons.Overview, stringResource(R.string.timeline_reading), onAddReading),
                 ),
         )

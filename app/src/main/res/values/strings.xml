@@ -29,6 +29,8 @@
     <string name="vehicle_plate">Plate</string>
     <string name="vehicle_vin">VIN</string>
     <string name="vehicle_purchase_date">Purchase date</string>
+    <string name="vehicle_purchase_price">Purchase price</string>
+    <string name="vehicle_purchase_price_error">Enter an amount like 7500 or 7500.50</string>
     <string name="vehicle_start_odometer">Starting odometer</string>
     <string name="vehicle_start_odometer_hint">The reading when you got the vehicle or started tracking it</string>
     <string name="vehicle_start_odometer_error">Enter the starting odometer</string>
@@ -299,6 +301,15 @@
     <string name="fuel_gap_missed">Missed, gap not counted</string>
     <string name="fuel_consumption">Consumption</string>
     <string name="fuel_delete_text">The fill-up and its odometer reading are removed for good.</string>
+    <string name="entry_kind_expense">Expense</string>
+    <string name="expense_add">Add expense</string>
+    <string name="expense_edit">Edit expense</string>
+    <string name="expense_category">Category</string>
+    <string name="expense_category_error">Pick a category</string>
+    <string name="expense_amount">Amount</string>
+    <string name="expense_amount_error">Enter an amount like 186 or 186.40</string>
+    <string name="expense_duplicate">Duplicate with today\'s date</string>
+    <string name="expense_delete_text">The expense is removed for good.</string>
     <string name="unit_litres">l</string>
     <string name="unit_consumption">l/100 km</string>
     <string name="litres_value">%1$s l</string>
@@ -311,7 +322,7 @@
     <string name="timeline_reading">Odometer reading</string>
     <string name="timeline_total">Total %1$s</string>
     <string name="timeline_empty_title">No entries yet</string>
-    <string name="timeline_empty_body">Log a fill-up or a service, or update the odometer.</string>
+    <string name="timeline_empty_body">Log a fill-up, a service or an expense, or update the odometer.</string>
     <string name="timeline_empty_read_only">Nothing was logged for this vehicle.</string>
 
     <plurals name="overview_all_tasks">
@@ -352,9 +363,18 @@
     <string name="category_gear">Gear</string>
     <string name="category_parking">Parking</string>
     <string name="category_other">Other</string>
+    <string name="stats_ownership_title">Total cost of ownership</string>
+    <string name="stats_ownership_period">All years</string>
+    <string name="stats_ownership_purchase">Purchase price</string>
+    <string name="stats_ownership_costs">All costs</string>
+    <string name="stats_ownership_sale">Sale price</string>
+    <string name="stats_ownership_total">Total cost of ownership</string>
+    <string name="stats_ownership_cost_per_km">Cost per km</string>
+    <string name="stats_ownership_note">Add the purchase price under edit vehicle to include it.</string>
+    <string name="money_eur_negative">−%1$s EUR</string>
 
     <string name="overview_average_consumption">l/100 km avg</string>
-    <string name="overview_fuel_cost_per_km">Fuel EUR per km</string>
+    <string name="overview_cost_per_km">EUR per km</string>
     <string name="overview_km_in_year">Km in %1$d</string>
 
     <string name="placeholder_body">Not built yet</string>

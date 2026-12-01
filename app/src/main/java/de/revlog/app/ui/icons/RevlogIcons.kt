@@ -22,6 +22,17 @@ object RevlogIcons {
                 "l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
         )
     val Fuel = strokeIcon("Fuel", "M12 2.7l5.66 5.66a8 8 0 1 1-11.32 0z")
+    val Expense =
+        strokeIcon(
+            "Expense",
+            "M4 10h12M4 14h9M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2",
+        )
+    val Duplicate =
+        strokeIcon(
+            "Duplicate",
+            "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z",
+            "M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2",
+        )
     val Stats = strokeIcon("Stats", "M5 20V10M12 20V4M19 20v-7")
     val Bell = strokeIcon("Bell", "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0")
     val Rides = strokeIcon("Rides", "M3 11l19-9-9 19-2-8-8-2z")

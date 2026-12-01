@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -72,7 +73,10 @@ import de.revlog.app.ui.theme.RevlogTheme
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-/** The Stats tab: one year at a time with its totals, consumption per fill-up and costs by category. */
+/**
+ * The Stats tab: one year at a time with its totals, consumption per fill-up and costs by category, then the total
+ * cost of ownership over all years.
+ */
 @Composable
 fun StatsScreen(
     viewModel: StatsViewModel,
@@ -87,9 +91,12 @@ fun StatsScreen(
     val summary = figures.costs.year(year)
     val segments = figures.segmentsOf(year)
     val average = figures.averageConsumptionOf(year)
+    val yearEmpty = summary.totalCents == 0L && summary.distanceKm == 0 && segments.isEmpty()
+    val overall = figures.costs.overall
+    val hasOwnership = overall.totalCents != 0L || figures.vehicle.purchasePriceCents != null
     Column(modifier.fillMaxSize().padding(start = 16.dp, top = 12.dp, end = 16.dp)) {
         YearSwitcher(year = year, years = years, onSelect = viewModel::selectYear)
-        if (summary.totalCents == 0L && summary.distanceKm == 0 && segments.isEmpty()) {
+        if (yearEmpty && !hasOwnership) {
             Placeholder(
                 title = stringResource(R.string.stats_empty_title, year),
                 body = stringResource(R.string.stats_empty_body),
@@ -105,36 +112,163 @@ fun StatsScreen(
                     .padding(top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            TotalsPanel(
-                summary = summary,
-                average = average,
-                last = figures.lastConsumptionOf(year),
-                pricePerLitreCents = figures.pricePerLitreOf(year),
-                type = figures.vehicle.type,
-            )
-            Section(
-                title = stringResource(R.string.stats_consumption_title),
-                trailing = stringResource(R.string.unit_consumption),
-            ) {
-                if (segments.isEmpty()) {
-                    SectionNote(stringResource(R.string.stats_consumption_none))
-                } else {
-                    ConsumptionChart(segments, average, year)
-                }
+            if (yearEmpty) {
+                Placeholder(
+                    title = stringResource(R.string.stats_empty_title, year),
+                    body = stringResource(R.string.stats_empty_body),
+                    modifier = Modifier.height(160.dp),
+                )
+            } else {
+                YearPanels(figures, year, summary, segments, average)
             }
-            Section(
-                title = stringResource(R.string.stats_categories_title),
-                trailing = stringResource(R.string.stats_categories_share),
-            ) {
-                if (summary.categories.isEmpty()) {
-                    SectionNote(stringResource(R.string.stats_categories_none))
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        summary.categories.forEach { CategoryRow(it) }
-                    }
+            OwnershipPanel(figures)
+        }
+    }
+}
+
+/** The totals, the consumption chart and the costs by category of [year]. */
+@Composable
+private fun YearPanels(
+    figures: VehicleFigures,
+    year: Int,
+    summary: CostSummary,
+    segments: List<Segment>,
+    average: Double?,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TotalsPanel(
+            summary = summary,
+            average = average,
+            last = figures.lastConsumptionOf(year),
+            pricePerLitreCents = figures.pricePerLitreOf(year),
+            type = figures.vehicle.type,
+        )
+        Section(
+            title = stringResource(R.string.stats_consumption_title),
+            trailing = stringResource(R.string.unit_consumption),
+        ) {
+            if (segments.isEmpty()) {
+                SectionNote(stringResource(R.string.stats_consumption_none))
+            } else {
+                ConsumptionChart(segments, average, year)
+            }
+        }
+        Section(
+            title = stringResource(R.string.stats_categories_title),
+            trailing = stringResource(R.string.stats_categories_share),
+        ) {
+            if (summary.categories.isEmpty()) {
+                SectionNote(stringResource(R.string.stats_categories_none))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    summary.categories.forEach { CategoryRow(it) }
                 }
             }
         }
+    }
+}
+
+/**
+ * Total cost of ownership over all years: purchase price, all costs and, for a sold vehicle, the sale price, then
+ * the total, the cost per km and the distance since the start. Without a purchase price the total is all costs and
+ * a note says how to add it.
+ */
+@Composable
+private fun OwnershipPanel(figures: VehicleFigures) {
+    val overview = figures.costs
+    val vehicle = figures.vehicle
+    val ownership = vehicle.ownership()
+    val purchase = ownership.purchasePriceCents
+    val sale = ownership.salePriceCents?.takeIf { purchase != null }
+    Section(
+        title = stringResource(R.string.stats_ownership_title),
+        trailing = stringResource(R.string.stats_ownership_period),
+    ) {
+        Column {
+            if (purchase != null) {
+                OwnershipRow(stringResource(R.string.stats_ownership_purchase), money(purchase))
+            }
+            OwnershipRow(stringResource(R.string.stats_ownership_costs), money(overview.overall.totalCents))
+            if (sale != null) {
+                OwnershipRow(
+                    stringResource(R.string.stats_ownership_sale),
+                    stringResource(R.string.money_eur_negative, formatCents(sale)),
+                )
+            }
+            OwnershipRow(
+                stringResource(R.string.stats_ownership_total),
+                money(overview.totalCostOfOwnershipCents),
+                strong = true,
+            )
+            OwnershipRow(
+                stringResource(R.string.stats_ownership_cost_per_km),
+                overview.overall.costPerKmCents?.let { money(formatCostPerKm(it)) },
+            )
+            OwnershipRow(
+                distanceLabel(vehicle.type),
+                overview.overall.distanceKm
+                    .takeIf { it >= 0 }
+                    ?.let { stringResource(R.string.km_value, formatKm(it)) },
+                last = true,
+            )
+        }
+        if (purchase == null) SectionNote(stringResource(R.string.stats_ownership_note))
+    }
+}
+
+@Composable
+private fun money(cents: Long): String = money(formatCents(cents))
+
+@Composable
+private fun money(amount: String): String = stringResource(R.string.money_eur, amount)
+
+@Composable
+private fun distanceLabel(type: VehicleType): String =
+    stringResource(
+        if (type == VehicleType.Motorcycle) R.string.stats_distance_ridden else R.string.stats_distance_driven,
+    )
+
+/** A label and its value in one line; [strong] for the total. A missing value shows a dash. */
+@Composable
+private fun OwnershipRow(
+    label: String,
+    value: String?,
+    strong: Boolean = false,
+    last: Boolean = false,
+) {
+    val line = RevlogTheme.colors.line
+    val hairline = RevlogTheme.shapes.hairline
+    val description =
+        "$label: ${value ?: stringResource(R.string.figure_none_description)}"
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 40.dp)
+                .then(
+                    if (last) {
+                        Modifier
+                    } else {
+                        Modifier.drawBehind {
+                            drawRect(line, Offset(0f, size.height - hairline.toPx()), Size(size.width, hairline.toPx()))
+                        }
+                    },
+                ).clearAndSetSemantics { contentDescription = description }
+                .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = RevlogTheme.typography.body,
+            color = if (strong) RevlogTheme.colors.text else RevlogTheme.colors.muted,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value ?: stringResource(R.string.figure_none),
+            style = if (strong) RevlogTheme.typography.numberMedium else RevlogTheme.typography.numberSmall,
+            color = if (value != null) RevlogTheme.colors.text else RevlogTheme.colors.muted,
+        )
     }
 }
 
@@ -251,16 +385,7 @@ private fun TotalsPanel(
             TotalCell(
                 value = summary.distanceKm.takeIf { it >= 0 }?.let { formatKm(it) },
                 unit = stringResource(R.string.unit_km),
-                label =
-                    stringResource(
-                        if (type ==
-                            VehicleType.Motorcycle
-                        ) {
-                            R.string.stats_distance_ridden
-                        } else {
-                            R.string.stats_distance_driven
-                        },
-                    ),
+                label = distanceLabel(type),
                 large = false,
                 first = false,
             )

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -33,7 +34,7 @@ import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.vehicle.vehicleFormSubtitle
 import de.revlog.app.ui.vehicle.vehicleTypeLabel
 
-/** Add or edit a vehicle. Optional VIN and purchase date start collapsed. */
+/** Add or edit a vehicle. Optional VIN, purchase date and purchase price start collapsed. */
 @Composable
 fun VehicleFormScreen(
     viewModel: VehicleFormViewModel,
@@ -145,24 +146,40 @@ fun VehicleFormScreen(
                 onClear = { viewModel.purchaseDate = null },
             )
         }
-        if (!viewModel.showVin || purchaseDate == null) {
+        if (viewModel.showPurchasePrice) {
+            TextWell(
+                label = stringResource(R.string.vehicle_purchase_price),
+                state = viewModel.purchasePrice,
+                input = WellInput.Decimal,
+                large = true,
+                maxLength = 12,
+                unit = stringResource(R.string.unit_eur),
+                note = errorNote(viewModel.hasError(VehicleField.PurchasePrice), R.string.vehicle_purchase_price_error),
+                focusRequester = focus.getValue(VehicleField.PurchasePrice),
+            )
+            LaunchedEffect(Unit) {
+                if (viewModel.purchasePrice.text.isEmpty()) focus.getValue(VehicleField.PurchasePrice).requestFocus()
+            }
+        }
+        // The optional fields still collapsed, two buttons per row
+        val collapsed =
+            listOfNotNull(
+                (R.string.vehicle_vin to { viewModel.showVin = true }).takeIf { !viewModel.showVin },
+                (R.string.vehicle_purchase_date to { viewModel.datePickerOpen = true }).takeIf { purchaseDate == null },
+                (R.string.vehicle_purchase_price to { viewModel.showPurchasePrice = true })
+                    .takeIf { !viewModel.showPurchasePrice },
+            )
+        collapsed.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!viewModel.showVin) {
+                row.forEach { (label, open) ->
                     PanelButton(
-                        text = stringResource(R.string.vehicle_vin),
+                        text = stringResource(label),
                         icon = RevlogIcons.Plus,
-                        onClick = { viewModel.showVin = true },
+                        onClick = open,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (purchaseDate == null) {
-                    PanelButton(
-                        text = stringResource(R.string.vehicle_purchase_date),
-                        icon = RevlogIcons.Plus,
-                        onClick = { viewModel.datePickerOpen = true },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                if (row.size == 1 && collapsed.size > 1) Spacer(Modifier.weight(1f))
             }
         }
         if (purchaseDate == null && viewModel.datePickerOpen) {

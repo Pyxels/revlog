@@ -86,6 +86,23 @@ data class FuelDetailRoute(
     val readOnly: Boolean = false,
 )
 
+/**
+ * Logging an expense, editing one ([entryId]), or logging a copy of one ([copyOfId]) dated today.
+ */
+@Serializable
+data class ExpenseFormRoute(
+    val vehicleId: Long,
+    val entryId: Long? = null,
+    val copyOfId: Long? = null,
+)
+
+/** An expense; [readOnly] for an archived vehicle. */
+@Serializable
+data class ExpenseDetailRoute(
+    val entryId: Long,
+    val readOnly: Boolean = false,
+)
+
 /** The read-only timeline of an archived vehicle. */
 @Serializable
 data class ArchivedHistoryRoute(
