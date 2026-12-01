@@ -35,7 +35,7 @@ A sold vehicle is archived from the header menu, optionally with sale date and p
 
 "Ride" on the overview (or "Add ride" on the Rides tab) records a ride with the phone's GPS; revlog asks for precise location once, used only while it records. The live screen shows the trip distance large, plus speed, time, average and max speed and the track so far. Pause and resume as you like; standing still pauses by itself. Stopping needs a 2 second hold. You can leave the screen or lock the phone: the notification and a banner on the overview lead back. If the app gets closed mid-ride, the ride comes back paused.
 
-After stopping, give the ride a title and a note and, if you like, the odometer reading, then save. Only the stats and a simplified track are kept; the ride detail draws the track on a plain grid (no map, no internet) and exports it as GPX for other apps. Rides you did not record can be entered by hand with date, distance and note.
+After stopping, give the ride a title and a note and, if you like, the odometer reading, then save. Only the stats and a simplified track are kept; the ride detail draws the track on a plain grid (no map, no internet) with elevation and speed graphs below it, and exports it as GPX for other apps. Drag across a graph or along the track to see the same spot on all three. Rides you did not record can be entered by hand with date, distance and note.
 
 Some phones stop apps in the background to save battery, which ends a recording. While that applies to revlog, the Rides tab, the live screen and Settings show a notice; its button opens Android's dialog to exempt revlog.
 

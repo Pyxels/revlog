@@ -9,8 +9,11 @@ import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
 import de.revlog.app.data.RideDetails
 import de.revlog.app.data.Vehicle
+import de.revlog.app.ride.RideProfile
 import de.revlog.app.ride.Track
+import de.revlog.app.ride.rideProfile
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,6 +52,10 @@ class RideDetailViewModel(
     var track by mutableStateOf<Track?>(null)
         private set
 
+    /** Elevation and speed against distance of the track; null while loading and for a track without distance. */
+    var profile by mutableStateOf<RideProfile?>(null)
+        private set
+
     var confirmDelete by mutableStateOf(false)
     private var deleting = false
     var deleted by mutableStateOf(false)
@@ -59,7 +66,11 @@ class RideDetailViewModel(
         private set
 
     init {
-        viewModelScope.launch { track = container.rides.track(rideId) }
+        viewModelScope.launch {
+            val loaded = container.rides.track(rideId)
+            profile = withContext(Dispatchers.Default) { rideProfile(loaded) }
+            track = loaded
+        }
     }
 
     fun delete() {
