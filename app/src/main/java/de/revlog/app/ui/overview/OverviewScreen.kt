@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,6 +45,7 @@ import de.revlog.app.ui.components.Figure
 import de.revlog.app.ui.components.FiguresPanel
 import de.revlog.app.ui.components.OutlineButton
 import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.ride.RecordingBanner
 import de.revlog.app.ui.service.ServiceTasksViewModel
 import de.revlog.app.ui.service.TaskRow
 import de.revlog.app.ui.stats.StatsViewModel
@@ -54,8 +54,8 @@ import de.revlog.app.ui.theme.RevlogTheme
 import java.time.LocalDate
 
 /**
- * The dashboard: odometer, quick actions, the service tasks and the key figures. The other quick actions appear
- * once their features exist.
+ * The dashboard: the banner of a ride being recorded, odometer, quick actions (ride starts recording), the service
+ * tasks and the key figures.
  */
 @Composable
 fun OverviewScreen(
@@ -67,6 +67,9 @@ fun OverviewScreen(
     onAddFuel: () -> Unit,
     onAddService: () -> Unit,
     onAddExpense: () -> Unit,
+    onStartRide: () -> Unit,
+    onOpenLive: () -> Unit,
+    onOpenFinish: () -> Unit,
     onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -80,34 +83,46 @@ fun OverviewScreen(
                 .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        RecordingBanner(onOpenLive = onOpenLive, onOpenFinish = onOpenFinish)
         OdometerPanel(
             km = currentReading?.km ?: vehicle.startOdometerKm,
             readOn = currentReading?.date,
             onUpdateReading = onUpdateReading,
         )
-        QuickActions(onAddFuel = onAddFuel, onAddService = onAddService, onAddExpense = onAddExpense)
+        QuickActions(
+            onAddFuel = onAddFuel,
+            onAddService = onAddService,
+            onAddExpense = onAddExpense,
+            onStartRide = onStartRide,
+        )
         val list = tasks
         if (!list.isNullOrEmpty()) ServiceSection(list, onOpenTasks)
         figures?.let { KeyFigures(it) }
     }
 }
 
-private const val QUICK_ACTION_SLOTS = 4
 private const val OVERVIEW_TASKS = 4
 
-/** The quick action tiles; ride joins fuel, service and expense when it exists. */
+/** The quick action tiles: fuel, service, expense, and ride in the accent colour, which starts recording. */
 @Composable
 private fun QuickActions(
     onAddFuel: () -> Unit,
     onAddService: () -> Unit,
     onAddExpense: () -> Unit,
+    onStartRide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         QuickAction(RevlogIcons.Fuel, stringResource(R.string.entry_kind_fuel), onAddFuel, Modifier.weight(1f))
         QuickAction(RevlogIcons.Service, stringResource(R.string.entry_kind_service), onAddService, Modifier.weight(1f))
         QuickAction(RevlogIcons.Expense, stringResource(R.string.entry_kind_expense), onAddExpense, Modifier.weight(1f))
-        repeat(QUICK_ACTION_SLOTS - 3) { Spacer(Modifier.weight(1f)) }
+        QuickAction(
+            RevlogIcons.Rides,
+            stringResource(R.string.entry_kind_ride),
+            onStartRide,
+            Modifier.weight(1f),
+            accent = true,
+        )
     }
 }
 
@@ -148,27 +163,33 @@ private fun KeyFigures(
     )
 }
 
+/** A quick action tile; the [accent] one (ride) is filled. */
 @Composable
 private fun QuickAction(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    accent: Boolean = false,
 ) {
     val shape = RevlogTheme.shapes.tile
+    val content = if (accent) RevlogTheme.colors.onAccent else RevlogTheme.colors.text
     Column(
         modifier =
             modifier
                 .height(68.dp)
                 .clip(shape)
-                .background(RevlogTheme.colors.panel)
-                .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.line, shape)
-                .clickable(role = Role.Button, onClick = onClick),
+                .background(if (accent) RevlogTheme.colors.accent else RevlogTheme.colors.panel)
+                .border(
+                    RevlogTheme.shapes.hairline,
+                    if (accent) RevlogTheme.colors.accent else RevlogTheme.colors.line,
+                    shape,
+                ).clickable(role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = RevlogTheme.colors.text, modifier = Modifier.size(22.dp))
-        Text(label.uppercase(), style = RevlogTheme.typography.label, color = RevlogTheme.colors.text)
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
+        Text(label.uppercase(), style = RevlogTheme.typography.label, color = content)
     }
 }
 

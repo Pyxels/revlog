@@ -1,0 +1,56 @@
+package de.revlog.app.ui.ride
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import de.revlog.app.R
+import de.revlog.app.data.Ride
+import de.revlog.app.format.formatDayMonth
+import de.revlog.app.format.formatRideKmWhole
+import java.time.Instant
+import java.time.ZoneId
+
+/** Hours of the day from which a ride counts as a morning, afternoon or evening ride; the rest is night. */
+private const val MORNING_FROM = 5
+private const val AFTERNOON_FROM = 12
+private const val EVENING_FROM = 17
+private const val NIGHT_FROM = 21
+
+/** The title a finished ride starts with: time of day and date of its start, "Morning ride, 21 Nov". */
+@Composable
+fun defaultRideTitle(start: Instant): String {
+    val local = start.atZone(ZoneId.systemDefault())
+    val date = formatDayMonth(local.toLocalDate())
+    return stringResource(
+        when (local.hour) {
+            in MORNING_FROM until AFTERNOON_FROM -> R.string.ride_title_morning
+            in AFTERNOON_FROM until EVENING_FROM -> R.string.ride_title_afternoon
+            in EVENING_FROM until NIGHT_FROM -> R.string.ride_title_evening
+            else -> R.string.ride_title_night
+        },
+        date,
+    )
+}
+
+/** The ride's title, or "Ride" / "Manual ride" without one. */
+@Composable
+fun rideTitle(ride: Ride): String =
+    ride.title ?: stringResource(if (ride.manual) R.string.ride_manual else R.string.ride_untitled)
+
+/** A duration in whole minutes, "3 h 48 min" or "48 min". */
+@Composable
+fun durationText(seconds: Long): String {
+    val minutes = seconds.coerceAtLeast(0) / 60
+    return if (minutes >= 60) {
+        stringResource(R.string.duration_h_min, (minutes / 60).toInt(), (minutes % 60).toInt())
+    } else {
+        stringResource(R.string.duration_min, minutes.toInt())
+    }
+}
+
+/** The facts of a ride row: "212 km · 3 h 48 min", only the distance for a manual ride. */
+@Composable
+fun rideFacts(ride: Ride): String {
+    val km = stringResource(R.string.km_value, formatRideKmWhole(ride.distanceMetres.toDouble()))
+    val moving = ride.movingSeconds ?: return km
+    return stringResource(R.string.joined_pair, km, durationText(moving))
+}

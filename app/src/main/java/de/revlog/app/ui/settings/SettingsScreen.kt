@@ -55,6 +55,8 @@ import de.revlog.app.ui.components.PanelSwitchRow
 import de.revlog.app.ui.components.PrimaryButton
 import de.revlog.app.ui.components.ScreenHeader
 import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.ride.rememberBatteryOptimized
+import de.revlog.app.ui.ride.requestNoBatteryOptimization
 import de.revlog.app.ui.theme.RevlogTheme
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -149,6 +151,7 @@ fun SettingsScreen(
                     )
                 },
             )
+            RidesSection()
             SectionLabel(stringResource(R.string.settings_data))
             Panel {
                 PanelRow(
@@ -225,6 +228,36 @@ private fun RemindersSection(
     }
 }
 
+/**
+ * Battery optimization of the app, checked again on every resume: while it is on, tapping asks to turn it off
+ * (it can stop a ride recording in the background); while off, tapping opens the system list to change it back.
+ */
+@Composable
+private fun RidesSection(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val optimized = rememberBatteryOptimized()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionLabel(stringResource(R.string.settings_rides))
+        Panel {
+            PanelRow(
+                icon = RevlogIcons.Battery,
+                title = stringResource(R.string.settings_battery),
+                summary =
+                    stringResource(
+                        if (optimized) R.string.settings_battery_on else R.string.settings_battery_off,
+                    ),
+                onClick = {
+                    if (optimized) {
+                        context.requestNoBatteryOptimization()
+                    } else {
+                        context.openSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    }
+                },
+            )
+        }
+    }
+}
+
 /** Opens a system settings screen; does nothing where the device has none for it. */
 private fun Context.openSettings(intent: Intent) {
     try {
@@ -293,6 +326,15 @@ private fun TransferStatus(
             )
         }
 
+        TransferState.RecordingBlocksImport -> {
+            StatusPanel(
+                title = stringResource(R.string.transfer_import_failed),
+                text = "${stringResource(R.string.import_error_recording)} $unchanged",
+                titleColor = RevlogTheme.colors.overdue,
+                modifier = modifier,
+            )
+        }
+
         is TransferState.ImportRejected -> {
             StatusPanel(
                 title = stringResource(R.string.transfer_import_failed),
@@ -354,6 +396,7 @@ private fun ConfirmImport(
             FactRow(stringResource(R.string.import_entries), counts.serviceEntries.toString(), numeric = true)
             FactRow(stringResource(R.string.import_fuel_entries), counts.fuelEntries.toString(), numeric = true)
             FactRow(stringResource(R.string.import_expenses), counts.expenses.toString(), numeric = true)
+            FactRow(stringResource(R.string.import_rides), counts.rides.toString(), numeric = true)
             FactRow(stringResource(R.string.import_attachments), counts.attachments.toString(), numeric = true)
             Text(
                 text = stringResource(R.string.import_confirm_text),
@@ -381,6 +424,7 @@ private fun countsText(counts: TransferCounts): String =
         pluralStringResource(R.plurals.transfer_count_entries, counts.serviceEntries, counts.serviceEntries),
         pluralStringResource(R.plurals.transfer_count_fuel_entries, counts.fuelEntries, counts.fuelEntries),
         pluralStringResource(R.plurals.transfer_count_expenses, counts.expenses, counts.expenses),
+        pluralStringResource(R.plurals.transfer_count_rides, counts.rides, counts.rides),
         pluralStringResource(R.plurals.transfer_count_attachments, counts.attachments, counts.attachments),
     ).joinToString(", ")
 
@@ -465,5 +509,6 @@ private fun sectionName(section: Section): String =
             Section.FuelEntry -> R.string.section_fuel_entry
             Section.Expense -> R.string.section_expense
             Section.Attachment -> R.string.section_attachment
+            Section.Ride -> R.string.section_ride
         },
     )

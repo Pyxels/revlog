@@ -46,7 +46,7 @@ const val MAX_ACCURACY_METRES = 30.0
 const val ELEVATION_THRESHOLD_METRES = 5.0
 
 /** Number of speed values in the median window of the max speed. */
-private const val SPEED_WINDOW = 5
+internal const val SPEED_WINDOW = 5
 
 internal const val EARTH_RADIUS_METRES = 6_371_000.0
 

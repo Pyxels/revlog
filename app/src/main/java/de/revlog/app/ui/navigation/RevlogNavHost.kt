@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -17,6 +18,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import de.revlog.app.data.Ride
 import de.revlog.app.ui.appViewModel
 import de.revlog.app.ui.appViewModelWithState
 import de.revlog.app.ui.archive.ArchiveVehicleScreen
@@ -38,6 +40,14 @@ import de.revlog.app.ui.garage.GarageScreen
 import de.revlog.app.ui.garage.GarageViewModel
 import de.revlog.app.ui.odometer.OdometerFormScreen
 import de.revlog.app.ui.odometer.OdometerFormViewModel
+import de.revlog.app.ui.ride.RideDetailScreen
+import de.revlog.app.ui.ride.RideDetailViewModel
+import de.revlog.app.ui.ride.RideFormMode
+import de.revlog.app.ui.ride.RideFormScreen
+import de.revlog.app.ui.ride.RideFormViewModel
+import de.revlog.app.ui.ride.RideLiveScreen
+import de.revlog.app.ui.ride.RideLiveViewModel
+import de.revlog.app.ui.ride.rememberRideStarter
 import de.revlog.app.ui.service.TaskFormScreen
 import de.revlog.app.ui.service.TaskFormViewModel
 import de.revlog.app.ui.serviceentry.ServiceEntryDetailScreen
@@ -61,17 +71,27 @@ import de.revlog.app.ui.vehicleform.VehicleFormViewModel
  * Top-level destinations. The vehicle tabs live in a nested host inside [VehicleScaffold].
  * Callbacks only act while their destination is resumed, so a double tap navigates once.
  * [openServiceOf] (a tapped reminder, already made the current vehicle) brings back the vehicle tabs and selects
- * the Service tab of that vehicle, then calls [onServiceShow].
+ * the Service tab of that vehicle, then calls [onServiceShow]. [openRide] (the tapped recording notification) opens
+ * the live ride, then calls [onRideShow].
  */
 @Composable
 fun RevlogNavHost(
     openServiceOf: Long?,
     onServiceShow: () -> Unit,
+    openRide: Boolean,
+    onRideShow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
     LaunchedEffect(openServiceOf) {
         if (openServiceOf != null) navController.backToVehicle()
+    }
+    val currentOnRideShow by rememberUpdatedState(onRideShow)
+    LaunchedEffect(openRide) {
+        if (openRide) {
+            navController.openLive()
+            currentOnRideShow()
+        }
     }
     NavHost(
         navController = navController,
@@ -256,6 +276,58 @@ fun RevlogNavHost(
                 onOpenPhoto = dropUnlessResumedWith { navController.navigate(PhotoViewerRoute(it)) },
             )
         }
+        composable<RideLiveRoute> {
+            RideLiveScreen(
+                viewModel = appViewModel { RideLiveViewModel(it) },
+                onHide = { navController.popBackStack<RideLiveRoute>(inclusive = true) },
+                onFinish = {
+                    navController.navigate(RideFinishRoute) {
+                        popUpTo<RideLiveRoute> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable<RideFinishRoute> {
+            RideFormScreen(
+                viewModel = appViewModel { RideFormViewModel(it, RideFormMode.Finish) },
+                onClose = { navController.popBackStack<RideFinishRoute>(inclusive = true) },
+                onDone = { rideId ->
+                    navController.navigate(RideDetailRoute(rideId)) {
+                        popUpTo<RideFinishRoute> { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<RideFormRoute> { entry ->
+            val route = entry.toRoute<RideFormRoute>()
+            val rideId = route.rideId
+            val mode =
+                if (route.manual || rideId == null) {
+                    RideFormMode.Manual(route.vehicleId, rideId)
+                } else {
+                    RideFormMode.EditRecorded(rideId)
+                }
+            RideFormScreen(
+                viewModel = appViewModel { RideFormViewModel(it, mode) },
+                onClose = dropUnlessResumed { navController.popBackStack() },
+                onDone = { navController.popBackStack() },
+            )
+        }
+        composable<RideDetailRoute> { entry ->
+            val route = entry.toRoute<RideDetailRoute>()
+            val onEdit =
+                dropUnlessResumedWith<Ride> { ride ->
+                    navController.navigate(RideFormRoute(ride.vehicleId, ride.id, manual = ride.manual))
+                }
+            RideDetailScreen(
+                viewModel = appViewModel { RideDetailViewModel(it, route.rideId) },
+                readOnly = route.readOnly,
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onEdit = onEdit,
+                onDone = { navController.popBackStack() },
+            )
+        }
         composable<ArchivedHistoryRoute> { entry ->
             val route = entry.toRoute<ArchivedHistoryRoute>()
             ArchivedHistoryScreen(
@@ -274,6 +346,10 @@ fun RevlogNavHost(
                 onOpenExpense =
                     dropUnlessResumedWith { entryId ->
                         navController.navigate(ExpenseDetailRoute(entryId, readOnly = true))
+                    },
+                onOpenRide =
+                    dropUnlessResumedWith { rideId ->
+                        navController.navigate(RideDetailRoute(rideId, readOnly = true))
                     },
             )
         }
@@ -308,6 +384,7 @@ private fun VehicleDestination(
         is VehicleState.Ready -> {
             val id = current.vehicle.id
             NotificationPermissionPrompt()
+            val startRide = rememberRideStarter(onOpenLive = { navController.openLive() })
             VehicleScaffold(
                 vehicle = current.vehicle,
                 currentReading = current.currentReading,
@@ -328,6 +405,17 @@ private fun VehicleDestination(
                         onOpenExpense = dropUnlessResumedWith { navController.navigate(ExpenseDetailRoute(it)) },
                         onAddTask = dropUnlessResumed { navController.navigate(TaskFormRoute(id)) },
                         onEditTask = dropUnlessResumedWith { navController.navigate(TaskFormRoute(id, it)) },
+                        onStartRide = dropUnlessResumed { startRide(id) },
+                        onAddRide = dropUnlessResumed { navController.navigate(RideFormRoute(id)) },
+                        onOpenRide = dropUnlessResumedWith { navController.navigate(RideDetailRoute(it)) },
+                        onOpenLive = dropUnlessResumed { navController.openLive() },
+                        onOpenFinish =
+                            dropUnlessResumed {
+                                navController.navigate(RideFinishRoute) {
+                                    launchSingleTop =
+                                        true
+                                }
+                            },
                     ),
             )
         }
@@ -339,6 +427,11 @@ private fun VehicleDestination(
 private fun <T> dropUnlessResumedWith(block: (T) -> Unit): (T) -> Unit {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     return { value -> if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) block(value) }
+}
+
+/** The live ride screen, once; it may already be open. */
+private fun NavController.openLive() {
+    navigate(RideLiveRoute) { launchSingleTop = true }
 }
 
 /** Back to the vehicle tabs, dropping everything opened on top of them. */

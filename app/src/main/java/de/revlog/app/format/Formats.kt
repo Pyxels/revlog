@@ -155,3 +155,71 @@ fun parseMillilitres(text: String): Int? {
 }
 
 private val LitresPattern = Regex("""([0-9]{1,5})(?:[.,]([0-9]{0,3}))?""")
+
+/** Kilometres of [metres] with one decimal, "212.4" ("212,4" in German); for ride distances. */
+fun formatRideKm(
+    metres: Double,
+    locale: Locale = formatLocale(),
+): String = decimalFormat(1, 1, locale).format(BigDecimal.valueOf(metres).movePointLeft(3))
+
+/** Whole kilometres of [metres], rounded, "212"; for ride rows. */
+fun formatRideKmWhole(
+    metres: Double,
+    locale: Locale = formatLocale(),
+): String = decimalFormat(0, 0, locale).format(BigDecimal.valueOf(metres).movePointLeft(3))
+
+/** A speed given in m/s as km/h with [decimals] decimals, "55.9" or "119". */
+fun formatSpeed(
+    metresPerSecond: Double,
+    decimals: Int,
+    locale: Locale = formatLocale(),
+): String = decimalFormat(decimals, decimals, locale).format(metresPerSecond * 3.6)
+
+/** A whole number grouped by the locale, "2,340" ("2.340" in German); e.g. metres of elevation. */
+fun formatWhole(
+    value: Long,
+    locale: Locale = formatLocale(),
+): String = NumberFormat.getIntegerInstance(locale).format(value)
+
+/** A stopwatch time, "1:24:07"; minutes and seconds always two digits. */
+fun formatElapsed(
+    seconds: Long,
+    locale: Locale = formatLocale(),
+): String {
+    val positive = seconds.coerceAtLeast(0)
+    return String.format(locale, "%d:%02d:%02d", positive / 3600, positive / 60 % 60, positive % 60)
+}
+
+/** The local time of day of [instant], "10:12" (or "10:12 AM" where the locale says so). */
+fun formatTimeOfDay(instant: java.time.Instant): String {
+    val locale = formatLocale()
+    val pattern = DateFormat.getBestDateTimePattern(locale, "jm")
+    return DateTimeFormatter.ofPattern(pattern, locale).format(instant.atZone(java.time.ZoneId.systemDefault()))
+}
+
+/**
+ * Parses a distance typed in km as "42", "42.5" or "42,5" into metres, with either '.' or ',' as the decimal
+ * separator whatever the locale; one decimal at most, up to 99,999.9 km. Null for anything else.
+ */
+fun parseDistanceMetres(text: String): Long? {
+    val match = DistancePattern.matchEntire(text.trim()) ?: return null
+    val km = match.groupValues[1].toLong()
+    val tenths = match.groupValues[2].ifEmpty { "0" }.toLong()
+    return km * 1000 + tenths * 100
+}
+
+private val DistancePattern = Regex("""([0-9]{1,5})(?:[.,]([0-9]?))?""")
+
+/**
+ * Metres as they are typed back into a distance field: km with one decimal (rounded down to 100 m), without
+ * grouping, the locale's decimal separator, no ".0" for whole km. Always parses back with [parseDistanceMetres].
+ */
+fun distanceInputText(
+    metres: Long,
+    locale: Locale = formatLocale(),
+): String {
+    val tenths = metres.coerceAtLeast(0) / 100
+    if (tenths % 10 == 0L) return (tenths / 10).toString()
+    val separator = DecimalFormatSymbols.getInstance(locale).decimalSeparator.takeIf { it == ',' } ?: '.'
+    return "${tenths / 10}$separator${tenths % 10}"
+}

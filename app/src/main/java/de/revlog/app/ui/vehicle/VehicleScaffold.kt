@@ -14,7 +14,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -23,17 +22,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import de.revlog.app.R
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.Vehicle
 import de.revlog.app.ui.appViewModel
-import de.revlog.app.ui.components.Placeholder
 import de.revlog.app.ui.navigation.OverviewRoute
 import de.revlog.app.ui.navigation.RidesRoute
 import de.revlog.app.ui.navigation.ServiceRoute
 import de.revlog.app.ui.navigation.StatsRoute
 import de.revlog.app.ui.navigation.TimelineRoute
 import de.revlog.app.ui.overview.OverviewScreen
+import de.revlog.app.ui.ride.RidesActions
+import de.revlog.app.ui.ride.RidesScreen
+import de.revlog.app.ui.ride.RidesViewModel
 import de.revlog.app.ui.service.ServiceScreen
 import de.revlog.app.ui.service.ServiceTasksViewModel
 import de.revlog.app.ui.stats.StatsScreen
@@ -58,6 +58,11 @@ class VehicleActions(
     val onOpenExpense: (entryId: Long) -> Unit,
     val onAddTask: () -> Unit,
     val onEditTask: (taskId: Long) -> Unit,
+    val onStartRide: () -> Unit,
+    val onAddRide: () -> Unit,
+    val onOpenRide: (rideId: Long) -> Unit,
+    val onOpenLive: () -> Unit,
+    val onOpenFinish: () -> Unit,
 )
 
 /**
@@ -118,6 +123,9 @@ fun VehicleScaffold(
                         onAddFuel = actions.onAddFuel,
                         onAddService = actions.onAddService,
                         onAddExpense = actions.onAddExpense,
+                        onStartRide = actions.onStartRide,
+                        onOpenLive = actions.onOpenLive,
+                        onOpenFinish = actions.onOpenFinish,
                         onOpenTasks = { tabController.selectTab(VehicleTab.Service) },
                     )
                 }
@@ -129,11 +137,13 @@ fun VehicleScaffold(
                                 onOpenService = actions.onOpenService,
                                 onOpenFuel = actions.onOpenFuel,
                                 onOpenExpense = actions.onOpenExpense,
+                                onOpenRide = actions.onOpenRide,
                                 onEditReading = actions.onEditReading,
                                 onAddService = actions.onAddService,
                                 onAddFuel = actions.onAddFuel,
                                 onAddExpense = actions.onAddExpense,
                                 onAddReading = actions.onUpdateReading,
+                                onAddRide = actions.onAddRide,
                             ),
                     )
                 }
@@ -147,7 +157,19 @@ fun VehicleScaffold(
                 composable<StatsRoute> {
                     StatsScreen(viewModel = appViewModel(key) { StatsViewModel(it, vehicle.id) })
                 }
-                composable<RidesRoute> { Placeholder(stringResource(R.string.tab_rides)) }
+                composable<RidesRoute> {
+                    RidesScreen(
+                        viewModel = appViewModel(key) { RidesViewModel(it, vehicle.id) },
+                        actions =
+                            RidesActions(
+                                onRecord = actions.onStartRide,
+                                onAddManual = actions.onAddRide,
+                                onOpenRide = actions.onOpenRide,
+                                onOpenLive = actions.onOpenLive,
+                                onOpenFinish = actions.onOpenFinish,
+                            ),
+                    )
+                }
             }
         }
         VehicleTabBar(selected = selectedTab, onSelect = tabController::selectTab)

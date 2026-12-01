@@ -108,4 +108,35 @@ class FormatsTest {
         assertEquals("1.750", formatPricePerLitre(175.0, Locale.UK))
         assertEquals("0,21", formatCostPerKm(20.8, Locale.GERMANY))
     }
+
+    @Test
+    fun `distances parse into metres with either decimal separator`() {
+        assertEquals(42_000L, parseDistanceMetres("42"))
+        assertEquals(42_500L, parseDistanceMetres("42.5"))
+        assertEquals(42_500L, parseDistanceMetres(" 42,5 "))
+        assertEquals(42_000L, parseDistanceMetres("42."))
+        assertEquals(99_999_900L, parseDistanceMetres("99999.9"))
+        listOf("", "4.25", "1.234,5", "100000", "-3", "a").forEach { assertNull(it, parseDistanceMetres(it)) }
+    }
+
+    @Test
+    fun `distance input text parses back in every locale`() {
+        assertEquals("42,5", distanceInputText(42_500, Locale.GERMANY))
+        assertEquals("42", distanceInputText(42_000, Locale.GERMANY))
+        val locales = listOf(Locale.GERMANY, Locale.UK, Locale.US, Locale.FRANCE, Locale.forLanguageTag("de-CH"))
+        locales.forEach { locale ->
+            listOf(100L, 42_500L, 99_999_900L).forEach { metres ->
+                assertEquals(metres, parseDistanceMetres(distanceInputText(metres, locale)))
+            }
+        }
+    }
+
+    @Test
+    fun `ride figures display in the locale format`() {
+        assertEquals("212,4", formatRideKm(212_449.0, Locale.GERMANY))
+        assertEquals("212", formatRideKmWhole(212_449.0, Locale.GERMANY))
+        assertEquals("55,9", formatSpeed(15.53, 1, Locale.GERMANY))
+        assertEquals("1.234", formatWhole(1234, Locale.GERMANY))
+        assertEquals("1:24:07", formatElapsed(5047, Locale.GERMANY))
+    }
 }

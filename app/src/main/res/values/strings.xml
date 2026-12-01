@@ -157,6 +157,10 @@
         <item quantity="one">%1$d expense</item>
         <item quantity="other">%1$d expenses</item>
     </plurals>
+    <plurals name="transfer_count_rides">
+        <item quantity="one">%1$d ride</item>
+        <item quantity="other">%1$d rides</item>
+    </plurals>
     <plurals name="transfer_count_attachments">
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>
@@ -171,8 +175,9 @@
     <string name="import_entries">Service entries</string>
     <string name="import_fuel_entries">Fill-ups</string>
     <string name="import_expenses">Expenses</string>
+    <string name="import_rides">Rides</string>
     <string name="import_attachments">Files (receipts, photos)</string>
-    <string name="import_confirm_text">All vehicles, readings, tasks, services, fill-ups, expenses and their files in the app are deleted and replaced by this export. This cannot be undone, so export your current data first if you might need it.</string>
+    <string name="import_confirm_text">All vehicles, readings, tasks, services, fill-ups, expenses, rides and their files in the app are deleted and replaced by this export. This cannot be undone, so export your current data first if you might need it.</string>
     <string name="import_confirm">Replace all data</string>
     <string name="import_error_read">The file could not be read.</string>
     <string name="import_error_not_export">This is not a revlog export: the file is no zip with a data.json.</string>
@@ -197,6 +202,7 @@
     <string name="section_fuel_entry">fill-up</string>
     <string name="section_expense">expense</string>
     <string name="section_attachment">attachment</string>
+    <string name="section_ride">ride</string>
     <string name="navigate_back">Back</string>
 
     <string name="delete">Delete</string>
@@ -355,7 +361,7 @@
     <string name="timeline_reading">Odometer reading</string>
     <string name="timeline_total">Total %1$s</string>
     <string name="timeline_empty_title">No entries yet</string>
-    <string name="timeline_empty_body">Log a fill-up, a service or an expense, or update the odometer.</string>
+    <string name="timeline_empty_body">Log a fill-up, a service, an expense or a ride, or update the odometer.</string>
     <string name="timeline_empty_read_only">Nothing was logged for this vehicle.</string>
 
     <plurals name="overview_all_tasks">
@@ -412,4 +418,86 @@
     <string name="overview_km_in_year">Km in %1$d</string>
 
     <string name="placeholder_body">Not built yet</string>
+
+    <string name="entry_kind_ride">Ride</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_m">m</string>
+    <string name="unit_h">h</string>
+    <string name="unit_min">min</string>
+    <string name="duration_h_min">%1$d h %2$d min</string>
+    <string name="duration_min">%1$d min</string>
+    <string name="ride_status_recording">Recording</string>
+    <string name="ride_status_paused">Paused</string>
+    <string name="ride_status_auto_paused">Auto-paused</string>
+    <string name="ride_status_stopped">Stopped, not saved</string>
+    <string name="ride_channel_name">Ride recording</string>
+    <string name="ride_channel_description">Shows a ride while it records</string>
+    <string name="ride_live">Live ride</string>
+    <string name="ride_started_at">Started %1$s</string>
+    <string name="ride_hide">Hide, recording continues in the background</string>
+    <string name="ride_gps_good">GPS good</string>
+    <string name="ride_gps_weak">GPS weak</string>
+    <string name="ride_gps_searching">Searching GPS</string>
+    <string name="ride_gps_off">Location off</string>
+    <string name="ride_distance">Distance</string>
+    <string name="ride_speed_kmh">Speed km/h</string>
+    <string name="ride_elapsed">Elapsed</string>
+    <string name="ride_avg_kmh">Avg km/h</string>
+    <string name="ride_max_kmh">Max km/h</string>
+    <string name="ride_track_so_far">Track so far</string>
+    <string name="ride_north_up">North up</string>
+    <string name="ride_track_live_description">Track recorded so far, %1$s km</string>
+    <string name="ride_track_none">No position yet</string>
+    <string name="ride_pause">Pause</string>
+    <string name="ride_resume">Resume</string>
+    <string name="ride_stop">Stop</string>
+    <string name="ride_stop_hold">Hold 2 s</string>
+    <string name="ride_stop_description">Stop ride, press and hold for 2 seconds</string>
+    <string name="ride_finish">Finish ride</string>
+    <string name="ride_save">Save ride</string>
+    <string name="ride_discard">Discard ride</string>
+    <string name="ride_discard_text">The recording is deleted for good.</string>
+    <string name="ride_title">Title</string>
+    <string name="ride_title_morning">Morning ride, %1$s</string>
+    <string name="ride_title_afternoon">Afternoon ride, %1$s</string>
+    <string name="ride_title_evening">Evening ride, %1$s</string>
+    <string name="ride_title_night">Night ride, %1$s</string>
+    <string name="ride_untitled">Ride</string>
+    <string name="ride_manual">Manual ride</string>
+    <string name="ride_odometer_optional">Optional</string>
+    <string name="ride_add">Add ride</string>
+    <string name="ride_edit">Edit ride</string>
+    <string name="ride_distance_error">Enter the distance in km, like 42.5</string>
+    <string name="ride_record">Record ride</string>
+    <string name="ride_enter_manual">Enter ride by hand</string>
+    <string name="ride_moving_time">Moving time</string>
+    <string name="ride_total_duration">Total duration</string>
+    <string name="ride_avg_moving">Avg speed, moving</string>
+    <string name="ride_max_speed">Max speed</string>
+    <string name="ride_elevation_gain">Elevation gain</string>
+    <string name="ride_odometer_at_finish">Odometer at finish</string>
+    <string name="ride_time_range">%1$s to %2$s</string>
+    <string name="ride_export_gpx">Export GPX</string>
+    <string name="ride_gpx_failed">The GPX file could not be written.</string>
+    <string name="ride_track_start">Start</string>
+    <string name="ride_track_end">End</string>
+    <string name="ride_track_north">N</string>
+    <string name="ride_track_description">Recorded track, %1$s km</string>
+    <string name="ride_track_empty">No track was recorded.</string>
+    <string name="ride_delete_text">The ride, its track and its odometer reading are removed for good.</string>
+    <string name="rides_empty_title">No rides yet</string>
+    <string name="rides_empty_body">Record a ride, or enter one by hand.</string>
+    <string name="ride_banner_open">%1$s, %2$s, %3$s km, open the live ride</string>
+    <string name="ride_location_title">Location needed</string>
+    <string name="ride_location_text">Recording a ride needs precise location while revlog is open or recording. Allow it in the app settings.</string>
+    <string name="ride_open_settings">Open settings</string>
+    <string name="ride_battery_text">Battery optimization can stop a recording in the background.</string>
+    <string name="ride_battery_action">Turn off for revlog</string>
+    <string name="ride_battery_label">Battery</string>
+    <string name="settings_rides">Rides</string>
+    <string name="settings_battery">Battery optimization</string>
+    <string name="settings_battery_on">On. Can stop a ride recording in the background</string>
+    <string name="settings_battery_off">Off for revlog</string>
+    <string name="import_error_recording">A ride is being recorded. Save or discard it first.</string>
+
 </resources>

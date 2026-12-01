@@ -8,15 +8,18 @@ import de.revlog.app.data.ExpenseRepository
 import de.revlog.app.data.FuelRepository
 import de.revlog.app.data.OdometerRepository
 import de.revlog.app.data.RevlogDatabase
+import de.revlog.app.data.RideRepository
 import de.revlog.app.data.ServiceRepository
 import de.revlog.app.data.TransferRepository
 import de.revlog.app.data.VehicleRepository
 import de.revlog.app.notification.ReminderChecker
 import de.revlog.app.notification.ReminderNotifier
+import de.revlog.app.recording.RideRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.io.File
 
 /** App-wide dependencies, wired by hand (no DI framework). Created once in [RevlogApplication]. */
 class AppContainer(
@@ -30,6 +33,10 @@ class AppContainer(
     val service = ServiceRepository(database.serviceDao(), attachments)
     val fuel = FuelRepository(database.fuelDao(), attachments)
     val expenses = ExpenseRepository(database.expenseDao(), attachments)
+    val rides = RideRepository(database.rideDao(), appContext.contentResolver)
+
+    /** The ride being recorded; its log lives in `files/recording/`. */
+    val rideRecorder = RideRecorder(File(appContext.filesDir, "recording"))
     val preferences = AppPreferences(appContext)
     val transfer =
         TransferRepository(
@@ -55,6 +62,11 @@ class AppContainer(
      */
     fun sweepAttachments(startedAtMillis: Long) {
         appScope.launch { runCatching { attachments.sweep(startedAtMillis) } }
+    }
+
+    /** Brings back a ride recording an earlier process left, paused. */
+    fun restoreRecording() {
+        appScope.launch(Dispatchers.IO) { rideRecorder.restore() }
     }
 
     /** Drops the staged files of an export that was read but not imported; outlives the settings screen. */

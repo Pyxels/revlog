@@ -7,6 +7,7 @@ import de.revlog.app.data.Expense
 import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
+import de.revlog.app.data.Ride
 import de.revlog.app.data.ServiceEntry
 import de.revlog.app.data.ServiceEntryTask
 import de.revlog.app.data.ServiceTask
@@ -31,7 +32,7 @@ import java.time.format.DateTimeParseException
  */
 
 /** The format this app writes. Files with a higher version are refused. */
-const val FORMAT_VERSION = 4
+const val FORMAT_VERSION = 5
 
 @Serializable
 data class ExportDocument(
@@ -49,6 +50,8 @@ data class ExportDocument(
     val expenses: List<ExpenseDto> = emptyList(),
     /** Since format 4. */
     val attachments: List<AttachmentDto> = emptyList(),
+    /** Since format 5. */
+    val rides: List<RideDto> = emptyList(),
 )
 
 @Serializable
@@ -192,6 +195,33 @@ data class AttachmentDto(
     @Serializable(InstantSerializer::class) val createdAt: Instant,
 )
 
+/**
+ * A ride. A recorded one carries its stats and names its track file under `tracks/` in the zip ([trackFile]); a
+ * manual one ([manual]) has only date, distance and notes. [readingId] is the odometer read at the finish, if any.
+ */
+@Serializable
+data class RideDto(
+    val id: Long,
+    val vehicleId: Long,
+    @Serializable(LocalDateSerializer::class) val date: LocalDate,
+    val manual: Boolean,
+    val distanceMetres: Long,
+    @Serializable(InstantSerializer::class) val startedAt: Instant? = null,
+    @Serializable(InstantSerializer::class) val endedAt: Instant? = null,
+    val durationSeconds: Long? = null,
+    val movingSeconds: Long? = null,
+    val averageSpeedMps: Double? = null,
+    val maxSpeedMps: Double? = null,
+    val elevationGainMetres: Int? = null,
+    val title: String? = null,
+    val notes: String? = null,
+    val readingId: Long? = null,
+    val trackFile: String? = null,
+)
+
+/** The name of a recorded ride's track file under `tracks/` in the export zip. */
+fun trackFileName(rideId: Long): String = "$rideId.csv"
+
 /** Calendar dates as ISO-8601 `2026-12-01`. */
 object LocalDateSerializer : KSerializer<LocalDate> {
     override val descriptor = PrimitiveSerialDescriptor("revlog.LocalDate", PrimitiveKind.STRING)
@@ -241,6 +271,7 @@ fun AllData.toDocument(
         fuelEntries = fuelEntries.sortedBy { it.id }.map { it.toDto() },
         expenses = expenses.sortedBy { it.id }.map { it.toDto() },
         attachments = attachments.sortedBy { it.id }.map { it.toDto() },
+        rides = rides.sortedBy { it.id }.map { it.toDto() },
     )
 }
 
@@ -255,7 +286,12 @@ fun ExportDocument.toAllData(): AllData =
         fuelEntries = fuelEntries.map { it.toEntity() },
         expenses = expenses.map { it.toEntity() },
         attachments = attachments.map { it.toEntity() },
+        rides = rides.map { it.toEntity() },
     )
+
+/** The track file each recorded ride names, by ride id. */
+fun ExportDocument.trackFiles(): Map<Long, String> =
+    rides.mapNotNull { ride -> ride.trackFile?.let { ride.id to it } }.toMap()
 
 private fun Vehicle.toDto() =
     VehicleDto(
@@ -462,4 +498,43 @@ private fun AttachmentDto.toEntity() =
         file = file,
         mimeType = mimeType,
         createdAt = createdAt,
+    )
+
+private fun Ride.toDto() =
+    RideDto(
+        id = id,
+        vehicleId = vehicleId,
+        date = date,
+        manual = manual,
+        distanceMetres = distanceMetres,
+        startedAt = startedAt,
+        endedAt = endedAt,
+        durationSeconds = durationSeconds,
+        movingSeconds = movingSeconds,
+        averageSpeedMps = averageSpeedMps,
+        maxSpeedMps = maxSpeedMps,
+        elevationGainMetres = elevationGainMetres,
+        title = title,
+        notes = notes,
+        readingId = readingId,
+        trackFile = if (manual) null else trackFileName(id),
+    )
+
+private fun RideDto.toEntity() =
+    Ride(
+        id = id,
+        vehicleId = vehicleId,
+        date = date,
+        manual = manual,
+        distanceMetres = distanceMetres,
+        startedAt = startedAt,
+        endedAt = endedAt,
+        durationSeconds = durationSeconds,
+        movingSeconds = movingSeconds,
+        averageSpeedMps = averageSpeedMps,
+        maxSpeedMps = maxSpeedMps,
+        elevationGainMetres = elevationGainMetres,
+        title = title,
+        notes = notes,
+        readingId = readingId,
     )

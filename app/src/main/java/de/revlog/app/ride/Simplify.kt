@@ -1,26 +1,58 @@
 package de.revlog.app.ride
 
+import java.time.Duration
 import kotlin.math.cos
 import kotlin.math.hypot
 
 /** Points closer than this to the simplified line are dropped. */
 const val SIMPLIFY_TOLERANCE_METRES = 5.0
 
+/** The stored track keeps at least one point per this much time of a segment, for speed and elevation over time. */
+val TRACK_TIME_FLOOR: Duration = Duration.ofSeconds(5)
+
 /**
  * The track to store: per segment Ramer-Douglas-Peucker on a local flat projection, so points on straights are
  * dropped and corners kept. Inaccurate fixes are dropped as for the stats. The first and last point of each segment
- * (start, stop and the pause boundaries) are always kept.
+ * (start, stop and the pause boundaries) are always kept. With [timeFloor], also the first point of every
+ * [timeFloor] stretch of the segment (counted from its first point), so the stored track still shows speed and
+ * elevation over time on long straights.
  */
 fun simplifyTrack(
     track: Track,
     toleranceMetres: Double = SIMPLIFY_TOLERANCE_METRES,
-): Track = usable(track).map { simplify(it, toleranceMetres) }
+    timeFloor: Duration? = null,
+): Track =
+    usable(track).map { points ->
+        val keep = rdpKeep(points, toleranceMetres)
+        if (timeFloor != null) keepTimeFloor(points, timeFloor, keep)
+        points.filterIndexed { i, _ -> keep[i] }
+    }
 
-private fun simplify(
+/** Marks in [keep] the first point of every [floor] stretch of [points], counted from the first point's time. */
+internal fun keepTimeFloor(
+    points: List<GpsPoint>,
+    floor: Duration,
+    keep: BooleanArray,
+) {
+    val first = points.firstOrNull()?.time ?: return
+    val millis = floor.toMillis().coerceAtLeast(1)
+    var lastStretch: Long? = null
+    points.forEachIndexed { i, point ->
+        val stretch = Math.floorDiv(Duration.between(first, point.time).toMillis(), millis)
+        if (stretch != lastStretch) {
+            keep[i] = true
+            lastStretch = stretch
+        }
+    }
+}
+
+/** Which points Ramer-Douglas-Peucker keeps at [tolerance]; always the first and the last. */
+private fun rdpKeep(
     points: List<GpsPoint>,
     tolerance: Double,
-): List<GpsPoint> {
-    if (points.size <= 2) return points
+): BooleanArray {
+    val keep = BooleanArray(points.size)
+    if (points.size <= 2) return keep.also { it.fill(true) }
     // Equirectangular projection around the first point, in metres; exact enough over a ride
     val origin = points.first()
     val metresPerDegree = Math.toRadians(1.0) * EARTH_RADIUS_METRES
@@ -28,7 +60,6 @@ private fun simplify(
     val xs = DoubleArray(points.size) { (points[it].lon - origin.lon) * metresPerDegree * lonScale }
     val ys = DoubleArray(points.size) { (points[it].lat - origin.lat) * metresPerDegree }
 
-    val keep = BooleanArray(points.size)
     keep[0] = true
     keep[points.lastIndex] = true
     // Explicit stack instead of recursion: an hour of 1 Hz points could otherwise go thousands of calls deep
@@ -51,7 +82,7 @@ private fun simplify(
             ranges.addLast(farthest to last)
         }
     }
-    return points.filterIndexed { i, _ -> keep[i] }
+    return keep
 }
 
 /** Distance of point p to the segment a-b, so a track that doubles back on itself keeps its turning point. */

@@ -1,0 +1,69 @@
+package de.revlog.app.data
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.DocumentsContract
+import de.revlog.app.ride.Track
+import de.revlog.app.ride.writeGpx
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import java.io.FileNotFoundException
+import java.time.Instant
+
+class RideRepository(
+    private val dao: RideDao,
+    private val resolver: ContentResolver,
+) {
+    fun observeForVehicle(vehicleId: Long): Flow<List<RideDetails>> = dao.observeForVehicle(vehicleId)
+
+    fun observe(id: Long): Flow<RideDetails?> = dao.observe(id)
+
+    suspend fun get(id: Long): RideDetails? = dao.get(id)
+
+    /** The stored track of the ride; empty for a manual ride. */
+    suspend fun track(rideId: Long): Track = dao.trackPoints(rideId).toTrack()
+
+    /** Inserts a new ride ([Ride.id] 0) with its [track] and [reading] (none: null); returns its id. */
+    suspend fun add(
+        ride: Ride,
+        reading: OdometerReading?,
+        track: Track = emptyList(),
+    ): Long = dao.addRide(ride, reading, track.toTrackPoints(rideId = 0))
+
+    /**
+     * Updates the ride and its odometer [reading]: null removes it, one with id 0 is added, else it is updated in
+     * place (keeping its place among the readings of its date). The track never changes.
+     */
+    suspend fun change(
+        ride: Ride,
+        reading: OdometerReading?,
+    ) = dao.changeRide(ride, reading)
+
+    /** Deletes the ride with its track and its reading. */
+    suspend fun delete(ride: Ride) = dao.removeRide(ride)
+
+    /**
+     * Writes the ride's track as GPX to [uri], named [title]. A failure deletes the document the picker created
+     * (best effort) and is rethrown.
+     */
+    suspend fun exportGpx(
+        ride: Ride,
+        title: String,
+        uri: Uri,
+    ) {
+        try {
+            val track = track(ride.id)
+            withContext(Dispatchers.IO) {
+                val out = resolver.openOutputStream(uri, "wt") ?: throw FileNotFoundException(uri.toString())
+                out.bufferedWriter().use { writeGpx(it, title, ride.startedAt ?: Instant.now(), track) }
+            }
+        } catch (e: Exception) {
+            withContext(
+                NonCancellable + Dispatchers.IO,
+            ) { runCatching { DocumentsContract.deleteDocument(resolver, uri) } }
+            throw e
+        }
+    }
+}

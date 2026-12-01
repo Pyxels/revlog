@@ -8,6 +8,7 @@ import de.revlog.app.data.Expense
 import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
+import de.revlog.app.data.Ride
 import de.revlog.app.data.ServiceEntry
 import de.revlog.app.data.ServiceEntryTask
 import de.revlog.app.data.ServiceTask
@@ -134,7 +135,8 @@ class ExportFormatTest {
                 ),
         )
 
-    private val sample =
+    /** The data of the format 4 golden file: attachments and vehicle photos, no rides yet. */
+    private val sampleV4 =
         sampleV3.copy(
             vehicles =
                 sampleV3.vehicles.map {
@@ -166,8 +168,47 @@ class ExportFormatTest {
                 ),
         )
 
-    /** The files under attachments/ of the sample's zip, with the kind their first bytes show. */
-    private val sampleFiles: Map<String, FileKind?> = sample.fileNames().associateWith { FileKind.ofName(it) }
+    private val sample =
+        sampleV4.copy(
+            odometerReadings =
+                sampleV4.odometerReadings +
+                    OdometerReading(6, 1, LocalDate.parse("2026-11-21"), 21_830, OdometerSource.Ride),
+            rides =
+                listOf(
+                    Ride(
+                        id = 1,
+                        vehicleId = 1,
+                        date = LocalDate.parse("2026-11-21"),
+                        manual = false,
+                        distanceMetres = 212_400,
+                        startedAt = Instant.parse("2026-11-21T09:12:00Z"),
+                        endedAt = Instant.parse("2026-11-21T14:04:30Z"),
+                        durationSeconds = 17_550,
+                        movingSeconds = 13_680,
+                        averageSpeedMps = 15.5,
+                        maxSpeedMps = 35.25,
+                        elevationGainMetres = 2340,
+                        title = "Harz loop",
+                        notes = "First frost past Torfhaus.",
+                        readingId = 6,
+                    ),
+                    Ride(
+                        id = 2,
+                        vehicleId = 2,
+                        date = LocalDate.parse("2026-02-01"),
+                        manual = true,
+                        distanceMetres = 48_000,
+                        notes = "Commute week",
+                    ),
+                ),
+        )
+
+    /**
+     * The files under attachments/ and tracks/ of the sample's zip, with the kind their first bytes show (none for
+     * a track).
+     */
+    private val sampleFiles: Map<String, FileKind?> =
+        sample.fileNames().associateWith { FileKind.ofName(it) } + ("1.csv" to null)
 
     private val exportedAt = Instant.parse("2026-12-01T09:30:00Z")
 
@@ -223,6 +264,7 @@ class ExportFormatTest {
                 fuelEntries = sample.fuelEntries.reversed(),
                 expenses = sample.expenses.reversed(),
                 attachments = sample.attachments.reversed(),
+                rides = sample.rides.reversed(),
             )
         assertEquals(
             encodeExport(sample.toDocument("0.1.0", exportedAt)),
@@ -258,7 +300,7 @@ class ExportFormatTest {
     fun `format 4 golden file keeps importing`() {
         val preview = parseValid(golden(4))
         assertEquals(4, preview.formatVersion)
-        assertEquals(sample, preview.data)
+        assertEquals(sampleV4, preview.data)
         assertEquals(exportedAt, preview.exportedAt)
     }
 
@@ -275,17 +317,17 @@ class ExportFormatTest {
     fun `a newer format version is refused`() {
         assertEquals(
             ImportError.NewerVersion(FORMAT_VERSION + 1),
-            errorOf(goldenWith("\"formatVersion\": 4", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
+            errorOf(goldenWith("\"formatVersion\": 5", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
         )
     }
 
     @Test
     fun `a missing or impossible format version is refused`() {
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 4,", "")))
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 4", "\"formatVersion\": 0")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 5,", "")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 5", "\"formatVersion\": 0")))
         assertEquals(
             ImportError.UnknownVersion,
-            errorOf(goldenWith("\"formatVersion\": 4", "\"formatVersion\": \"4\"")),
+            errorOf(goldenWith("\"formatVersion\": 5", "\"formatVersion\": \"5\"")),
         )
     }
 
@@ -698,6 +740,115 @@ class ExportFormatTest {
         assertEquals(
             ImportError.BadId(Section.Attachment, 1),
             errorOf(sample.copy(attachments = sample.attachments + sample.attachments.first().copy(file = "x.jpg"))),
+        )
+    }
+
+    @Test
+    fun `a format 4 file gains no rides`() {
+        val preview = parseValid(golden(4))
+        assertEquals(emptyList<Ride>(), preview.data.rides)
+        assertEquals(emptyMap<Long, String>(), preview.trackFiles)
+        // Format 4 knows no rides
+        val withRides = golden(4).replaceFirst("\"attachments\":", "\"rides\": [], \"attachments\":")
+        assertTrue(errorOf(withRides) is ImportError.Malformed)
+    }
+
+    @Test
+    fun `a recorded ride names its track file`() {
+        val preview = parseValid(golden())
+        assertEquals(mapOf(1L to "1.csv"), preview.trackFiles)
+        assertEquals(sample.fileNames() + "1.csv", preview.fileNames)
+        assertEquals(
+            ImportError.MissingFile(Section.Ride, 1, "1.csv"),
+            errorOf(golden(), files = sampleFiles - "1.csv"),
+        )
+    }
+
+    private fun withRide(change: (Ride) -> Ride) =
+        sample.copy(
+            rides =
+                sample.rides.map {
+                    if (it.id ==
+                        1L
+                    ) {
+                        change(it)
+                    } else {
+                        it
+                    }
+                },
+        )
+
+    private fun rideDocument(change: (RideDto) -> RideDto): String {
+        val document = sample.toDocument("0.1.0", exportedAt)
+        return encodeExport(document.copy(rides = document.rides.map { if (it.id == 1L) change(it) else it }))
+    }
+
+    @Test
+    fun `a ride with values the app never writes is refused`() {
+        val bad =
+            listOf<(RideDto) -> RideDto>(
+                { it.copy(distanceMetres = -1) },
+                { it.copy(startedAt = null) },
+                { it.copy(endedAt = Instant.parse("2026-11-21T09:00:00Z")) },
+                { it.copy(durationSeconds = -1) },
+                { it.copy(movingSeconds = 20_000) },
+                { it.copy(maxSpeedMps = -1.0) },
+                { it.copy(elevationGainMetres = -5) },
+                { it.copy(trackFile = null) },
+                { it.copy(trackFile = "../1.csv") },
+                { it.copy(trackFile = "1.jpg") },
+                { it.copy(date = LocalDate.parse("2201-01-01")) },
+                // A manual ride has date, distance and notes only
+                { it.copy(manual = true) },
+            )
+        bad.forEachIndexed { i, change ->
+            assertEquals("case $i", ImportError.BadValue(Section.Ride, 1), errorOf(rideDocument(change)))
+        }
+    }
+
+    @Test
+    fun `a ride of a missing vehicle or with an unfitting reading is refused`() {
+        assertEquals(
+            ImportError.MissingReference(Section.Ride, 1, Section.Vehicle, 9),
+            errorOf(withRide { it.copy(vehicleId = 9) }),
+        )
+        assertEquals(
+            ImportError.MissingReference(Section.Ride, 1, Section.OdometerReading, 9),
+            errorOf(withRide { it.copy(readingId = 9) }),
+        )
+        // A manual reading, a fuel reading used by a fill-up, a reading of another vehicle
+        listOf(1L, 4L, 3L).forEach { readingId ->
+            assertEquals(
+                "reading $readingId",
+                ImportError.Inconsistent(Section.Ride, 1),
+                errorOf(withRide { it.copy(readingId = readingId) }),
+            )
+        }
+        // Two rides with one reading
+        assertEquals(
+            ImportError.Inconsistent(Section.Ride, 3),
+            errorOf(sample.copy(rides = sample.rides + sample.rides.first().copy(id = 3))),
+        )
+        // A ride without a reading is fine
+        val noReading = withRide { it.copy(readingId = null) }
+        assertEquals(noReading, parseValid(encodeExport(noReading.toDocument("0.1.0", exportedAt))).data)
+    }
+
+    @Test
+    fun `two rides naming one track file are refused`() {
+        val document = sample.toDocument("0.1.0", exportedAt)
+        val twice =
+            document.copy(
+                rides = document.rides + document.rides.first().copy(id = 3, readingId = null),
+            )
+        assertEquals(ImportError.Inconsistent(Section.Ride, 3), errorOf(encodeExport(twice)))
+    }
+
+    @Test
+    fun `duplicate ride ids are refused`() {
+        assertEquals(
+            ImportError.BadId(Section.Ride, 2),
+            errorOf(sample.copy(rides = sample.rides + sample.rides.last())),
         )
     }
 }
