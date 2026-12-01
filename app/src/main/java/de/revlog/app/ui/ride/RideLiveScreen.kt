@@ -95,9 +95,10 @@ fun RideLiveScreen(
     val currentOnHide by rememberUpdatedState(onHide)
     val currentOnFinish by rememberUpdatedState(onFinish)
     val status = ride?.status
-    LaunchedEffect(ride == null, status) {
+    val restored by viewModel.restored.collectAsStateWithLifecycle()
+    LaunchedEffect(ride == null, status, restored) {
         when {
-            ride == null -> currentOnHide()
+            ride == null -> if (restored) currentOnHide()
             status == RideStatus.Stopped -> currentOnFinish()
         }
     }

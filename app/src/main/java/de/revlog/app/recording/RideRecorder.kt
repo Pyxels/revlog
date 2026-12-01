@@ -33,6 +33,20 @@ enum class RideStatus {
     Stopped,
 }
 
+/** How starting a recording went. */
+enum class StartResult {
+    Started,
+
+    /** A recording exists already; it is left as it is. */
+    Exists,
+
+    /** An import is replacing all data; a recording could lose its vehicle. */
+    ImportRunning,
+
+    /** The log could not be written. */
+    Failed,
+}
+
 /** The ride being recorded, as the live screen, the banner and the notification show it. */
 data class LiveRide(
     val vehicleId: Long,
@@ -120,18 +134,35 @@ class RideRecorder(
         publish()
     }
 
-    /** Starts recording for [vehicleId]; false when a recording exists already. */
-    fun start(vehicleId: Long): Boolean =
+    private var importing = false
+
+    /**
+     * Marks an import as running, so no recording starts until [endImport]; false (and nothing marked) when a
+     * recording exists, which the import could take the vehicle from.
+     */
+    fun beginImport(): Boolean =
         synchronized(lock) {
             ensureRestored()
             if (mutableState.value != null) return false
+            importing = true
+            true
+        }
+
+    fun endImport() = synchronized(lock) { importing = false }
+
+    /** Starts recording for [vehicleId], unless a recording exists or an import runs. */
+    fun start(vehicleId: Long): StartResult =
+        synchronized(lock) {
+            ensureRestored()
+            if (mutableState.value != null) return StartResult.Exists
+            if (importing) return StartResult.ImportRunning
             val now = clock()
             dir.mkdirs()
             val opened =
                 try {
                     log.writer().also { it.write(recordingHeader(vehicleId, now) + "\n") }
                 } catch (_: IOException) {
-                    return false
+                    return StartResult.Failed
                 }
             writer = opened
             opened.flush()
@@ -150,11 +181,11 @@ class RideRecorder(
             lastAccuracy = null
             lastSpeed = null
             publish()
-            true
+            StartResult.Started
         }
 
     /** A fix from the receiver; recorded while recording, used to resume while auto-paused, else ignored. */
-    fun onFix(point: GpsPoint) =
+    fun onFix(point: GpsPoint): Unit =
         synchronized(lock) {
             if (status != RideStatus.Recording && status != RideStatus.AutoPaused) return
             lastFixAt = clock()
@@ -212,7 +243,7 @@ class RideRecorder(
         if (last == null || haversineMetres(last, point) >= PREVIEW_SPACING_METRES) points += point
     }
 
-    fun pause() =
+    fun pause(): Unit =
         synchronized(lock) {
             ensureRestored()
             if (status != RideStatus.Recording && status != RideStatus.AutoPaused) return
@@ -222,7 +253,7 @@ class RideRecorder(
             publish()
         }
 
-    fun resume() =
+    fun resume(): Unit =
         synchronized(lock) {
             ensureRestored()
             if (mutableState.value == null || status != RideStatus.Paused) return
@@ -233,7 +264,7 @@ class RideRecorder(
         }
 
     /** Stops recording; the ride then waits to be saved ([finish]) or discarded. */
-    fun stop() =
+    fun stop(): Unit =
         synchronized(lock) {
             ensureRestored()
             if (mutableState.value == null || status == RideStatus.Stopped) return

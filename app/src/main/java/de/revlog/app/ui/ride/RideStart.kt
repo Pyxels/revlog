@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.revlog.app.R
 import de.revlog.app.RevlogApplication
 import de.revlog.app.recording.RideRecordingService
+import de.revlog.app.recording.StartResult
 import de.revlog.app.ui.components.OutlineButton
 import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.icons.RevlogIcons
@@ -142,6 +143,31 @@ fun rememberLocationGate(): LocationGate {
 fun rememberRideStarter(onOpenLive: () -> Unit): (vehicleId: Long) -> Unit {
     val context = LocalContext.current
     val gate = rememberLocationGate()
+    var importRunning by rememberSaveable { mutableStateOf(false) }
+    if (importRunning) {
+        AlertDialog(
+            onDismissRequest = { importRunning = false },
+            shape = RevlogTheme.shapes.panel,
+            containerColor = RevlogTheme.colors.panel,
+            tonalElevation = 0.dp,
+            text = {
+                Text(
+                    stringResource(R.string.ride_import_running),
+                    style = RevlogTheme.typography.bodyLong,
+                    color = RevlogTheme.colors.text,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { importRunning = false }) {
+                    Text(
+                        stringResource(R.string.form_date_ok).uppercase(),
+                        style = RevlogTheme.typography.button,
+                        color = RevlogTheme.colors.accent,
+                    )
+                }
+            },
+        )
+    }
     return remember(context, gate, onOpenLive) {
         { vehicleId ->
             val recorder = (context.applicationContext as RevlogApplication).container.rideRecorder
@@ -149,8 +175,24 @@ fun rememberRideStarter(onOpenLive: () -> Unit): (vehicleId: Long) -> Unit {
                 onOpenLive()
             } else {
                 gate.withLocation {
-                    if (recorder.start(vehicleId)) RideRecordingService.start(context)
-                    onOpenLive()
+                    when (recorder.start(vehicleId)) {
+                        StartResult.Started -> {
+                            RideRecordingService.start(context)
+                            onOpenLive()
+                        }
+
+                        StartResult.Exists -> {
+                            onOpenLive()
+                        }
+
+                        StartResult.ImportRunning -> {
+                            importRunning = true
+                        }
+
+                        StartResult.Failed -> {
+                            Unit
+                        }
+                    }
                 }
             }
         }

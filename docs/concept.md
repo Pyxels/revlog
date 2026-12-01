@@ -71,6 +71,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - `data.json` holds every record, archived vehicles included, with its original id, so links survive. App settings and the reminder notification state are not exported; the state is rebuilt silently after an import. Dates are ISO-8601, money integer cents, enums lowercase names.
 - The format carries a `formatVersion`. Older versions are upgraded on import; a newer version is refused with a message.
 - Import reads and checks the whole file first (version, required fields, ids, links, and that every file the data names is in `attachments/` or `tracks/` and of its type). A broken file is refused and nothing changes. A valid one shows a summary (export date, counts per kind), and after an explicit confirmation replaces all app data in one transaction. The app then shows the first vehicle of the imported garage.
+- Import is refused while a ride is recorded or waits to be saved, and no ride starts while an import runs. A finished ride whose vehicle is gone is not saved; its recording stays.
 - The app is left out of Android cloud backup; the export is the backup. Device-to-device transfer to a new phone copies all data.
 
 ## Screens
@@ -85,7 +86,7 @@ Each vehicle has five bottom tabs:
 4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category. Below the year, the total cost of ownership over all years.
 5. **Rides**: ride list by month with the distance per month, ride detail with track and stats, live recording screen; "add ride" records one or enters one by hand.
 
-**Settings** (export, import, reminder notifications on or off and a link to their system settings) and the **archived vehicles** are reached from the vehicle switcher.
+**Settings** (export, import, reminder notifications on or off and a link to their system settings, and for rides whether battery optimization applies, with a way to turn it off) and the **archived vehicles** are reached from the vehicle switcher.
 
 ## Visual style
 

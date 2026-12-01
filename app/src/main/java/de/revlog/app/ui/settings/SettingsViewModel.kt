@@ -163,7 +163,8 @@ class SettingsViewModel(
     /** Replaces all data with the confirmed export. Runs to the end even if the screen is left meanwhile. */
     fun confirmImport() {
         val preview = (state as? TransferState.Confirm)?.preview ?: return
-        if (container.rideRecorder.state.value != null) {
+        // No recording may start while the data is replaced: it could lose its vehicle
+        if (!container.rideRecorder.beginImport()) {
             container.discardStagedImport()
             state = TransferState.RecordingBlocksImport
             return
@@ -179,6 +180,8 @@ class SettingsViewModel(
                         TransferState.Imported(preview.data.counts())
                     } catch (_: Exception) {
                         TransferState.ImportFailed
+                    } finally {
+                        container.rideRecorder.endImport()
                     }
                 }
         }

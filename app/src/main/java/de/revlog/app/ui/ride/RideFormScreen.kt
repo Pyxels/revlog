@@ -1,9 +1,11 @@
 package de.revlog.app.ui.ride
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +48,8 @@ fun RideFormScreen(
     val currentOnClose by rememberUpdatedState(onClose)
     LaunchedEffect(viewModel.savedId) { viewModel.savedId?.let { currentOnDone(it) } }
     LaunchedEffect(viewModel.gone) { if (viewModel.gone) currentOnClose() }
+    // While saving, closing would leave a finished ride half done; back waits like the close button
+    BackHandler(enabled = viewModel.saving) {}
     val focus = remember { RideField.entries.associateWith { FocusRequester() } }
     val notesFocus = remember { FocusRequester() }
     val vehicle = viewModel.vehicle
@@ -72,7 +76,7 @@ fun RideFormScreen(
                         },
                     ),
                 subtitle = vehicle?.let { vehicleFormSubtitle(it) },
-                onClose = onClose,
+                onClose = { if (!viewModel.saving) onClose() },
                 onDelete = if (finishing) ({ viewModel.confirmDiscard = true }) else null,
                 deleteLabel = stringResource(R.string.ride_discard),
             )
@@ -176,6 +180,13 @@ fun RideFormScreen(
                 icon = RevlogIcons.Plus,
                 onClick = { viewModel.showNotes = true },
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (viewModel.vehicleGone) {
+            Text(
+                stringResource(R.string.ride_vehicle_gone),
+                style = RevlogTheme.typography.bodySmall,
+                color = RevlogTheme.colors.overdue,
             )
         }
     }
