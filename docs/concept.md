@@ -37,7 +37,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 ### Fuel log
 - Fill-up: date, odometer, litres, total price, full tank yes/no, optional station and note.
 - Consumption is computed full-to-full, so partial fill-ups are handled correctly. A "missed a fill-up" flag excludes a gap from the stats.
-- Stats: average and last consumption, price per litre over time, fuel cost per km.
+- Stats tab: average and last consumption and the average price per litre per year, plus a consumption chart. The overview shows fuel cost per km, a fill-up's detail its price per litre.
 
 ### Costs
 - Standalone expenses for everything that is not a service or a fill-up: insurance, tax, parts, gear, parking, other.
