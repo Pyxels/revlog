@@ -14,10 +14,13 @@ class CostsTest {
         cents: Long,
     ) = ExpenseCost(date(d), category, cents)
 
+    private var nextId = 1L
+
     private fun reading(
         d: String,
         km: Int,
-    ) = KmReading(date(d), km)
+        id: Long = nextId++,
+    ) = KmReading(id, date(d), km)
 
     private val start = Ownership(startKm = 10_000)
 
@@ -123,17 +126,47 @@ class CostsTest {
     }
 
     @Test
-    fun `on the same date the later reading in the list counts`() {
-        val o = overview(readings = listOf(reading("2025-06-01", 12_000), reading("2025-06-01", 11_500)))
-        assertEquals(1_500, o.year(2025).distanceKm)
-        assertEquals(1_500, o.overall.distanceKm)
+    fun `on the same date the reading with the higher id counts`() {
+        val o =
+            overview(
+                readings =
+                    listOf(
+                        reading("2025-06-01", 12_000, id = 7),
+                        reading("2025-06-01", 11_500, id = 3),
+                    ),
+            )
+        assertEquals(2_000, o.year(2025).distanceKm)
+        assertEquals(2_000, o.overall.distanceKm)
     }
 
     @Test
-    fun `a reading below the previous year end gives no negative distance`() {
-        val o = overview(readings = listOf(reading("2024-06-01", 12_000), reading("2025-06-01", 500)))
-        assertEquals(0, o.year(2025).distanceKm)
-        assertEquals(0, o.overall.distanceKm)
+    fun `readings that go down give a negative year and the years still add up`() {
+        val o =
+            overview(
+                expenses = listOf(expense("2025-02-01", ExpenseCategory.Tax, 10_000)),
+                readings =
+                    listOf(
+                        reading("2024-06-01", 12_000),
+                        reading("2025-06-01", 500),
+                        reading("2026-06-01", 13_000),
+                    ),
+            )
+        assertEquals(listOf(2_000, -11_500, 12_500), o.years.map { it.summary.distanceKm })
+        assertNull(o.year(2025).costPerKmCents)
+        assertEquals(3_000, o.overall.distanceKm)
+        assertEquals(o.overall.distanceKm, o.years.sumOf { it.summary.distanceKm })
+    }
+
+    @Test
+    fun `newest reading below the start gives a negative overall without cost per km`() {
+        val o =
+            overview(
+                fuel = listOf(FuelCost(date("2025-01-01"), 1_000)),
+                readings = listOf(reading("2025-06-01", 9_000)),
+            )
+        assertEquals(-1_000, o.overall.distanceKm)
+        assertNull(o.overall.costPerKmCents)
+        assertEquals(o.overall.distanceKm, o.years.sumOf { it.summary.distanceKm })
     }
 
     @Test
