@@ -12,11 +12,12 @@ import androidx.compose.ui.unit.dp
 import de.revlog.app.R
 import de.revlog.app.ui.theme.RevlogTheme
 
-/** Stands in for a screen that a later slice builds. */
+/** A centred title and line: an empty list, or a screen that a later slice builds. */
 @Composable
 fun Placeholder(
     title: String,
     modifier: Modifier = Modifier,
+    body: String = stringResource(R.string.placeholder_body),
 ) {
     Column(
         modifier = modifier.fillMaxSize(),
@@ -29,7 +30,7 @@ fun Placeholder(
             color = RevlogTheme.colors.muted,
         )
         Text(
-            text = stringResource(R.string.placeholder_body),
+            text = body,
             style = RevlogTheme.typography.bodySmall,
             color = RevlogTheme.colors.dim,
         )

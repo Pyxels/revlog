@@ -8,12 +8,85 @@
     <string name="tab_stats">Stats</string>
     <string name="tab_rides">Rides</string>
 
-    <string name="vehicle_placeholder_name">No vehicle</string>
-    <string name="vehicle_placeholder_subtitle">Garage is empty</string>
+    <string name="unit_km">km</string>
+    <string name="unit_eur">EUR</string>
+    <string name="money_eur">%1$s EUR</string>
+
     <string name="vehicle_switch">%1$s, switch vehicle</string>
+    <string name="more_options">More options</string>
+    <string name="vehicle_type_motorcycle">Motorcycle</string>
+    <string name="vehicle_type_car">Car</string>
+    <string name="vehicle_add">Add vehicle</string>
+    <string name="vehicle_edit">Edit vehicle</string>
+    <string name="vehicle_archive">Archive vehicle</string>
+    <string name="vehicle_name">Name</string>
+    <string name="vehicle_name_error">Enter a name</string>
+    <string name="vehicle_type">Type</string>
+    <string name="vehicle_make">Make</string>
+    <string name="vehicle_model">Model</string>
+    <string name="vehicle_year">Year</string>
+    <string name="vehicle_year_error">Enter a year from %1$d to %2$d</string>
+    <string name="vehicle_plate">Plate</string>
+    <string name="vehicle_vin">VIN</string>
+    <string name="vehicle_purchase_date">Purchase date</string>
+    <string name="vehicle_start_odometer">Starting odometer</string>
+    <string name="vehicle_start_odometer_hint">The reading when you got the vehicle or started tracking it</string>
+    <string name="vehicle_start_odometer_error">Enter the starting odometer</string>
+
+    <string name="odometer_title">Odometer</string>
+    <string name="odometer_description">%1$s kilometres</string>
+    <string name="odometer_update">Update reading</string>
+    <string name="odometer_update_title">Update odometer</string>
+    <string name="odometer_read_today">Read today</string>
+    <string name="odometer_read_yesterday">Read yesterday</string>
+    <plurals name="odometer_read_days_ago">
+        <item quantity="one">Read %1$d day ago</item>
+        <item quantity="other">Read %1$d days ago</item>
+    </plurals>
+    <string name="odometer_read_on">Read %1$s</string>
+    <string name="odometer_starting_value">Starting value</string>
+    <string name="odometer_last_reading">Last reading %1$s km on %2$s</string>
+    <string name="odometer_start_reading">No reading yet, starting odometer %1$s km</string>
+    <string name="odometer_missing">Enter the reading</string>
+    <string name="odometer_warning_below_previous">Lower than the reading before it, %1$s km on %2$s. Check the value or save anyway.</string>
+    <string name="odometer_warning_above_next">Higher than the reading after it, %1$s km on %2$s. Check the value or save anyway.</string>
+    <string name="odometer_warning_below_start">Lower than the starting odometer, %1$s km. Check the value or save anyway.</string>
+
+    <string name="form_close">Close without saving</string>
+    <string name="form_save">Save</string>
+    <string name="form_save_anyway">Save anyway</string>
+    <string name="form_date">Date</string>
+    <string name="form_date_today">Today</string>
+    <string name="form_date_change">%1$s, %2$s, change</string>
+    <string name="form_date_clear">Remove %1$s</string>
+    <string name="form_date_ok">OK</string>
+    <string name="form_date_cancel">Cancel</string>
 
     <string name="garage_title">Garage</string>
     <string name="garage_close">Close garage</string>
+    <string name="garage_vehicles">Vehicles</string>
+    <string name="garage_current">Current</string>
+    <string name="garage_switch_to">Switch to this vehicle</string>
+    <string name="garage_add_vehicle">Add vehicle</string>
+    <string name="garage_empty_title">No vehicles yet</string>
+    <string name="garage_empty_body">Add your motorcycle or car to log its odometer, services and fuel.</string>
+
+    <string name="archive_title">Archive vehicle</string>
+    <string name="archive_action">Archive</string>
+    <string name="archive_explanation">The vehicle leaves the garage and its reminders stop. Its history is kept, and you can restore it from the archived vehicles in the garage.</string>
+    <string name="archive_sale_date">Sale date</string>
+    <string name="archive_sale_price">Sale price</string>
+    <string name="archive_sale_price_error">Enter an amount like 4500 or 4500.50</string>
+
+    <string name="archived_title">Archived vehicles</string>
+    <string name="archived_summary">Sold or replaced, history kept</string>
+    <string name="archived_empty">No archived vehicles</string>
+    <string name="archived_restore">Restore</string>
+    <string name="archived_restore_label">Restore %1$s to the garage</string>
+    <string name="archived_sold_on_for">Sold %1$s for %2$s</string>
+    <string name="archived_sold_on">Sold %1$s</string>
+    <string name="archived_sold_for">Sold for %1$s</string>
+    <string name="archived_on">Archived %1$s</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_summary">Export, import, notifications</string>

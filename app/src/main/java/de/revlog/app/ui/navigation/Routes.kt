@@ -27,3 +27,25 @@ data object StatsRoute
 
 @Serializable
 data object RidesRoute
+
+@Serializable
+data object ArchivedVehiclesRoute
+
+@Serializable
+data object AddVehicleRoute
+
+@Serializable
+data class EditVehicleRoute(
+    val vehicleId: Long,
+)
+
+@Serializable
+data class ArchiveVehicleRoute(
+    val vehicleId: Long,
+)
+
+/** The quick odometer update. */
+@Serializable
+data class OdometerRoute(
+    val vehicleId: Long,
+)
