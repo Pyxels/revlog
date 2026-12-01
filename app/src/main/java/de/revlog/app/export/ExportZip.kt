@@ -16,8 +16,24 @@ import java.util.zip.ZipOutputStream
 
 const val DATA_ENTRY = "data.json"
 
-/** data.json larger than this is not read, so a wrong file cannot exhaust memory. */
-private const val MAX_DATA_BYTES = 64L * 1024 * 1024
+/**
+ * data.json larger than this is not read, so a wrong file cannot exhaust memory. Tracks and attachments get their
+ * own entries, so data.json stays small.
+ */
+const val MAX_DATA_BYTES = 16 * 1024 * 1024
+
+/** What an export zip holds. */
+sealed interface ZipContent {
+    data class Data(
+        val json: String,
+    ) : ZipContent
+
+    /** Not a zip, or no data.json in it. */
+    data object Missing : ZipContent
+
+    /** data.json is larger than [MAX_DATA_BYTES]. */
+    data object TooLarge : ZipContent
+}
 
 /** The suggested file name, e.g. `revlog-export-2026-12-01.zip`. */
 fun exportFileName(date: LocalDate): String = "revlog-export-$date.zip"
@@ -34,28 +50,31 @@ fun writeExportZip(
     zip.finish()
 }
 
-/** The data.json of an export zip, or null when [input] is not a zip or has none. */
-fun readExportZip(input: InputStream): String? =
+/** The data.json of an export zip; reading stops as soon as it exceeds [maxBytes]. */
+fun readExportZip(
+    input: InputStream,
+    maxBytes: Int = MAX_DATA_BYTES,
+): ZipContent =
     try {
         val zip = ZipInputStream(input)
-        generateSequence { zip.nextEntry }
-            .firstOrNull { !it.isDirectory && it.name == DATA_ENTRY }
-            ?.let { zip.readCapped() }
-            ?.toString(Charsets.UTF_8)
+        val entry = generateSequence { zip.nextEntry }.firstOrNull { !it.isDirectory && it.name == DATA_ENTRY }
+        if (entry == null) {
+            ZipContent.Missing
+        } else {
+            zip.readCapped(maxBytes)?.let { ZipContent.Data(it.toString(Charsets.UTF_8)) } ?: ZipContent.TooLarge
+        }
     } catch (_: ZipException) {
-        null
+        ZipContent.Missing
     }
 
-private fun InputStream.readCapped(): ByteArray? {
+/** The rest of the stream, or null once it passes [maxBytes]; never buffers more than that. */
+private fun InputStream.readCapped(maxBytes: Int): ByteArray? {
     val out = ByteArrayOutputStream()
     val buffer = ByteArray(64 * 1024)
-    var total = 0L
     while (true) {
-        val read = read(buffer)
-        if (read < 0) break
-        total += read
-        if (total > MAX_DATA_BYTES) return null
+        val read = read(buffer, 0, minOf(buffer.size, maxBytes + 1 - out.size()))
+        if (read < 0) return out.toByteArray()
         out.write(buffer, 0, read)
+        if (out.size() > maxBytes) return null
     }
-    return out.toByteArray()
 }

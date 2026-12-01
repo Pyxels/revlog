@@ -134,6 +134,8 @@
     <string name="import_confirm">Replace all data</string>
     <string name="import_error_read">The file could not be read.</string>
     <string name="import_error_not_export">This is not a revlog export: the file is no zip with a data.json.</string>
+    <string name="import_error_too_large">The export data is too large to read (limit %1$s).</string>
+    <string name="import_error_bad_value">The export is broken: a name is empty, a number negative or a date out of range (%1$s id %2$d).</string>
     <string name="import_error_malformed">The export is damaged or incomplete (%1$s).</string>
     <string name="import_error_newer">This export comes from a newer version of revlog (format %1$d). Update the app to import it.</string>
     <string name="import_error_unknown_version">The export has no known format version.</string>

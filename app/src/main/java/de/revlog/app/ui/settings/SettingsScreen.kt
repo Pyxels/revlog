@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import de.revlog.app.R
 import de.revlog.app.export.ImportError
 import de.revlog.app.export.ImportPreview
+import de.revlog.app.export.MAX_DATA_BYTES
 import de.revlog.app.export.Section
 import de.revlog.app.export.exportFileName
 import de.revlog.app.format.formatDate
@@ -274,6 +275,14 @@ private fun importErrorText(error: ImportError?): String =
 
         ImportError.NotAnExport -> {
             stringResource(R.string.import_error_not_export)
+        }
+
+        ImportError.TooLarge -> {
+            stringResource(R.string.import_error_too_large, "${MAX_DATA_BYTES / (1024 * 1024)} MB")
+        }
+
+        is ImportError.BadValue -> {
+            stringResource(R.string.import_error_bad_value, sectionName(error.section), error.id)
         }
 
         is ImportError.Malformed -> {

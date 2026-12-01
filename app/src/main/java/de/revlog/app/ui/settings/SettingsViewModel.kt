@@ -49,6 +49,7 @@ sealed interface TransferState {
         val counts: TransferCounts,
     ) : TransferState
 
+    /** The export could not be written; the picked file was deleted where the provider allows it. */
     data object ExportFailed : TransferState
 
     /** The file could not be read ([error] null) or is not a valid export; nothing was changed. */
@@ -73,7 +74,10 @@ class SettingsViewModel(
                     it is TransferState.Importing
             }
 
-    /** Writes the export to [uri]. Runs to the end even if the screen is left, so no half-written file remains. */
+    /**
+     * Writes the export to [uri]. Runs to the end even if the screen is left; a failed export deletes the file the
+     * picker created.
+     */
     fun export(uri: Uri) {
         if (busy) return
         state = TransferState.Exporting
