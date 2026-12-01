@@ -18,12 +18,8 @@ class AppPreferences(
     /** The vehicle used last; the app opens on its dashboard. */
     val lastVehicleId: Flow<Long?> = context.dataStore.data.map { it[LastVehicleId] }
 
-    suspend fun setLastVehicleId(id: Long) {
-        context.dataStore.edit { it[LastVehicleId] = id }
-    }
-
-    /** Forgets [id] as the vehicle used last, e.g. once it is archived. */
-    suspend fun forgetLastVehicleId(id: Long) {
-        context.dataStore.edit { if (it[LastVehicleId] == id) it.remove(LastVehicleId) }
+    /** Sets the vehicle used last; null removes it (no vehicle left). */
+    suspend fun setLastVehicleId(id: Long?) {
+        context.dataStore.edit { if (id == null) it.remove(LastVehicleId) else it[LastVehicleId] = id }
     }
 }
