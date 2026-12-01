@@ -57,7 +57,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Display is **track only**: the route shape drawn on a blank canvas, no basemap, so no network is needed.
 - GPX export per ride for viewing in other apps.
 - Rides can also be entered manually (date, distance, note) when nothing was recorded.
-- Ride detail: date and times, the track (north up, start and end marked, scale bar), distance and moving time, duration, average and max speed, elevation gain, the odometer at the finish and the note. Edit (title, note, odometer; a manual ride's date, distance and note) and delete sit behind "more".
+- Ride detail: date and times, the track (north up, start and end marked, scale bar), below it an elevation profile and a speed graph against distance (each only with data; pauses are gaps), distance and moving time, duration, average and max speed, elevation gain, the odometer at the finish and the note. Track and graphs share one scrub position: dragging any of them marks the same point on all three, the graphs with a tooltip. Edit (title, note, odometer; a manual ride's date, distance and note) and delete sit behind "more".
 
 ### Attachments
 - Photos (camera or picker) and PDFs on service entries, fill-ups and expenses, e.g. receipts and workshop invoices.

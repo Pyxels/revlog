@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import de.revlog.app.ui.components.FactRow
 import de.revlog.app.ui.components.MenuAction
 import de.revlog.app.ui.components.NoteBlock
 import de.revlog.app.ui.components.PrimaryButton
+import de.revlog.app.ui.components.ScrubPosition
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 
@@ -114,7 +116,11 @@ fun RideDetailScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             DateLine(ride)
-            if (!ride.manual) TrackPanel(ride, viewModel.track)
+            if (!ride.manual) {
+                val scrub = remember { ScrubPosition() }
+                TrackPanel(ride, viewModel.track, scrub)
+                viewModel.profile?.let { RideGraphs(it, scrub) }
+            }
             BigFigures(ride)
             if (!ride.manual) StatsGrid(ride)
             FactPanel {
@@ -186,6 +192,7 @@ private fun DateLine(ride: Ride) {
 private fun TrackPanel(
     ride: Ride,
     track: de.revlog.app.ride.Track?,
+    scrub: ScrubPosition,
 ) {
     val shape = RevlogTheme.shapes.panel
     Box(
@@ -227,6 +234,7 @@ private fun TrackPanel(
                                 formatRideKm(ride.distanceMetres.toDouble()),
                             ),
                         modifier = Modifier.fillMaxSize(),
+                        scrub = scrub,
                     )
                 }
             }

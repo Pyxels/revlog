@@ -1,9 +1,10 @@
 package de.revlog.app.ui.ride
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -28,6 +29,11 @@ import de.revlog.app.ride.ProjectedTrack
 import de.revlog.app.ride.Track
 import de.revlog.app.ride.projectTrack
 import de.revlog.app.ride.scaleBar
+import de.revlog.app.ride.trackHit
+import de.revlog.app.ui.components.ScrubPosition
+import de.revlog.app.ui.components.drawScrubPoint
+import de.revlog.app.ui.components.scrubStyle
+import de.revlog.app.ui.components.scrubbable
 import de.revlog.app.ui.theme.RevlogTheme
 import kotlin.math.roundToLong
 
@@ -37,10 +43,16 @@ private val TrackPadding = 28.dp
 /** Distance between the grid lines of the ride detail drawing. */
 private val GridStep = 44.dp
 
+/** How far from the finger a stretch of the track still counts as under it while scrubbing. */
+private val ScrubTolerance = 24.dp
+
 /**
  * The track on a blank canvas, north up, aspect-correct (see [projectTrack]). The live version marks the start
  * with a ring and the current position with a ring and dot; the detail version adds a grid, a north arrow, a scale
- * bar and labelled start and end markers. [description] is what a screen reader says.
+ * bar and labelled start and end markers. [description] is what a screen reader says. With a [scrub] the drawing
+ * is scrubbable (see [scrubbable] and [trackHit]: the finger snaps to a point, staying on the stretch it is on) and
+ * marks the scrubbed point; indices count the points of the non-empty segments in order. The projection is
+ * computed once per size and track, not per frame.
  */
 @Composable
 fun TrackDrawing(
@@ -48,6 +60,7 @@ fun TrackDrawing(
     live: Boolean,
     description: String,
     modifier: Modifier = Modifier,
+    scrub: ScrubPosition? = null,
 ) {
     val colors = RevlogTheme.colors
     val labelStyle = RevlogTheme.typography.label
@@ -57,54 +70,113 @@ fun TrackDrawing(
     val north = stringResource(R.string.ride_track_north)
     val kmUnit = stringResource(R.string.unit_km).uppercase()
     val mUnit = stringResource(R.string.unit_m).uppercase()
+    val scrubStyle = scrubStyle()
     val segments = remember(track) { track.filter { it.isNotEmpty() } }
-    Canvas(
-        modifier.clearAndSetSemantics {
-            contentDescription = description
-            role = Role.Image
-        },
-    ) {
-        val padding = TrackPadding.toPx()
-        if (!live) drawGrid(GridStep.toPx(), colors.line)
-        val projected = projectTrack(segments, size.width, size.height, padding) ?: return@Canvas
-        val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        projected.segments.forEach { xy ->
-            if (xy.size >= 4) {
-                val path = Path()
-                path.moveTo(xy[0], xy[1])
-                for (i in 2 until xy.size step 2) path.lineTo(xy[i], xy[i + 1])
-                drawPath(path, colors.accent, style = stroke)
-            } else {
-                drawCircle(colors.accent, radius = 1.5.dp.toPx(), center = Offset(xy[0], xy[1]))
-            }
-        }
-        val first = projected.segments.first()
-        val last = projected.segments.last()
-        val start = Offset(first[0], first[1])
-        val end = Offset(last[last.size - 2], last[last.size - 1])
-        if (live) {
-            drawCircle(colors.panel, radius = 5.dp.toPx(), center = start)
-            drawCircle(colors.muted, radius = 5.dp.toPx(), center = start, style = Stroke(2.dp.toPx()))
-            drawCircle(colors.accent, radius = 12.dp.toPx(), center = end, style = Stroke(2.dp.toPx()))
-            drawCircle(colors.accent, radius = 6.dp.toPx(), center = end)
-        } else {
-            drawNorthArrow(north, measurer, labelStyle.copy(color = colors.muted), colors.muted)
-            drawScaleBar(projected, measurer, labelStyle.copy(color = colors.muted), colors.muted, kmUnit, mUnit)
-            drawCircle(colors.ground, radius = 6.dp.toPx(), center = start)
-            drawCircle(colors.accent, radius = 6.dp.toPx(), center = start, style = Stroke(2.5.dp.toPx()))
-            val half = 5.dp.toPx()
-            drawRect(colors.accent, topLeft = end - Offset(half, half), size = Size(2 * half, 2 * half))
-            drawRect(
-                colors.ground,
-                topLeft = end - Offset(half, half),
-                size = Size(2 * half, 2 * half),
-                style = Stroke(1.5.dp.toPx()),
-            )
-            val text = labelStyle.copy(color = colors.text)
-            drawMarkerLabel(measurer.measure(startLabel, text), start, above = false)
-            drawMarkerLabel(measurer.measure(endLabel, text), end, above = true)
-        }
+    val drawn = remember { DrawnTrack() }
+    Spacer(
+        modifier
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Image
+            }.then(
+                if (scrub == null) {
+                    Modifier
+                } else {
+                    Modifier.scrubbable(
+                        key = scrub,
+                        onScrub = { at ->
+                            scrub.index =
+                                trackHit(drawn.xy, at.x, at.y, drawn.tolerance, scrub.index).takeIf { it >= 0 }
+                        },
+                        onRelease = { scrub.index = null },
+                    )
+                },
+            ).drawWithCache {
+                val padding = TrackPadding.toPx()
+                val projected = projectTrack(segments, size.width, size.height, padding)
+                drawn.xy = projected?.segments?.flatten() ?: FloatArray(0)
+                drawn.tolerance = ScrubTolerance.toPx()
+                val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                val paths =
+                    projected?.segments?.map { xy ->
+                        if (xy.size >= 4) {
+                            Path().apply {
+                                moveTo(xy[0], xy[1])
+                                for (i in 2 until xy.size step 2) lineTo(xy[i], xy[i + 1])
+                            }
+                        } else {
+                            null
+                        }
+                    }
+                onDrawBehind {
+                    if (!live) drawGrid(GridStep.toPx(), colors.line)
+                    if (projected == null || paths == null) return@onDrawBehind
+                    projected.segments.forEachIndexed { i, xy ->
+                        val path = paths[i]
+                        if (path != null) {
+                            drawPath(path, colors.accent, style = stroke)
+                        } else {
+                            drawCircle(colors.accent, radius = 1.5.dp.toPx(), center = Offset(xy[0], xy[1]))
+                        }
+                    }
+                    val first = projected.segments.first()
+                    val last = projected.segments.last()
+                    val start = Offset(first[0], first[1])
+                    val end = Offset(last[last.size - 2], last[last.size - 1])
+                    if (live) {
+                        drawCircle(colors.panel, radius = 5.dp.toPx(), center = start)
+                        drawCircle(colors.muted, radius = 5.dp.toPx(), center = start, style = Stroke(2.dp.toPx()))
+                        drawCircle(colors.accent, radius = 12.dp.toPx(), center = end, style = Stroke(2.dp.toPx()))
+                        drawCircle(colors.accent, radius = 6.dp.toPx(), center = end)
+                    } else {
+                        drawNorthArrow(north, measurer, labelStyle.copy(color = colors.muted), colors.muted)
+                        drawScaleBar(
+                            projected,
+                            measurer,
+                            labelStyle.copy(color = colors.muted),
+                            colors.muted,
+                            kmUnit,
+                            mUnit,
+                        )
+                        drawCircle(colors.ground, radius = 6.dp.toPx(), center = start)
+                        drawCircle(colors.accent, radius = 6.dp.toPx(), center = start, style = Stroke(2.5.dp.toPx()))
+                        val half = 5.dp.toPx()
+                        drawRect(colors.accent, topLeft = end - Offset(half, half), size = Size(2 * half, 2 * half))
+                        drawRect(
+                            colors.ground,
+                            topLeft = end - Offset(half, half),
+                            size = Size(2 * half, 2 * half),
+                            style = Stroke(1.5.dp.toPx()),
+                        )
+                        val text = labelStyle.copy(color = colors.text)
+                        drawMarkerLabel(measurer.measure(startLabel, text), start, above = false)
+                        drawMarkerLabel(measurer.measure(endLabel, text), end, above = true)
+                    }
+                    // The scrubbed point on top of everything
+                    val xy = drawn.xy
+                    scrub?.index?.takeIf { 2 * it + 1 < xy.size }?.let { i ->
+                        drawScrubPoint(scrubStyle, Offset(xy[2 * i], xy[2 * i + 1]), colors.ground, 7.dp.toPx())
+                    }
+                }
+            },
+    )
+}
+
+/** All segments' x and y pairs in one array. */
+private fun List<FloatArray>.flatten(): FloatArray {
+    val all = FloatArray(sumOf { it.size })
+    var at = 0
+    forEach {
+        it.copyInto(all, at)
+        at += it.size
     }
+    return all
+}
+
+/** The track as last projected and the scrub tolerance in pixels; plain fields, read by the scrub gesture. */
+private class DrawnTrack {
+    var xy = FloatArray(0)
+    var tolerance = 0f
 }
 
 private fun DrawScope.drawGrid(

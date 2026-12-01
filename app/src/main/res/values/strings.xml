@@ -484,6 +484,12 @@
     <string name="ride_track_north">N</string>
     <string name="ride_track_description">Recorded track, %1$s km</string>
     <string name="ride_track_empty">No track was recorded.</string>
+    <string name="ride_graph_elevation">Elevation</string>
+    <string name="ride_graph_speed">Speed</string>
+    <string name="ride_graph_elevation_description">Elevation over %1$s km, between %2$s and %3$s m</string>
+    <string name="ride_graph_speed_description">Speed over %1$s km, up to %2$s km/h</string>
+    <string name="m_value">%1$s m</string>
+    <string name="kmh_value">%1$s km/h</string>
     <string name="ride_delete_text">The ride, its track and its odometer reading are removed for good.</string>
     <string name="rides_empty_title">No rides yet</string>
     <string name="rides_empty_body">Record a ride, or enter one by hand.</string>
