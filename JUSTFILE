@@ -26,6 +26,6 @@ lint:
 apk:
     ./gradlew assembleRelease
 
-# Install the release APK on the device connected through adb (an install signed with another key cannot be updated: see README)
+# Install the release APK on the device connected through adb (an install signed with another key cannot be updated in place)
 install:
     ./gradlew installRelease
