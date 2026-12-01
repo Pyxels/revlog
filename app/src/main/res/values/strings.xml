@@ -11,7 +11,6 @@
     <string name="vehicle_placeholder_name">No vehicle</string>
     <string name="vehicle_placeholder_subtitle">Garage is empty</string>
     <string name="vehicle_switch">%1$s, switch vehicle</string>
-    <string name="more_options">More options</string>
 
     <string name="garage_title">Garage</string>
     <string name="garage_close">Close garage</string>
