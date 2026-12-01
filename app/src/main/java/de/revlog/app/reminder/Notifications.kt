@@ -18,14 +18,17 @@ data class NotificationUpdate(
 /**
  * Which notifications to post, given the state last notified per task ([previous], as stored by the last check)
  * and each task's [current] status (null for a task without interval, which counts as ok). Callers pass only the
- * tasks of vehicles in the garage: archived vehicles post nothing.
+ * tasks of vehicles in the garage, so archived vehicles post nothing.
  *
  * - A task posts once when it becomes due soon and once when it becomes overdue; no repeat while it stays there.
  * - A task going from ok straight to overdue posts only the overdue one.
  * - Going back to ok (a service was logged) resets it, so the next due soon posts again.
  * - Going back from overdue to due soon (reading or interval corrected) posts nothing but stores due soon, so
  *   becoming overdue again posts again.
- * - A task without a stored state counts as ok; a stored task missing from [current] (deleted) is dropped.
+ * - A task without a stored state counts as ok.
+ * - A stored task missing from [current] is dropped, deleted and archived tasks alike. Where tasks enter the check
+ *   with an existing status (restoring a vehicle, and other seeding points), the caller stores their current states
+ *   without posting instead of calling this.
  *
  * Notifications follow the order of [current].
  */

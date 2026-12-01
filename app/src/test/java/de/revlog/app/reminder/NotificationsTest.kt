@@ -68,6 +68,15 @@ class NotificationsTest {
     }
 
     @Test
+    fun `due soon back to ok resets`() {
+        val reset = single(TaskState.DueSoon, ok)
+        assertEquals(emptyList<TaskNotification>(), reset.notify)
+        assertEquals(mapOf(1L to TaskState.Ok), reset.stored)
+
+        assertEquals(listOf(TaskNotification(1, TaskState.DueSoon)), single(reset.stored[1L], dueSoon).notify)
+    }
+
+    @Test
     fun `overdue back to due soon is quiet but overdue again posts`() {
         val back = single(TaskState.Overdue, dueSoon)
         assertEquals(emptyList<TaskNotification>(), back.notify)
