@@ -220,6 +220,82 @@ class ExportFormatTest {
         )
     }
 
+    private fun errorOf(data: AllData): ImportError = errorOf(encodeExport(data.toDocument("0.1.0", exportedAt)))
+
+    @Test
+    fun `an unknown field is refused`() {
+        assertTrue(errorOf(goldenWith("\"km\": 18250,", "\"km\": 18250, \"miles\": 11340,")) is ImportError.Malformed)
+    }
+
+    @Test
+    fun `a reading used by two entries is refused`() {
+        val shared =
+            sample.copy(
+                serviceEntries = sample.serviceEntries + ServiceEntry(3, 1, readingId = 2, diy = true),
+            )
+        assertEquals(ImportError.Inconsistent(Section.ServiceEntry, 3), errorOf(shared))
+    }
+
+    @Test
+    fun `dates and instants outside 1900 to 2200 are refused`() {
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 1),
+            errorOf(goldenWith("\"2022-04-09\"", "\"+999999999-06-01\"")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 2),
+            errorOf(goldenWith("\"2026-03-12T17:45:10.250Z\"", "\"+100000-01-01T00:00:00Z\"")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.OdometerReading, 1),
+            errorOf(goldenWith("\"2026-06-01\"", "\"1899-12-31\"")),
+        )
+        val edges =
+            sample.copy(
+                odometerReadings =
+                    sample.odometerReadings.mapIndexed { i, reading ->
+                        reading.copy(date = if (i == 0) LocalDate.of(1900, 1, 1) else LocalDate.of(2200, 12, 31))
+                    },
+            )
+        assertEquals(edges, parseValid(encodeExport(edges.toDocument("0.1.0", exportedAt))).data)
+    }
+
+    @Test
+    fun `negative numbers and blank names are refused`() {
+        assertEquals(
+            ImportError.BadValue(Section.OdometerReading, 1),
+            errorOf(goldenWith("\"km\": 18250", "\"km\": -1")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 1),
+            errorOf(goldenWith("\"startOdometerKm\": 1200", "\"startOdometerKm\": -5")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 2),
+            errorOf(goldenWith("\"salePriceCents\": 450050", "\"salePriceCents\": -450050")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.ServiceEntry, 1),
+            errorOf(goldenWith("\"costCents\": 8990", "\"costCents\": -8990")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.ServiceTask, 2),
+            errorOf(goldenWith("\"warnDays\": 14", "\"warnDays\": -14")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.ServiceTask, 1),
+            errorOf(goldenWith("\"intervalKm\": 10000", "\"intervalKm\": -10000")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 1),
+            errorOf(goldenWith("\"name\": \"Tracer\"", "\"name\": \"  \"")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.ServiceTask, 3),
+            errorOf(goldenWith("\"name\": \"Inspection\"", "\"name\": \"\"")),
+        )
+    }
+
     @Test
     fun `an empty export is valid`() {
         val empty = AllData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
