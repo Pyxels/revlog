@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -23,6 +24,7 @@ import androidx.navigation.compose.rememberNavController
 import de.revlog.app.R
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.Vehicle
+import de.revlog.app.ui.appViewModel
 import de.revlog.app.ui.components.Placeholder
 import de.revlog.app.ui.navigation.OverviewRoute
 import de.revlog.app.ui.navigation.RidesRoute
@@ -30,17 +32,35 @@ import de.revlog.app.ui.navigation.ServiceRoute
 import de.revlog.app.ui.navigation.StatsRoute
 import de.revlog.app.ui.navigation.TimelineRoute
 import de.revlog.app.ui.overview.OverviewScreen
+import de.revlog.app.ui.service.ServiceScreen
+import de.revlog.app.ui.service.ServiceTasksViewModel
 import de.revlog.app.ui.theme.RevlogTheme
+import de.revlog.app.ui.timeline.TimelineActions
+import de.revlog.app.ui.timeline.TimelineScreen
+import de.revlog.app.ui.timeline.TimelineViewModel
 
-/** A vehicle: header, the selected tab and the bottom tab bar. */
+/** Where the vehicle's header and tabs lead; ids are of the shown vehicle's entries and tasks. */
+class VehicleActions(
+    val onOpenGarage: () -> Unit,
+    val onEdit: () -> Unit,
+    val onArchive: () -> Unit,
+    val onUpdateReading: () -> Unit,
+    val onEditReading: (readingId: Long) -> Unit,
+    val onAddService: () -> Unit,
+    val onOpenService: (entryId: Long) -> Unit,
+    val onAddTask: () -> Unit,
+    val onEditTask: (taskId: Long) -> Unit,
+)
+
+/**
+ * A vehicle: header, the selected tab and the bottom tab bar. The tab destinations outlive a vehicle switch, so
+ * their ViewModels are keyed by the vehicle id.
+ */
 @Composable
 fun VehicleScaffold(
     vehicle: Vehicle,
     currentReading: OdometerReading?,
-    onOpenGarage: () -> Unit,
-    onEdit: () -> Unit,
-    onArchive: () -> Unit,
-    onUpdateReading: () -> Unit,
+    actions: VehicleActions,
     modifier: Modifier = Modifier,
 ) {
     val tabController = rememberNavController()
@@ -49,6 +69,7 @@ fun VehicleScaffold(
         VehicleTab.entries.firstOrNull { tab ->
             backStackEntry?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
         } ?: VehicleTab.Overview
+    val key = "vehicle-${vehicle.id}"
 
     Column(
         modifier =
@@ -63,28 +84,53 @@ fun VehicleScaffold(
         VehicleHeader(
             name = vehicle.name,
             subtitle = vehicleSubtitle(vehicle),
-            onOpenGarage = onOpenGarage,
-            onEdit = onEdit,
-            onArchive = onArchive,
+            onOpenGarage = actions.onOpenGarage,
+            onEdit = actions.onEdit,
+            onArchive = actions.onArchive,
         )
         Box(modifier = Modifier.weight(1f)) {
             NavHost(navController = tabController, startDestination = OverviewRoute) {
-                composable<OverviewRoute> { OverviewScreen(vehicle, currentReading, onUpdateReading) }
-                composable<TimelineRoute> { Placeholder(stringResource(R.string.tab_timeline)) }
-                composable<ServiceRoute> { Placeholder(stringResource(R.string.tab_service)) }
+                composable<OverviewRoute> {
+                    OverviewScreen(
+                        vehicle = vehicle,
+                        currentReading = currentReading,
+                        tasksViewModel = appViewModel(key) { ServiceTasksViewModel(it, vehicle.id) },
+                        onUpdateReading = actions.onUpdateReading,
+                        onAddService = actions.onAddService,
+                        onOpenTasks = { tabController.selectTab(VehicleTab.Service) },
+                    )
+                }
+                composable<TimelineRoute> {
+                    TimelineScreen(
+                        viewModel = appViewModel(key) { TimelineViewModel(it, vehicle.id) },
+                        actions =
+                            TimelineActions(
+                                onOpenService = actions.onOpenService,
+                                onEditReading = actions.onEditReading,
+                                onAddService = actions.onAddService,
+                                onAddReading = actions.onUpdateReading,
+                            ),
+                    )
+                }
+                composable<ServiceRoute> {
+                    ServiceScreen(
+                        viewModel = appViewModel(key) { ServiceTasksViewModel(it, vehicle.id) },
+                        onAddTask = actions.onAddTask,
+                        onEditTask = actions.onEditTask,
+                    )
+                }
                 composable<StatsRoute> { Placeholder(stringResource(R.string.tab_stats)) }
                 composable<RidesRoute> { Placeholder(stringResource(R.string.tab_rides)) }
             }
         }
-        VehicleTabBar(
-            selected = selectedTab,
-            onSelect = { tab ->
-                tabController.navigate(tab.route) {
-                    popUpTo(tabController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
-        )
+        VehicleTabBar(selected = selectedTab, onSelect = tabController::selectTab)
+    }
+}
+
+private fun NavHostController.selectTab(tab: VehicleTab) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }

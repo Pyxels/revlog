@@ -2,27 +2,37 @@ package de.revlog.app.ui.overview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.Vehicle
@@ -31,32 +41,121 @@ import de.revlog.app.odometer.ReadingAge
 import de.revlog.app.odometer.readingAge
 import de.revlog.app.ui.components.OutlineButton
 import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.service.ServiceTasksViewModel
+import de.revlog.app.ui.service.TaskItem
+import de.revlog.app.ui.service.TaskRow
 import de.revlog.app.ui.theme.RevlogTheme
 import java.time.LocalDate
 
 /**
- * The dashboard. For now only the odometer: quick actions, tasks and key figures appear once their features
- * exist.
+ * The dashboard: odometer, quick actions and the service tasks. Key figures and the other quick actions appear
+ * once their features exist.
  */
 @Composable
 fun OverviewScreen(
     vehicle: Vehicle,
     currentReading: OdometerReading?,
+    tasksViewModel: ServiceTasksViewModel,
     onUpdateReading: () -> Unit,
+    onAddService: () -> Unit,
+    onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tasks by tasksViewModel.tasks.collectAsStateWithLifecycle()
     Column(
         modifier =
             modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         OdometerPanel(
             km = currentReading?.km ?: vehicle.startOdometerKm,
             readOn = currentReading?.date,
             onUpdateReading = onUpdateReading,
         )
+        QuickActions(onAddService = onAddService)
+        val list = tasks
+        if (!list.isNullOrEmpty()) ServiceSection(list, onOpenTasks)
+    }
+}
+
+private const val QUICK_ACTION_SLOTS = 4
+private const val OVERVIEW_TASKS = 4
+
+/** The quick action tiles; fuel, expense and ride join service when they exist. */
+@Composable
+private fun QuickActions(
+    onAddService: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        QuickAction(RevlogIcons.Service, stringResource(R.string.entry_kind_service), onAddService, Modifier.weight(1f))
+        repeat(QUICK_ACTION_SLOTS - 1) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun QuickAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RevlogTheme.shapes.tile
+    Column(
+        modifier =
+            modifier
+                .height(68.dp)
+                .clip(shape)
+                .background(RevlogTheme.colors.panel)
+                .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.line, shape)
+                .clickable(role = Role.Button, onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, tint = RevlogTheme.colors.text, modifier = Modifier.size(22.dp))
+        Text(label.uppercase(), style = RevlogTheme.typography.label, color = RevlogTheme.colors.text)
+    }
+}
+
+/** The first tasks, with a link to all of them on the Service tab. */
+@Composable
+private fun ServiceSection(
+    tasks: List<TaskItem>,
+    onOpenTasks: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.tab_service).uppercase(),
+                style = RevlogTheme.typography.section,
+                color = RevlogTheme.colors.muted,
+                modifier = Modifier.semantics { heading() },
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .height(48.dp)
+                        .clip(RevlogTheme.shapes.button)
+                        .clickable(role = Role.Button, onClick = onOpenTasks)
+                        .padding(start = 8.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text(
+                    text = pluralStringResource(R.plurals.overview_all_tasks, tasks.size, tasks.size).uppercase(),
+                    style = RevlogTheme.typography.section,
+                    color = RevlogTheme.colors.accent,
+                )
+            }
+        }
+        tasks.take(OVERVIEW_TASKS).forEach { TaskRow(it) }
     }
 }
 

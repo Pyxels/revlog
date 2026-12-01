@@ -2,18 +2,31 @@ package de.revlog.app.format
 
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // The UI is English with fixed metric units and EUR, so numbers and dates use English formats on every device
 
 private val DateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+private val DayMonthFormat = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val WeekdayDateFormat = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ENGLISH)
+private val MonthYearFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
 /** "24,318" */
 fun formatKm(km: Int): String = NumberFormat.getIntegerInstance(Locale.ENGLISH).format(km)
 
 /** "1 Dec 2026" */
 fun formatDate(date: LocalDate): String = DateFormat.format(date)
+
+/** "1 Dec", for rows under a month heading */
+fun formatDayMonth(date: LocalDate): String = DayMonthFormat.format(date)
+
+/** "Tue 1 Dec 2026" */
+fun formatWeekdayDate(date: LocalDate): String = WeekdayDateFormat.format(date)
+
+/** "December 2026" */
+fun formatMonthYear(month: YearMonth): String = MonthYearFormat.format(month)
 
 /** "1,234.50" */
 fun formatCents(cents: Long): String =

@@ -10,9 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.revlog.app.R
+import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 
 /** Header of a screen outside the vehicle tabs: a leading navigation button and the title. */
@@ -40,5 +44,47 @@ fun ScreenHeader(
             color = RevlogTheme.colors.text,
             modifier = Modifier.semantics { heading() },
         )
+    }
+}
+
+/**
+ * Header of a detail screen: back, the title with a subtitle beside it, and the "more" menu with [actions] (none
+ * for a read-only view).
+ */
+@Composable
+fun DetailHeader(
+    title: String,
+    subtitle: String,
+    onBack: () -> Unit,
+    actions: List<MenuAction>,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RevlogIconButton(RevlogIcons.Back, stringResource(R.string.navigate_back), onBack)
+        Text(
+            text = title.uppercase(),
+            style = RevlogTheme.typography.cardTitle,
+            color = RevlogTheme.colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+        )
+        Text(
+            text = subtitle.uppercase(),
+            style = RevlogTheme.typography.labelWide,
+            color = RevlogTheme.colors.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 6.dp),
+        )
+        if (actions.isNotEmpty()) MoreMenu(actions)
     }
 }

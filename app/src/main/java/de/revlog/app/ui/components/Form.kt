@@ -9,15 +9,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -60,30 +63,36 @@ import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 import java.time.LocalDate
 
-/** Header of a form: close without saving, the title and a subtitle naming the vehicle, if there is one. */
+/**
+ * Header of a form: close without saving, the title and a subtitle naming the vehicle, if there is one. With
+ * [onDelete] a delete button sits at the end, labelled [deleteLabel].
+ */
 @Composable
 fun FormHeader(
     title: String,
     subtitle: String?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
+    deleteLabel: String = "",
 ) {
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .padding(start = 4.dp, end = 16.dp),
+                .padding(start = 4.dp, end = if (onDelete != null) 4.dp else 16.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RevlogIconButton(RevlogIcons.Close, stringResource(R.string.form_close), onClose)
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(title.uppercase(), style = RevlogTheme.typography.formTitle, color = RevlogTheme.colors.text)
             if (subtitle != null) {
                 Text(subtitle.uppercase(), style = RevlogTheme.typography.labelWide, color = RevlogTheme.colors.muted)
             }
         }
+        if (onDelete != null) RevlogIconButton(RevlogIcons.Trash, deleteLabel, onDelete)
     }
 }
 
@@ -182,6 +191,7 @@ fun TextWell(
     note: FieldNote? = null,
     unit: String? = null,
     large: Boolean = false,
+    multiLine: Boolean = false,
     maxLength: Int = 60,
     focusRequester: FocusRequester = remember { FocusRequester() },
 ) {
@@ -199,13 +209,25 @@ fun TextWell(
             modifier = Modifier.focusRequester(focusRequester),
             textStyle = textStyle.copy(color = RevlogTheme.colors.text),
             cursorBrush = SolidColor(RevlogTheme.colors.accent),
-            lineLimits = TextFieldLineLimits.SingleLine,
+            lineLimits =
+                if (multiLine) {
+                    TextFieldLineLimits.MultiLine(
+                        maxHeightInLines = 6,
+                    )
+                } else {
+                    TextFieldLineLimits.SingleLine
+                },
             interactionSource = interaction,
             keyboardOptions = input.keyboardOptions(),
             inputTransformation = input.transformation(maxLength),
             outputTransformation = if (input == WellInput.Digits && large) GroupThousands else null,
             decorator = { field ->
-                Well(height = if (large) 60.dp else 48.dp, focused = focused, error = note is FieldNote.Error) {
+                Well(
+                    height = if (large) 60.dp else 48.dp,
+                    focused = focused,
+                    error = note is FieldNote.Error,
+                    verticalPadding = if (multiLine) 12.dp else 0.dp,
+                ) {
                     Box(Modifier.weight(1f)) { field() }
                     if (unit != null) {
                         Text(unit.uppercase(), style = RevlogTheme.typography.unit, color = RevlogTheme.colors.muted)
@@ -271,6 +293,7 @@ private fun Well(
     focused: Boolean,
     error: Boolean,
     modifier: Modifier = Modifier,
+    verticalPadding: Dp = 0.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val shape = RevlogTheme.shapes.well
@@ -285,11 +308,11 @@ private fun Well(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(height)
+                .heightIn(min = height)
                 .clip(shape)
                 .background(RevlogTheme.colors.ground)
                 .border(borderWidth, borderColor, shape)
-                .padding(horizontal = 15.dp - borderWidth),
+                .padding(horizontal = 15.dp - borderWidth, vertical = verticalPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
@@ -438,6 +461,57 @@ fun <T> ChoiceField(
                         )
                     }
                     Text(optionLabel(option).uppercase(), style = RevlogTheme.typography.button, color = color)
+                }
+            }
+        }
+    }
+}
+
+/** Any number of choices out of a list, as toggles that wrap; selected ones are filled and carry a check mark. */
+@Composable
+fun <T> MultiChoiceField(
+    label: String,
+    options: List<T>,
+    selected: Set<T>,
+    optionLabel: (T) -> String,
+    onToggle: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    note: FieldNote? = null,
+) {
+    FormField(label = label, focused = false, note = note, modifier = modifier) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { option ->
+                val isSelected = option in selected
+                val shape = RevlogTheme.shapes.button
+                Row(
+                    modifier =
+                        Modifier
+                            .height(48.dp)
+                            .clip(shape)
+                            .background(if (isSelected) RevlogTheme.colors.accent else RevlogTheme.colors.panel)
+                            .border(
+                                RevlogTheme.shapes.hairline,
+                                if (isSelected) RevlogTheme.colors.accent else RevlogTheme.colors.line,
+                                shape,
+                            ).toggleable(value = isSelected, role = Role.Checkbox) { onToggle(option) }
+                            .padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val color = if (isSelected) RevlogTheme.colors.onAccent else RevlogTheme.colors.text
+                    if (isSelected) {
+                        Icon(
+                            RevlogIcons.Check,
+                            contentDescription = null,
+                            tint = color,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                    Text(optionLabel(option), style = RevlogTheme.typography.body, color = color)
                 }
             }
         }

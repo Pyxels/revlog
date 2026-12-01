@@ -44,8 +44,36 @@ data class ArchiveVehicleRoute(
     val vehicleId: Long,
 )
 
-/** The quick odometer update. */
+/** The quick odometer update, or editing a manual reading ([readingId]). */
 @Serializable
 data class OdometerRoute(
+    val vehicleId: Long,
+    val readingId: Long? = null,
+)
+
+/** Adding a service task, or editing one ([taskId]). */
+@Serializable
+data class TaskFormRoute(
+    val vehicleId: Long,
+    val taskId: Long? = null,
+)
+
+/** Logging a service, or editing an entry ([entryId]). */
+@Serializable
+data class ServiceEntryFormRoute(
+    val vehicleId: Long,
+    val entryId: Long? = null,
+)
+
+/** A service entry; [readOnly] for an archived vehicle. */
+@Serializable
+data class ServiceEntryDetailRoute(
+    val entryId: Long,
+    val readOnly: Boolean = false,
+)
+
+/** The read-only timeline of an archived vehicle. */
+@Serializable
+data class ArchivedHistoryRoute(
     val vehicleId: Long,
 )

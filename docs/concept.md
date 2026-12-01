@@ -29,7 +29,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - A **service entry** records date, odometer, the tasks performed, cost, workshop or DIY, and notes. Logging it resets the reminder of each task it contains.
 - Each task shows a status: ok, due soon, overdue, with remaining km and days.
 - A task is due soon when 10% of its interval is left, but at least 500 km or 30 days before it is due, and at most 25% of the interval. The margin can be overridden per task.
-- Starter task templates per vehicle type (chain care for the motorcycle, etc.) that can be edited or deleted.
+- Starter task templates per vehicle type (chain care for the motorcycle, etc.): every vehicle starts with them, and they can be edited or deleted. Deleting a task keeps the entries that performed it.
 - Time-based intervals are checked by a daily background job. Distance-based intervals are checked against the last real odometer reading, so they can only change status when a new reading is logged. The "due soon" margin covers the gap between readings.
 - A notification is posted when a task becomes due soon or overdue.
 - A parked vehicle needs no special handling: without new readings its distance-based tasks stay as they are, while time-based ones (HU, brake fluid) keep counting, which is correct.
@@ -70,7 +70,7 @@ The app opens directly on the dashboard of the vehicle used last; with an empty 
 Each vehicle has five bottom tabs:
 
 1. **Overview**: the dashboard. Odometer with quick update, due and upcoming tasks, key figures, quick actions (add fuel, add service, add expense, start ride).
-2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride).
+2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride). Manual odometer readings appear under "all" only and open for edit or delete.
 3. **Service**: task list with status and intervals.
 4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category.
 5. **Rides**: ride list, ride detail with track and stats, live recording screen.
@@ -104,12 +104,14 @@ Each vehicle has five bottom tabs:
 | `Vehicle` | name, type, make, model, year, plate, vin, purchaseDate, startOdometer, archivedAt?, saleDate?, salePrice? |
 | `OdometerReading` | vehicle, date, km, source (manual, fuel, service, ride) |
 | `ServiceTask` | vehicle, name, intervalKm?, intervalMonths?, warnKm?, warnDays?, notes |
-| `ServiceEntry` | vehicle, date, km, cost, workshop?, notes, tasks (n:m to `ServiceTask`) |
+| `ServiceEntry` | vehicle, reading (its date and km), cost?, diy, workshop?, notes, tasks (n:m to `ServiceTask`) |
 | `FuelEntry` | vehicle, date, km, litres, totalPrice, fullTank, missedPrevious, station? |
 | `Expense` | vehicle, date, category, amount, notes |
 | `Ride` | vehicle, start, end, distance, movingTime, stats, title, notes |
 | `TrackPoint` | ride, time, lat, lon, elevation, speed (simplified track only) |
 | `Attachment` | owner (service, fuel or expense entry), file name, mime type |
+
+A service entry points to its `OdometerReading` (source service), which holds the date and km; editing or deleting the entry does the same to the reading.
 
 Money is stored as integer cents, distances as metres or whole km, timestamps in UTC, calendar dates as plain dates.
 

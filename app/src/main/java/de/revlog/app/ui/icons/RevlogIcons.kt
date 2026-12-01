@@ -44,6 +44,13 @@ object RevlogIcons {
             "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8",
             "M10 12h4",
         )
+    val Trash =
+        strokeIcon(
+            "Trash",
+            "M3 6h18",
+            "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+            "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6",
+        )
     val Settings =
         strokeIcon(
             "Settings",

@@ -87,10 +87,92 @@
     <string name="archived_sold_on">Sold %1$s</string>
     <string name="archived_sold_for">Sold for %1$s</string>
     <string name="archived_on">Archived %1$s</string>
+    <string name="archived_open_history">show the history of %1$s</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_summary">Export, import, notifications</string>
     <string name="navigate_back">Back</string>
+
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="not_recorded">Not recorded</string>
+    <string name="km_value">%1$s km</string>
+    <string name="joined_pair">%1$s · %2$s</string>
+    <string name="unit_months">Months</string>
+    <string name="unit_days">Days</string>
+    <string name="form_notes">Note</string>
+
+    <string name="odometer_edit_title">Edit reading</string>
+    <string name="odometer_delete">Delete reading</string>
+    <string name="odometer_delete_text">The reading is removed for good.</string>
+
+    <string name="tasks_title">Tasks</string>
+    <string name="tasks_empty_title">No tasks</string>
+    <string name="tasks_empty_body">Add the things you do to this vehicle, like an oil change.</string>
+    <string name="task_add">Add task</string>
+    <string name="task_edit">Edit task</string>
+    <string name="task_delete">Delete task</string>
+    <string name="task_delete_text">Logged services that include this task stay, without it.</string>
+    <string name="task_name">Name</string>
+    <string name="task_name_error">Enter a name</string>
+    <string name="task_interval_km">Distance interval</string>
+    <string name="task_interval_months">Time interval</string>
+    <string name="task_margin">Due soon margin</string>
+    <string name="task_warn_km">Due soon, km before</string>
+    <string name="task_warn_days">Due soon, days before</string>
+    <string name="task_number_error">Enter a number above 0, or leave it empty</string>
+    <string name="task_done_on">Done %1$s</string>
+    <string name="task_never_done">Not done yet</string>
+    <string name="task_every_km">Every %1$s km</string>
+    <string name="task_every_km_or_months">Every %1$s km or %2$s</string>
+    <plurals name="task_every_months">
+        <item quantity="one">Every month</item>
+        <item quantity="other">Every %1$d months</item>
+    </plurals>
+    <plurals name="months">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <string name="task_no_interval">No interval</string>
+
+    <string name="starter_chain_lube">Chain lube</string>
+    <string name="starter_chain_clean">Chain clean</string>
+    <string name="starter_oil_filter">Oil and filter</string>
+    <string name="starter_air_filter">Air filter</string>
+    <string name="starter_brake_fluid">Brake fluid</string>
+    <string name="starter_tyres">Tyres</string>
+    <string name="starter_hu">HU / TÜV</string>
+    <string name="starter_inspection">Inspection</string>
+    <string name="starter_cabin_filter">Cabin filter</string>
+    <string name="starter_tyre_change">Seasonal tyre change</string>
+
+    <string name="entry_kind_service">Service</string>
+    <string name="entry_add_service">Log service</string>
+    <string name="entry_edit_service">Edit service</string>
+    <string name="entry_tasks">Tasks performed</string>
+    <string name="entry_tasks_none">No tasks yet. Add them on the Service tab.</string>
+    <string name="entry_cost">Cost</string>
+    <string name="entry_cost_error">Enter an amount like 148 or 148.50</string>
+    <string name="entry_done_by">Done by</string>
+    <string name="entry_diy">DIY</string>
+    <string name="entry_workshop">Workshop</string>
+    <string name="entry_workshop_name">Workshop name</string>
+    <string name="entry_edit">Edit entry</string>
+    <string name="entry_delete">Delete entry</string>
+    <string name="entry_delete_text">The service and its odometer reading are removed for good.</string>
+
+    <string name="timeline_filter_all">All</string>
+    <string name="timeline_add_entry">Add entry</string>
+    <string name="timeline_reading">Odometer reading</string>
+    <string name="timeline_total">Total %1$s</string>
+    <string name="timeline_empty_title">No entries yet</string>
+    <string name="timeline_empty_body">Log a service or update the odometer.</string>
+    <string name="timeline_empty_read_only">Nothing was logged for this vehicle.</string>
+
+    <plurals name="overview_all_tasks">
+        <item quantity="one">All %1$d task</item>
+        <item quantity="other">All %1$d tasks</item>
+    </plurals>
 
     <string name="placeholder_body">Not built yet</string>
 </resources>
