@@ -63,6 +63,12 @@ class AttachmentStore(
     /** FileProvider authority, under the app id (see the manifest). */
     private val authority = "${context.packageName}.files"
 
+    /**
+     * The capture file [name] from [newCapture], for a form restored after the process died while the camera app
+     * was open; null for a name the app would not write.
+     */
+    fun capture(name: String): File? = if (isValidFileName(name)) File(captureDir, name) else null
+
     /** A fresh file the camera app writes a photo to, and its uri for the capture intent. */
     fun newCapture(): Pair<File, Uri> {
         captureDir.mkdirs()
@@ -263,7 +269,8 @@ class AttachmentStore(
 
     /**
      * Removes what a crash or a closed form left behind: files no record points to that are older than
-     * [startedAtMillis], unfinished camera captures and an abandoned import.
+     * [startedAtMillis], camera captures older than [CAPTURE_MAX_AGE_MILLIS] and an abandoned import. A younger
+     * capture may still be picked up by a form restored after the process died while the camera app was open.
      */
     suspend fun sweep(
         referenced: Set<String>,
@@ -276,10 +283,11 @@ class AttachmentStore(
                 .filter { it.isFile }
                 .map { StoredFile(it.name, it.lastModified()) }
         orphans(files, referenced, startedAtMillis).forEach { file(it).delete() }
+        val oldCaptures = System.currentTimeMillis() - CAPTURE_MAX_AGE_MILLIS
         captureDir
             .listFiles()
             .orEmpty()
-            .filter { it.lastModified() < startedAtMillis }
+            .filter { it.lastModified() < oldCaptures }
             .forEach { it.delete() }
         stagingDir
             .listFiles()
@@ -323,5 +331,8 @@ class AttachmentStore(
         const val MAX_PHOTO_EDGE = 2048
 
         const val JPEG_QUALITY = 85
+
+        /** Camera captures older than this (24 h) are left over: no restored form will pick them up any more. */
+        const val CAPTURE_MAX_AGE_MILLIS = 24L * 60 * 60 * 1000
     }
 }

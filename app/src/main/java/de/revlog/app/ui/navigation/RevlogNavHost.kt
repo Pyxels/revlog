@@ -18,6 +18,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import de.revlog.app.ui.appViewModel
+import de.revlog.app.ui.appViewModelWithState
 import de.revlog.app.ui.archive.ArchiveVehicleScreen
 import de.revlog.app.ui.archive.ArchiveVehicleViewModel
 import de.revlog.app.ui.archive.ArchivedHistoryScreen
@@ -114,7 +115,13 @@ fun RevlogNavHost(
         }
         composable<AddVehicleRoute> {
             VehicleFormScreen(
-                viewModel = appViewModel { VehicleFormViewModel(it, vehicleId = null) },
+                viewModel =
+                    appViewModelWithState {
+                        container,
+                        state,
+                        ->
+                        VehicleFormViewModel(container, state, vehicleId = null)
+                    },
                 onClose = dropUnlessResumed { navController.popBackStack() },
                 onDone = { navController.backToVehicle() },
             )
@@ -122,7 +129,13 @@ fun RevlogNavHost(
         composable<EditVehicleRoute> { entry ->
             val route = entry.toRoute<EditVehicleRoute>()
             VehicleFormScreen(
-                viewModel = appViewModel { VehicleFormViewModel(it, route.vehicleId) },
+                viewModel =
+                    appViewModelWithState {
+                        container,
+                        state,
+                        ->
+                        VehicleFormViewModel(container, state, route.vehicleId)
+                    },
                 onClose = dropUnlessResumed { navController.popBackStack() },
                 onDone = { navController.popBackStack() },
             )
@@ -154,7 +167,10 @@ fun RevlogNavHost(
         composable<ServiceEntryFormRoute> { entry ->
             val route = entry.toRoute<ServiceEntryFormRoute>()
             ServiceEntryFormScreen(
-                viewModel = appViewModel { ServiceEntryFormViewModel(it, route.vehicleId, route.entryId) },
+                viewModel =
+                    appViewModelWithState { container, state ->
+                        ServiceEntryFormViewModel(container, state, route.vehicleId, route.entryId)
+                    },
                 onClose = dropUnlessResumed { navController.popBackStack() },
                 onDone = { navController.popBackStack() },
             )
@@ -177,7 +193,10 @@ fun RevlogNavHost(
         composable<FuelFormRoute> { entry ->
             val route = entry.toRoute<FuelFormRoute>()
             FuelFormScreen(
-                viewModel = appViewModel { FuelFormViewModel(it, route.vehicleId, route.entryId) },
+                viewModel =
+                    appViewModelWithState { container, state ->
+                        FuelFormViewModel(container, state, route.vehicleId, route.entryId)
+                    },
                 onClose = dropUnlessResumed { navController.popBackStack() },
                 onDone = { navController.popBackStack() },
             )
@@ -201,7 +220,9 @@ fun RevlogNavHost(
             val route = entry.toRoute<ExpenseFormRoute>()
             ExpenseFormScreen(
                 viewModel =
-                    appViewModel { ExpenseFormViewModel(it, route.vehicleId, route.entryId, route.copyOfId) },
+                    appViewModelWithState { container, state ->
+                        ExpenseFormViewModel(container, state, route.vehicleId, route.entryId, route.copyOfId)
+                    },
                 onClose = dropUnlessResumed { navController.popBackStack() },
                 onDone = { expenseId ->
                     if (route.copyOfId == null) {

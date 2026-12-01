@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
@@ -36,6 +37,7 @@ enum class FuelField { Odometer, Litres, Price }
 /** Logs a fill-up ([entryId] null) or edits one. Its odometer value is checked like any reading. */
 class FuelFormViewModel(
     private val container: AppContainer,
+    state: SavedStateHandle,
     private val vehicleId: Long,
     private val entryId: Long?,
 ) : ViewModel() {
@@ -65,7 +67,7 @@ class FuelFormViewModel(
         private set
 
     /** Receipts; added files are copied at once, rows follow on save. */
-    val attachments = AttachmentDraft(container.attachments, viewModelScope)
+    val attachments = AttachmentDraft(container.attachments, viewModelScope, state)
 
     init {
         viewModelScope.launch {

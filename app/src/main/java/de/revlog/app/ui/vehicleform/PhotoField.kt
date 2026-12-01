@@ -82,6 +82,7 @@ fun PhotoField(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = !draft.saving,
                 )
                 PanelButton(
                     text = stringResource(R.string.attachment_choose_photo),
@@ -90,6 +91,7 @@ fun PhotoField(
                         pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = !draft.saving,
                 )
             }
         }
