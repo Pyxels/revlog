@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -49,7 +50,10 @@ fun RevlogNavHost(modifier: Modifier = Modifier) {
             GarageScreen(
                 viewModel = appViewModel { GarageViewModel(it) },
                 onClose = dropUnlessResumed { navController.popBackStack() },
-                onSelect = { navController.popBackStack<GarageRoute>(inclusive = true) },
+                onSelect = {
+                    // The preference write finishes first; skip the pop if another screen was opened meanwhile
+                    if (navController.currentDestination?.hasRoute<GarageRoute>() == true) navController.popBackStack()
+                },
                 onAddVehicle = dropUnlessResumed { navController.navigate(AddVehicleRoute) },
                 onOpenSettings = dropUnlessResumed { navController.navigate(SettingsRoute) },
                 onOpenArchive = dropUnlessResumed { navController.navigate(ArchivedVehiclesRoute) },
