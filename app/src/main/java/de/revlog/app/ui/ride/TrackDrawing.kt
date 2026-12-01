@@ -1,9 +1,11 @@
 package de.revlog.app.ui.ride
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -12,6 +14,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,6 +49,9 @@ private val GridStep = 44.dp
 /** How far from the finger a stretch of the track still counts as under it while scrubbing. */
 private val ScrubTolerance = 24.dp
 
+/** Points this close to the nearest one under the finger count as equally near; the one along the ride wins. */
+private val ScrubTie = 3.dp
+
 /**
  * The track on a blank canvas, north up, aspect-correct (see [projectTrack]). The live version marks the start
  * with a ring and the current position with a ring and dot; the detail version adds a grid, a north arrow, a scale
@@ -73,29 +79,20 @@ fun TrackDrawing(
     val scrubStyle = scrubStyle()
     val segments = remember(track) { track.filter { it.isNotEmpty() } }
     val drawn = remember { DrawnTrack() }
-    Spacer(
-        modifier
-            .clearAndSetSemantics {
-                contentDescription = description
-                role = Role.Image
-            }.then(
-                if (scrub == null) {
-                    Modifier
-                } else {
-                    Modifier.scrubbable(
-                        key = scrub,
-                        onScrub = { at ->
-                            scrub.index =
-                                trackHit(drawn.xy, at.x, at.y, drawn.tolerance, scrub.index).takeIf { it >= 0 }
-                        },
-                        onRelease = { scrub.index = null },
-                    )
-                },
-            ).drawWithCache {
+    Box(
+        modifier.clearAndSetSemantics {
+            contentDescription = description
+            role = Role.Image
+        },
+    ) {
+        // The static drawing in its own layer, so a scrub frame does not redraw it
+        Spacer(
+            Modifier.matchParentSize().graphicsLayer().drawWithCache {
                 val padding = TrackPadding.toPx()
                 val projected = projectTrack(segments, size.width, size.height, padding)
                 drawn.xy = projected?.segments?.flatten() ?: FloatArray(0)
                 drawn.tolerance = ScrubTolerance.toPx()
+                drawn.tie = ScrubTie.toPx()
                 val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 val paths =
                     projected?.segments?.map { xy ->
@@ -152,14 +149,24 @@ fun TrackDrawing(
                         drawMarkerLabel(measurer.measure(startLabel, text), start, above = false)
                         drawMarkerLabel(measurer.measure(endLabel, text), end, above = true)
                     }
-                    // The scrubbed point on top of everything
-                    val xy = drawn.xy
-                    scrub?.index?.takeIf { 2 * it + 1 < xy.size }?.let { i ->
-                        drawScrubPoint(scrubStyle, Offset(xy[2 * i], xy[2 * i + 1]), colors.ground, 7.dp.toPx())
-                    }
                 }
             },
-    )
+        )
+        // The scrub overlay, the only part that reads the scrub position: the scrubbed point's marker
+        if (scrub != null) {
+            Spacer(
+                Modifier
+                    .matchParentSize()
+                    .scrubbable(scrub) { at ->
+                        trackHit(drawn.xy, at.x, at.y, drawn.tolerance, scrub.index, drawn.tie).takeIf { it >= 0 }
+                    }.drawBehind {
+                        val xy = drawn.xy
+                        val i = scrub.index?.takeIf { 2 * it + 1 < xy.size } ?: return@drawBehind
+                        drawScrubPoint(scrubStyle, Offset(xy[2 * i], xy[2 * i + 1]), colors.ground, 7.dp.toPx())
+                    },
+            )
+        }
+    }
 }
 
 /** All segments' x and y pairs in one array. */
@@ -173,10 +180,14 @@ private fun List<FloatArray>.flatten(): FloatArray {
     return all
 }
 
-/** The track as last projected and the scrub tolerance in pixels; plain fields, read by the scrub gesture. */
+/**
+ * The track as last projected and the scrub tolerance and tie distance in pixels; plain fields, read by the scrub
+ * gesture and overlay.
+ */
 private class DrawnTrack {
     var xy = FloatArray(0)
     var tolerance = 0f
+    var tie = 0f
 }
 
 private fun DrawScope.drawGrid(

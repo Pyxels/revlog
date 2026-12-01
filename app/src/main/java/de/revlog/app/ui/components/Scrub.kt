@@ -46,41 +46,54 @@ private const val PRESS_DELAY_MILLIS = 150L
 @Stable
 class ScrubPosition {
     var index by mutableStateOf<Int?>(null)
+
+    /** The gesture that set [index] last; only that one clears it when its finger lifts. Not observed. */
+    var owner: Any? = null
 }
 
 /**
- * Scrubbing: a horizontal drag, or a press that rests for [PRESS_DELAY_MILLIS], calls [onScrub] with the finger's
- * position and again on every move (in any direction from then on, without the page scrolling); lifting the finger
- * or a cancelled gesture calls [onRelease]. A drag that starts vertically is left to the scrollable parent, a quick
- * tap does nothing. The detector restarts when [key] changes, so the handlers have to read changing values through
- * state (e.g. `rememberUpdatedState`).
+ * Scrubbing into [position]: a horizontal drag, or a press that rests for [PRESS_DELAY_MILLIS], sets its index to
+ * [hit] of the finger's position and again on every move (in any direction from then on, without the page
+ * scrolling); lifting the finger or a cancelled gesture clears it, unless another gesture (a second finger on a
+ * chart sharing [position]) has set it since. A drag that starts vertically is left to the scrollable parent, a
+ * quick tap does nothing. The detector restarts only when [position] changes, so [hit] has to read changing values
+ * through stable holders or state.
  */
 fun Modifier.scrubbable(
-    key: Any?,
-    onScrub: (Offset) -> Unit,
-    onRelease: () -> Unit,
+    position: ScrubPosition,
+    hit: (Offset) -> Int?,
 ): Modifier =
-    pointerInput(key) {
+    pointerInput(position) {
+        val token = Any()
+
+        fun scrubAt(at: Offset) {
+            position.index = hit(at)
+            position.owner = token
+        }
+
         awaitEachGesture {
             val down = awaitFirstDown()
-            var position = down.position
+            var start = down.position
             val slop = viewConfiguration.touchSlop
             // True for a horizontal drag, false for anything that is not a scrub, null for a resting press
             val horizontal =
-                withTimeoutOrNull(PRESS_DELAY_MILLIS) { awaitDragDirection(down.id, slop) { position = it } }
+                withTimeoutOrNull(PRESS_DELAY_MILLIS) { awaitDragDirection(down.id, slop) { start = it } }
             if (horizontal == false) return@awaitEachGesture
             try {
-                onScrub(position)
+                scrubAt(start)
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) break
                     if (change.positionChanged()) {
                         change.consume()
-                        onScrub(change.position)
+                        scrubAt(change.position)
                     }
                 }
             } finally {
-                onRelease()
+                if (position.owner === token) {
+                    position.index = null
+                    position.owner = null
+                }
             }
         }
     }
@@ -110,11 +123,15 @@ private suspend fun AwaitPointerEventScope.awaitDragDirection(
 }
 
 /**
- * The x of each point of a chart as last drawn, for the scrub gesture to snap to. Plain fields: written while
- * drawing (once per size), read by the gesture, never observed.
+ * Where a chart last drew its points (y NaN where there is no point) and the span of its guide line, for the scrub
+ * gesture to snap to and the scrub overlay to mark. Plain fields: written while drawing the static chart (once per
+ * size), read by the gesture and the overlay, never observed.
  */
-class DrawnXs {
+class DrawnPoints {
     var xs = DoubleArray(0)
+    var ys = FloatArray(0)
+    var top = 0f
+    var bottom = 0f
 }
 
 /** The colours, shape and text styles of a scrub: guide line, marked point and tooltip panel. */
@@ -157,6 +174,26 @@ fun scrubStyle(): ScrubStyle {
         caption = typography.label.toSpanStyle().copy(color = colors.muted),
         value = typography.numberSmall.toSpanStyle().copy(color = colors.text),
     )
+}
+
+/**
+ * The scrub of point [index] of [drawn]: the guide line, the point marked (where it has one, cut out with
+ * [ground]) and the [tooltip] at the top. Nothing for an index the chart has not drawn.
+ */
+fun DrawScope.drawScrub(
+    style: ScrubStyle,
+    measurer: TextMeasurer,
+    drawn: DrawnPoints,
+    index: Int,
+    ground: Color,
+    tooltip: AnnotatedString,
+) {
+    if (index !in drawn.xs.indices || index !in drawn.ys.indices) return
+    val x = drawn.xs[index].toFloat()
+    drawScrubGuide(style, x, drawn.top, drawn.bottom)
+    val y = drawn.ys[index]
+    if (y.isFinite()) drawScrubPoint(style, Offset(x, y), ground)
+    drawScrubTooltip(style, measurer, tooltip, x, 0f)
 }
 
 /** The vertical guide line at [x] from [top] to [bottom]. */
