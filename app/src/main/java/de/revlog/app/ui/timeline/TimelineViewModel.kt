@@ -44,10 +44,10 @@ sealed interface TimelineItem {
     }
 }
 
-/** The items of one month, newest first, with the sum of their costs (null when none has a cost). */
+/** The items of one month, newest first, with the sum of their costs (0 when none has a cost). */
 data class TimelineMonth(
     val month: YearMonth,
-    val totalCents: Long?,
+    val totalCents: Long,
     val items: List<TimelineItem>,
 )
 
@@ -67,8 +67,7 @@ fun timelineMonths(
         .sortedWith(compareByDescending<TimelineItem> { it.date }.thenByDescending { it.readingId })
         .groupBy { YearMonth.from(it.date) }
         .map { (month, monthItems) ->
-            val costs = monthItems.mapNotNull { it.costCents }
-            TimelineMonth(month, costs.takeIf { it.isNotEmpty() }?.sum(), monthItems)
+            TimelineMonth(month, monthItems.sumOf { it.costCents ?: 0L }, monthItems)
         }
 
 /** All entries of one vehicle. One instance per vehicle (keyed), since the tabs outlive a vehicle switch. */
