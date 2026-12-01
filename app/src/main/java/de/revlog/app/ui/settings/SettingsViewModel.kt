@@ -178,8 +178,9 @@ class SettingsViewModel(
     }
 
     override fun onCleared() {
-        // A read export that was never confirmed leaves its staged files
-        if (state is TransferState.Confirm) container.discardStagedImport()
+        // Staged files of an export that is not being imported (read, waiting for confirmation, or cut off while
+        // reading) go; a running import moves them itself and clears the rest
+        if (state !is TransferState.Importing) container.discardStagedImport()
     }
 
     /** The system file picker could not be opened. */

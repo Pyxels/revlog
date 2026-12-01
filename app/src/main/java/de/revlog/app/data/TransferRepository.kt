@@ -9,6 +9,7 @@ import de.revlog.app.export.ImportError
 import de.revlog.app.export.ImportPreview
 import de.revlog.app.export.ParsedExport
 import de.revlog.app.export.ZipContent
+import de.revlog.app.export.checkFiles
 import de.revlog.app.export.encodeExport
 import de.revlog.app.export.parseExport
 import de.revlog.app.export.readExportZip
@@ -58,38 +59,76 @@ class TransferRepository(
         }
 
     /**
-     * Reads and checks the export at [uri] without touching the database or the stored files. Its attachment files
-     * stream into the import staging directory, where a valid export keeps exactly the files it names until
-     * [replaceAll] or [discardStaged]; an invalid one leaves nothing. Throws an IOException on read errors.
+     * Reads and checks the export at [uri] without touching the database or the stored files. data.json comes
+     * first; the files it names stream into the import staging directory, where a valid export keeps them until
+     * [replaceAll] or [discardStaged]. Anything else, an error or a cancellation included, leaves nothing staged.
+     * Throws an IOException on read errors.
      */
-    suspend fun read(uri: Uri): ParsedExport =
-        withContext(Dispatchers.IO) {
-            val staging = attachments.files.newStaging()
-            try {
+    suspend fun read(uri: Uri): ParsedExport {
+        var keep = false
+        try {
+            return withContext(Dispatchers.IO) {
+                val staging = attachments.files.newStaging()
                 val input = resolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
-                val parsed =
-                    when (val content = input.use { readExportZip(it, staging) }) {
-                        is ZipContent.Data -> parseExport(content.json, content.files)
-                        ZipContent.Missing -> ParsedExport.Invalid(ImportError.NotAnExport)
-                        ZipContent.TooLarge -> ParsedExport.Invalid(ImportError.TooLarge)
-                        is ZipContent.BadFile -> ParsedExport.Invalid(ImportError.BadFile(content.name))
+                var document: ParsedExport? = null
+                val content =
+                    input.use {
+                        readExportZip(it, staging) { json ->
+                            // The data alone, to learn which files to stage; their check follows below
+                            val parsed = parseExport(json, files = null).also { parsed -> document = parsed }
+                            (parsed as? ParsedExport.Valid)
+                                ?.preview
+                                ?.data
+                                ?.fileNames()
+                                .orEmpty()
+                        }
                     }
-                if (parsed is ParsedExport.Valid) {
-                    val named = parsed.preview.data.fileNames()
-                    staging
-                        .listFiles()
-                        .orEmpty()
-                        .filter { it.name !in named }
-                        .forEach { it.delete() }
-                } else {
-                    attachments.files.clearStaging()
-                }
+                val parsed =
+                    when (content) {
+                        is ZipContent.Data -> {
+                            when (val read = checkNotNull(document)) {
+                                is ParsedExport.Valid -> {
+                                    checkFiles(read.preview.data, content.files)?.let { ParsedExport.Invalid(it) }
+                                        ?: read
+                                }
+
+                                is ParsedExport.Invalid -> {
+                                    read
+                                }
+                            }
+                        }
+
+                        ZipContent.Missing -> {
+                            ParsedExport.Invalid(ImportError.NotAnExport)
+                        }
+
+                        ZipContent.TooLarge -> {
+                            ParsedExport.Invalid(ImportError.TooLarge)
+                        }
+
+                        ZipContent.FilesBeforeData -> {
+                            ParsedExport.Invalid(ImportError.FilesBeforeData)
+                        }
+
+                        ZipContent.TooManyFiles -> {
+                            ParsedExport.Invalid(ImportError.TooManyFiles)
+                        }
+
+                        ZipContent.FilesTooLarge -> {
+                            ParsedExport.Invalid(ImportError.FilesTooLarge)
+                        }
+
+                        is ZipContent.BadFile -> {
+                            ParsedExport.Invalid(ImportError.BadFile(content.name))
+                        }
+                    }
+                keep = parsed is ParsedExport.Valid
                 parsed
-            } catch (e: Exception) {
-                withContext(NonCancellable) { attachments.files.clearStaging() }
-                throw e
             }
+        } finally {
+            if (!keep) withContext(NonCancellable) { attachments.files.clearStaging() }
         }
+    }
 
     /** Drops the files a read export staged, when it is not imported. */
     suspend fun discardStaged() = withContext(NonCancellable) { attachments.files.clearStaging() }

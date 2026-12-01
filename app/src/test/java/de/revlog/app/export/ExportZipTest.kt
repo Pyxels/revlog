@@ -74,8 +74,26 @@ class ExportZipTest {
         assertEquals("revlog-export-2026-12-01.zip", exportFileName(java.time.LocalDate.of(2026, 12, 1)))
     }
 
+    /** Reads [bytes] with staging; data.json names [named]. */
+    private fun readStaged(
+        bytes: ByteArray,
+        named: Set<String> = setOf("a.jpg", "b.pdf"),
+        staging: File = temp.newFolder(),
+        maxFileBytes: Long = MAX_FILE_BYTES,
+        maxTotalBytes: Long = MAX_STAGED_BYTES,
+        maxFiles: Int = MAX_STAGED_FILES,
+    ) = readExportZip(
+        ByteArrayInputStream(bytes),
+        staging,
+        maxFileBytes = maxFileBytes,
+        maxTotalBytes = maxTotalBytes,
+        maxFiles = maxFiles,
+    ) { named }
+
+    private val data = DATA_ENTRY to "{}".toByteArray()
+
     @Test
-    fun `attachment files stream into the staging directory with their kind`() {
+    fun `named files stream into the staging directory with their kind`() {
         val source = temp.newFolder("source")
         val photo = File(source, "a.jpg").apply { writeBytes(jpeg) }
         val invoice = File(source, "b.pdf").apply { writeBytes(pdf) }
@@ -84,7 +102,7 @@ class ExportZipTest {
         val staging = temp.newFolder("staging")
         assertEquals(
             ZipContent.Data("{}", mapOf("a.jpg" to FileKind.Jpeg, "b.pdf" to FileKind.Pdf)),
-            readExportZip(ByteArrayInputStream(out.toByteArray()), staging),
+            readStaged(out.toByteArray(), staging = staging),
         )
         assertArrayEquals(jpeg, File(staging, "a.jpg").readBytes())
         assertArrayEquals(pdf, File(staging, "b.pdf").readBytes())
@@ -92,66 +110,76 @@ class ExportZipTest {
 
     @Test
     fun `a file of unknown content stages without a kind`() {
-        val staging = temp.newFolder()
         assertEquals(
             ZipContent.Data("{}", mapOf("a.jpg" to null)),
-            readExportZip(
-                ByteArrayInputStream(zipOf("attachments/a.jpg" to "<html>", DATA_ENTRY to "{}")),
-                staging,
-            ),
+            readStaged(zipOfBytes(data, "attachments/a.jpg" to "<html>".toByteArray())),
         )
     }
 
     @Test
-    fun `names the app would not write and other directories are not staged`() {
+    fun `files data json does not name are not staged`() {
         val staging = temp.newFolder()
         val zip =
             zipOfBytes(
+                data,
+                "attachments/a.jpg" to jpeg,
+                "attachments/c.jpg" to jpeg,
                 "attachments/../evil.jpg" to jpeg,
                 "attachments/sub/a.jpg" to jpeg,
-                "attachments/a.png" to jpeg,
                 "tracks/a.jpg" to jpeg,
-                DATA_ENTRY to "{}".toByteArray(),
             )
-        assertEquals(ZipContent.Data("{}"), readExportZip(ByteArrayInputStream(zip), staging))
-        assertEquals(0, staging.listFiles()!!.size)
+        val named = setOf("a.jpg", "../evil.jpg", "sub/a.jpg")
+        assertEquals(ZipContent.Data("{}", mapOf("a.jpg" to FileKind.Jpeg)), readStaged(zip, named, staging))
+        assertEquals(listOf("a.jpg"), staging.list()!!.toList())
         assertEquals(0, temp.root.listFiles()!!.count { it.name == "evil.jpg" })
     }
 
     @Test
-    fun `without a staging directory attachment files are skipped`() {
+    fun `a file before data json is refused`() {
         assertEquals(
-            ZipContent.Data("{}"),
-            read(
-                zipOfBytes(
-                    "attachments/a.jpg" to jpeg,
-                    DATA_ENTRY to "{}".toByteArray(),
-                ),
-            ),
+            ZipContent.FilesBeforeData,
+            readStaged(zipOfBytes("attachments/a.jpg" to jpeg, data)),
+        )
+        // Other entries before it are fine
+        assertEquals(
+            ZipContent.Data("{}", mapOf("a.jpg" to FileKind.Jpeg)),
+            readStaged(zipOfBytes("tracks/1.json" to "[]".toByteArray(), data, "attachments/a.jpg" to jpeg)),
         )
     }
 
     @Test
+    fun `without a staging directory attachment files are skipped`() {
+        assertEquals(ZipContent.Data("{}"), read(zipOfBytes(data, "attachments/a.jpg" to jpeg)))
+    }
+
+    @Test
     fun `an empty, repeated or too large file is refused`() {
-        fun readStaged(
-            bytes: ByteArray,
-            maxFileBytes: Long = MAX_FILE_BYTES,
-        ) = readExportZip(ByteArrayInputStream(bytes), temp.newFolder(), maxFileBytes = maxFileBytes)
-        assertEquals(
-            ZipContent.BadFile("a.jpg"),
-            readStaged(zipOfBytes(DATA_ENTRY to "{}".toByteArray(), "attachments/a.jpg" to ByteArray(0))),
-        )
+        assertEquals(ZipContent.BadFile("a.jpg"), readStaged(zipOfBytes(data, "attachments/a.jpg" to ByteArray(0))))
         // ZipOutputStream refuses repeated names, so the second name is patched in the bytes
         val repeated =
-            zipOfBytes("attachments/a.jpg" to jpeg, "attachments/b.jpg" to jpeg)
+            zipOfBytes(data, "attachments/a.jpg" to jpeg, "attachments/b.jpg" to jpeg)
                 .toString(Charsets.ISO_8859_1)
                 .replace("attachments/b.jpg", "attachments/a.jpg")
                 .toByteArray(Charsets.ISO_8859_1)
         assertEquals(ZipContent.BadFile("a.jpg"), readStaged(repeated))
-        assertEquals(ZipContent.BadFile("a.jpg"), readStaged(zipOfBytes("attachments/a.jpg" to jpeg), maxFileBytes = 6))
+        assertEquals(
+            ZipContent.BadFile("a.jpg"),
+            readStaged(zipOfBytes(data, "attachments/a.jpg" to jpeg), maxFileBytes = 6),
+        )
         assertEquals(
             ZipContent.Data("{}", mapOf("a.jpg" to FileKind.Jpeg)),
-            readStaged(zipOfBytes("attachments/a.jpg" to jpeg, DATA_ENTRY to "{}".toByteArray()), maxFileBytes = 7),
+            readStaged(zipOfBytes(data, "attachments/a.jpg" to jpeg), maxFileBytes = 7),
         )
+    }
+
+    @Test
+    fun `files together above the total cap or too many named files are refused`() {
+        val two = zipOfBytes(data, "attachments/a.jpg" to jpeg, "attachments/b.pdf" to pdf)
+        assertEquals(ZipContent.FilesTooLarge, readStaged(two, maxTotalBytes = jpeg.size + 1L))
+        assertEquals(
+            ZipContent.Data("{}", mapOf("a.jpg" to FileKind.Jpeg, "b.pdf" to FileKind.Pdf)),
+            readStaged(two, maxTotalBytes = jpeg.size.toLong() + pdf.size),
+        )
+        assertEquals(ZipContent.TooManyFiles, readStaged(two, maxFiles = 1))
     }
 }

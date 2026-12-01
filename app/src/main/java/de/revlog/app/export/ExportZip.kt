@@ -30,9 +30,15 @@ const val ATTACHMENTS_DIR = "attachments/"
  */
 const val MAX_DATA_BYTES = 16 * 1024 * 1024
 
+/** The most bytes all files under attachments/ of one import may take on disk (2 GiB). */
+const val MAX_STAGED_BYTES = 2L * 1024 * 1024 * 1024
+
+/** The most files under attachments/ one import stages. */
+const val MAX_STAGED_FILES = 10_000
+
 /** What an export zip holds. */
 sealed interface ZipContent {
-    /** data.json, and the files staged from attachments/ with the kind their first bytes show. */
+    /** data.json, and the files it names staged from attachments/ with the kind their first bytes show. */
     data class Data(
         val json: String,
         val files: Map<String, FileKind?> = emptyMap(),
@@ -44,10 +50,19 @@ sealed interface ZipContent {
     /** data.json is larger than [MAX_DATA_BYTES]. */
     data object TooLarge : ZipContent
 
-    /** A file under attachments/ is empty, larger than allowed or in the zip twice. */
+    /** A file under attachments/ comes before data.json, so the import cannot tell which files it needs. */
+    data object FilesBeforeData : ZipContent
+
+    /** A named file under attachments/ is empty, larger than allowed or in the zip twice. */
     data class BadFile(
         val name: String,
     ) : ZipContent
+
+    /** data.json names more files than one import stages. */
+    data object TooManyFiles : ZipContent
+
+    /** The named files together take more than one import stages. */
+    data object FilesTooLarge : ZipContent
 }
 
 /** The suggested file name, e.g. `revlog-export-2026-12-01.zip`. */
@@ -72,35 +87,70 @@ fun writeExportZip(
 }
 
 /**
- * Reads data.json of an export zip into memory, stopping as soon as it exceeds [maxBytes]. Files under
- * attachments/ with a name the app could have written stream into [stagingDir] (skipped without one), each up to
- * [maxFileBytes]; the caller cleans the directory up.
+ * Reads data.json of an export zip into memory, stopping as soon as it exceeds [maxBytes]; it comes first in the
+ * zip, and a file under attachments/ before it is refused. [named] tells from data.json which files it needs (none
+ * when it is not valid); only those stream into [stagingDir] (skipped without one), each up to [maxFileBytes] and
+ * together up to [maxTotalBytes] and [maxFiles]. Entries other than those are ignored. The caller cleans the
+ * directory up.
  */
 fun readExportZip(
     input: InputStream,
     stagingDir: File? = null,
     maxBytes: Int = MAX_DATA_BYTES,
     maxFileBytes: Long = MAX_FILE_BYTES,
+    maxTotalBytes: Long = MAX_STAGED_BYTES,
+    maxFiles: Int = MAX_STAGED_FILES,
+    named: (json: String) -> Set<String> = { emptySet() },
 ): ZipContent =
     try {
         val zip = ZipInputStream(input)
         var json: String? = null
+        var wanted = emptySet<String>()
         val files = HashMap<String, FileKind?>()
+        var total = 0L
         for (entry in generateSequence { zip.nextEntry }) {
             if (entry.isDirectory) continue
             val name = entry.name
+            val fileName = name.removePrefix(ATTACHMENTS_DIR).takeIf { name.startsWith(ATTACHMENTS_DIR) }
             when {
                 name == DATA_ENTRY && json == null -> {
-                    json = zip.readCapped(maxBytes)?.toString(Charsets.UTF_8) ?: return ZipContent.TooLarge
+                    val text = zip.readCapped(maxBytes)?.toString(Charsets.UTF_8) ?: return ZipContent.TooLarge
+                    json = text
+                    if (stagingDir == null) break
+                    wanted = named(text)
+                    if (wanted.size > maxFiles) return ZipContent.TooManyFiles
+                    if (wanted.isEmpty()) break
                 }
 
-                name.startsWith(ATTACHMENTS_DIR) && stagingDir != null -> {
-                    val fileName = name.removePrefix(ATTACHMENTS_DIR)
-                    if (!isValidFileName(fileName)) continue
+                fileName == null || stagingDir == null || !isValidFileName(fileName) -> {
+                    continue
+                }
+
+                json == null -> {
+                    return ZipContent.FilesBeforeData
+                }
+
+                fileName in wanted -> {
                     if (fileName in files) return ZipContent.BadFile(fileName)
-                    val kind =
-                        zip.stage(File(stagingDir, fileName), maxFileBytes) ?: return ZipContent.BadFile(fileName)
-                    files[fileName] = kind.kind
+                    val remaining = maxTotalBytes - total
+                    when (val staged = zip.stage(File(stagingDir, fileName), minOf(maxFileBytes, remaining))) {
+                        is Staging.Done -> {
+                            files[fileName] = staged.kind
+                            total += staged.size
+                        }
+
+                        Staging.Empty -> {
+                            return ZipContent.BadFile(fileName)
+                        }
+
+                        Staging.Overflow -> {
+                            return if (maxFileBytes <= remaining) {
+                                ZipContent.BadFile(fileName)
+                            } else {
+                                ZipContent.FilesTooLarge
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -121,16 +171,25 @@ private fun InputStream.readCapped(maxBytes: Int): ByteArray? {
     }
 }
 
-/** A staged file and the kind its first bytes show (null for none the app writes). */
-private class Staged(
-    val kind: FileKind?,
-)
+/** How copying one file to the staging directory went. */
+private sealed interface Staging {
+    /** Copied: [size] bytes, of the kind its first bytes show (null for none the app writes). */
+    class Done(
+        val kind: FileKind?,
+        val size: Long,
+    ) : Staging
 
-/** Copies the rest of the stream to [target]; null when it is empty or passes [maxBytes]. */
+    data object Empty : Staging
+
+    /** Larger than allowed; the copy stopped. */
+    data object Overflow : Staging
+}
+
+/** Copies the rest of the stream to [target], up to [maxBytes]. */
 private fun InputStream.stage(
     target: File,
     maxBytes: Long,
-): Staged? {
+): Staging {
     val header = ByteArray(HEADER_BYTES)
     var headerSize = 0
     var total = 0L
@@ -145,10 +204,10 @@ private fun InputStream.stage(
                 headerSize += take
             }
             total += read
-            if (total > maxBytes) return null
+            if (total > maxBytes) return Staging.Overflow
             out.write(buffer, 0, read)
         }
     }
-    if (total == 0L) return null
-    return Staged(FileKind.ofHeader(header.copyOf(headerSize)))
+    if (total == 0L) return Staging.Empty
+    return Staging.Done(FileKind.ofHeader(header.copyOf(headerSize)), total)
 }

@@ -77,6 +77,15 @@ sealed interface ImportError {
     data class BadFile(
         val file: String,
     ) : ImportError
+
+    /** A file under attachments/ comes before data.json in the zip. */
+    data object FilesBeforeData : ImportError
+
+    /** data.json names more files than one import takes ([MAX_STAGED_FILES]). */
+    data object TooManyFiles : ImportError
+
+    /** The named files together are larger than one import takes ([MAX_STAGED_BYTES]). */
+    data object FilesTooLarge : ImportError
 }
 
 /** A fully read and checked export, ready to replace the database. */
@@ -149,11 +158,12 @@ fun encodeExport(document: ExportDocument): String = json.encodeToString(ExportD
 
 /**
  * Reads, upgrades and validates a data.json without touching anything; the result is all or nothing. [files] are
- * the files under attachments/ in the zip with the kind their first bytes show.
+ * the files under attachments/ in the zip with the kind their first bytes show; null skips that check (see
+ * [checkFiles]), for finding out which files to stage.
  */
 fun parseExport(
     text: String,
-    files: Map<String, FileKind?> = emptyMap(),
+    files: Map<String, FileKind?>? = emptyMap(),
 ): ParsedExport {
     val document =
         try {
@@ -192,8 +202,9 @@ fun parseExport(
         }
     val (decoded, version) = document
     validate(decoded)?.let { return invalid(it) }
-    checkFiles(decoded, files)?.let { return invalid(it) }
-    return ParsedExport.Valid(ImportPreview(version, decoded.appVersion, decoded.exportedAt, decoded.toAllData()))
+    val data = decoded.toAllData()
+    if (files != null) checkFiles(data, files)?.let { return invalid(it) }
+    return ParsedExport.Valid(ImportPreview(version, decoded.appVersion, decoded.exportedAt, data))
 }
 
 private fun invalid(error: ImportError) = ParsedExport.Invalid(error)
@@ -362,16 +373,16 @@ fun validate(document: ExportDocument): ImportError? {
 }
 
 /**
- * The first file [document] names that [files] (the zip's attachments/ with the kind each one's first bytes show)
+ * The first file [data] names that [files] (the zip's attachments/ with the kind each one's first bytes show)
  * lacks or that is not of the named kind; null when all are there. Files no record names are ignored.
  */
 fun checkFiles(
-    document: ExportDocument,
+    data: AllData,
     files: Map<String, FileKind?>,
 ): ImportError? {
     val named =
-        document.vehicles.mapNotNull { vehicle -> vehicle.photoFile?.let { Triple(Section.Vehicle, vehicle.id, it) } } +
-            document.attachments.map { Triple(Section.Attachment, it.id, it.file) }
+        data.vehicles.mapNotNull { vehicle -> vehicle.photoFile?.let { Triple(Section.Vehicle, vehicle.id, it) } } +
+            data.attachments.map { Triple(Section.Attachment, it.id, it.file) }
     named.forEach { (section, id, file) ->
         if (file !in files) return ImportError.MissingFile(section, id, file)
         if (files[file] != FileKind.ofName(file)) return ImportError.BadFile(file)
