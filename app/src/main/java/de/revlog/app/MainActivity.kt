@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
      * since then is ignored, so the app opens as usual.
      */
     private fun handleReminder(intent: Intent) {
+        // Reopened from Recents: the task's root intent still carries the extra of an old tap
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val vehicleId = intent.getLongExtra(EXTRA_SERVICE_VEHICLE_ID, 0L).takeIf { it > 0L } ?: return
         intent.removeExtra(EXTRA_SERVICE_VEHICLE_ID)
         val container = (application as RevlogApplication).container
