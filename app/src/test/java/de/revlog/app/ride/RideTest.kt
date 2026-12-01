@@ -168,6 +168,33 @@ class RideTest {
     }
 
     @Test
+    fun `a dip before the first climb counts the climb from the bottom`() {
+        assertEquals(14.0, elevationGain(listOf(100.0, 96.0, 104.0, 110.0)), 1e-9)
+        assertEquals(54.0, elevationGain(listOf(100.0, 96.0, 120.0, 150.0)), 1e-9)
+    }
+
+    @Test
+    fun `rolling hills above the threshold count every rise`() {
+        assertEquals(24.0, elevationGain(listOf(100.0, 96.0, 104.0, 96.0, 104.0, 96.0, 104.0)), 1e-9)
+    }
+
+    @Test
+    fun `a first descent is no gain until the climb after it`() {
+        assertEquals(0.0, elevationGain(listOf(100.0, 103.0, 90.0, 80.0)), 1e-9)
+        assertEquals(30.0, elevationGain(listOf(100.0, 103.0, 90.0, 80.0, 110.0)), 1e-9)
+    }
+
+    @Test
+    fun `duration counts from the first raw fix even if it is inaccurate`() {
+        val points = north(21).toMutableList()
+        points[0] = points[0].copy(accuracy = 80.0)
+        val stats = rideStats(listOf(points))
+        assertEquals(Duration.ofSeconds(20), stats.duration)
+        assertEquals(190.0, stats.distanceMetres, 0.01)
+        assertEquals(Duration.ofSeconds(19), stats.movingTime)
+    }
+
+    @Test
     fun `elevation gain is summed per segment and skips missing values`() {
         val first = List(5) { i -> point(i.toLong(), 0.0, i * 10.0, speed = 10.0, elevation = 100.0 + i * 5) }
         val second =
