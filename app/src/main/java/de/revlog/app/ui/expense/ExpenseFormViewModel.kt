@@ -46,7 +46,9 @@ class ExpenseFormViewModel(
 
     private var attempted by mutableStateOf(false)
     private var saving = false
-    var saved by mutableStateOf(false)
+
+    /** The id of the saved expense, once saved. */
+    var savedId by mutableStateOf<Long?>(null)
         private set
 
     init {
@@ -98,8 +100,7 @@ class ExpenseFormViewModel(
                 notes = notes.trimmedOrNull(),
             )
         viewModelScope.launch {
-            container.expenses.save(expense)
-            saved = true
+            savedId = container.expenses.save(expense)
         }
         return null
     }

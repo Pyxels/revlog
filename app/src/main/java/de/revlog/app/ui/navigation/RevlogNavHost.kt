@@ -193,7 +193,16 @@ fun RevlogNavHost(
                 viewModel =
                     appViewModel { ExpenseFormViewModel(it, route.vehicleId, route.entryId, route.copyOfId) },
                 onClose = dropUnlessResumed { navController.popBackStack() },
-                onDone = { navController.popBackStack() },
+                onDone = { expenseId ->
+                    if (route.copyOfId == null) {
+                        navController.popBackStack()
+                    } else {
+                        // A saved copy replaces the original's detail, so edit and back act on what was just made
+                        navController.navigate(ExpenseDetailRoute(expenseId)) {
+                            popUpTo<ExpenseDetailRoute> { inclusive = true }
+                        }
+                    }
+                },
             )
         }
         composable<ExpenseDetailRoute> { entry ->
