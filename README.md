@@ -39,7 +39,7 @@ Each service task can have an interval by distance, time or both. A task is "due
 
 Settings, Data, Export writes one zip file with all your data to a place you pick (Downloads, a cloud folder, a USB stick). Import replaces all data in the app with the file's content after showing a summary and asking for confirmation. Exports from older revlog versions keep importing.
 
-The export includes receipts and vehicle photos. If Android backup is on in your phone's system settings, revlog's data is included in it as well, but without receipts and photos (Android's cloud backup allows only 25 MB per app); moving to a new phone with the device-to-device transfer keeps them. Keep an export if you want them safe.
+The export includes receipts and vehicle photos, and it is your backup: revlog stays out of Android's cloud backup. Moving to a new phone with Android's device-to-device transfer copies all data, files included.
 
 ## Developer guide
 

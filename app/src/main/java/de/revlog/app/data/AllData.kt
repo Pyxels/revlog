@@ -24,7 +24,7 @@ fun AllData.withFileNames(names: Map<String, String>): AllData =
 
 /**
  * [this] without the records whose file is not in [present]: attachments are dropped, vehicle photos cleared. An
- * export uses it, so a file lost (e.g. with a cloud backup restore, which has no files) cannot make it unimportable.
+ * export uses it, so a file lost (e.g. deleted by hand or by a storage error) cannot make it unimportable.
  */
 fun AllData.withoutMissingFiles(present: Set<String>): AllData =
     copy(

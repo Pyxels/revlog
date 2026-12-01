@@ -31,7 +31,7 @@ class TransferRepository(
 ) {
     /**
      * Writes everything to [uri], with the files of attachments and vehicle photos; returns what was written. A
-     * record whose file is missing (lost with a cloud backup restore, which leaves files out) is left out, so the
+     * record whose file is missing (lost to a storage error) is left out, so the
      * export always imports. When writing fails, the document the picker created is deleted (best effort), so no
      * empty or partial zip remains, and the error is rethrown.
      */

@@ -13,7 +13,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 
 ### Vehicles
 - Name, type (motorcycle, car), make/model, year, plate, VIN, purchase date and price, starting odometer, optional photo.
-- The photo (camera or picker, one per vehicle) shows as a thumbnail on the garage card; the vehicle form sets, replaces or removes it. It is stored, exported and left out of cloud backup like attachments.
+- The photo (camera or picker, one per vehicle) shows as a thumbnail on the garage card; the vehicle form sets, replaces or removes it. It is stored and exported like attachments.
 - Both vehicles are assumed to be petrol/diesel. EVs are out of scope.
 - A sold or replaced vehicle is archived, not deleted: it leaves the garage and stops all reminders, keeps its full history, stays in exports, and can be viewed or restored from the archived vehicles in the garage. Optional sale date and price.
 
@@ -61,13 +61,14 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Stored in app-private storage under generated names, viewed in-app or opened with the system viewer. Photos are downscaled to 2048 px on the long edge and stored as JPEG (quality 85, metadata such as location dropped); PDFs are kept as they are, up to 32 MB.
 - Forms end with the "add receipt" button, which offers the camera, the photo picker and a PDF picker; any number per entry. Added files show as thumbnails with a remove button; adding and removing take effect on save, closing the form discards them. A duplicated expense starts without attachments.
 - Entry details show the thumbnails below the facts (nothing without any); a photo opens full screen in the app (pinch to zoom), a PDF in the system viewer.
-- Deleting an entry deletes its attachments. They are in the export, but not in Android cloud backup (its 25 MB quota would stop the whole backup); device-to-device transfer keeps them.
+- Deleting an entry deletes its attachments. They are in the export.
 
 ### Export and import
 - Manual only, from settings. Export writes `revlog-export-YYYY-MM-DD.zip` through the system file picker: `data.json` at the root, the files of attachments and vehicle photos in `attachments/` beside it, and `tracks/` once rides exist.
 - `data.json` holds every record, archived vehicles included, with its original id, so links survive. App settings and the reminder notification state are not exported; the state is rebuilt silently after an import. Dates are ISO-8601, money integer cents, enums lowercase names.
 - The format carries a `formatVersion`. Older versions are upgraded on import; a newer version is refused with a message.
 - Import reads and checks the whole file first (version, required fields, ids, links, and that every file the data names is in `attachments/` and of its type). A broken file is refused and nothing changes. A valid one shows a summary (export date, counts per kind), and after an explicit confirmation replaces all app data in one transaction. The app then shows the first vehicle of the imported garage.
+- The app is left out of Android cloud backup; the export is the backup. Device-to-device transfer to a new phone copies all data.
 
 ## Screens
 
