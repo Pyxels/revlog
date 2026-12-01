@@ -56,6 +56,8 @@ data class RevlogTypography(
     val labelWide: TextStyle,
     /** Text of buttons. */
     val button: TextStyle,
+    /** Text of an accent-filled button inside a screen, e.g. "add entry". */
+    val buttonBold: TextStyle,
     /** Text of the primary button at the bottom of a form. */
     val buttonLarge: TextStyle,
     /** Unit next to a large readout. */
@@ -108,6 +110,7 @@ internal val InstrumentTypography =
         label = style(BarlowCondensed, FontWeight.SemiBold, 13.sp, 16.sp, 1.2.sp),
         labelWide = style(BarlowCondensed, FontWeight.SemiBold, 13.sp, 16.sp, 1.4.sp),
         button = style(BarlowCondensed, FontWeight.SemiBold, 15.sp, 20.sp, 1.4.sp),
+        buttonBold = style(BarlowCondensed, FontWeight.Bold, 15.sp, 20.sp, 1.4.sp),
         buttonLarge = style(BarlowCondensed, FontWeight.Bold, 18.sp, 24.sp, 1.5.sp),
         unit = style(BarlowCondensed, FontWeight.SemiBold, 16.sp, 24.sp, 1.5.sp),
         body = style(Barlow, FontWeight.Medium, 16.sp, 20.sp),

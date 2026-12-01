@@ -1,0 +1,333 @@
+package de.revlog.app.ui.timeline
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.revlog.app.R
+import de.revlog.app.format.formatCents
+import de.revlog.app.format.formatDayMonth
+import de.revlog.app.format.formatKm
+import de.revlog.app.format.formatMonthYear
+import de.revlog.app.ui.components.FloatingAddButton
+import de.revlog.app.ui.components.ListHeading
+import de.revlog.app.ui.components.MenuAction
+import de.revlog.app.ui.components.PanelMenu
+import de.revlog.app.ui.components.Placeholder
+import de.revlog.app.ui.components.bottomHairline
+import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.serviceentry.doneByText
+import de.revlog.app.ui.serviceentry.entryTitle
+import de.revlog.app.ui.theme.RevlogTheme
+
+/** Where the timeline leads. A read-only timeline (archived vehicle) offers no adding and no editing. */
+class TimelineActions(
+    val onOpenService: (entryId: Long) -> Unit,
+    val onEditReading: ((readingId: Long) -> Unit)?,
+    val onAddService: (() -> Unit)?,
+    val onAddReading: (() -> Unit)?,
+)
+
+/** The Timeline tab: all entries of the vehicle, newest first, by month, filterable by kind. */
+@Composable
+fun TimelineScreen(
+    viewModel: TimelineViewModel,
+    actions: TimelineActions,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    TimelineContent(state = state, onSelectFilter = viewModel::select, actions = actions, modifier = modifier)
+}
+
+/** The filter chips over the list of months, with "add entry" unless read-only. */
+@Composable
+fun TimelineContent(
+    state: TimelineState,
+    onSelectFilter: (TimelineFilter) -> Unit,
+    actions: TimelineActions,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxSize()) {
+        FilterChips(selected = state.filter, onSelect = onSelectFilter)
+        Box(Modifier.weight(1f)) {
+            val months = state.months ?: return@Box
+            if (months.isEmpty()) {
+                Placeholder(
+                    title = stringResource(R.string.timeline_empty_title),
+                    body =
+                        stringResource(
+                            if (actions.onAddService ==
+                                null
+                            ) {
+                                R.string.timeline_empty_read_only
+                            } else {
+                                R.string.timeline_empty_body
+                            },
+                        ),
+                )
+            } else {
+                TimelineList(months, actions, bottomPadding = if (actions.onAddService != null) 80.dp else 16.dp)
+            }
+            if (actions.onAddService != null) {
+                AddEntryButton(
+                    filter = state.filter,
+                    actions = actions,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterChips(
+    selected: TimelineFilter,
+    onSelect: (TimelineFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        TimelineFilter.entries.forEach { filter ->
+            val isSelected = filter == selected
+            val shape = RevlogTheme.shapes.button
+            Row(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(shape)
+                        .background(if (isSelected) RevlogTheme.colors.accent else RevlogTheme.colors.panel)
+                        .border(
+                            RevlogTheme.shapes.hairline,
+                            if (isSelected) RevlogTheme.colors.accent else RevlogTheme.colors.line,
+                            shape,
+                        ).selectable(selected = isSelected, role = Role.Tab) { onSelect(filter) },
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val color = if (isSelected) RevlogTheme.colors.onAccent else RevlogTheme.colors.text
+                if (isSelected) {
+                    Icon(RevlogIcons.Check, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+                }
+                Text(stringResource(filter.label).uppercase(), style = RevlogTheme.typography.label, color = color)
+            }
+        }
+        // The grid keeps room for the kinds still to come (fuel, expense, ride)
+        repeat(FILTER_SLOTS - TimelineFilter.entries.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+private const val FILTER_SLOTS = 5
+
+private val TimelineFilter.label: Int
+    get() =
+        when (this) {
+            TimelineFilter.All -> R.string.timeline_filter_all
+            TimelineFilter.Service -> R.string.entry_kind_service
+        }
+
+@Composable
+private fun TimelineList(
+    months: List<TimelineMonth>,
+    actions: TimelineActions,
+    bottomPadding: Dp,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPadding),
+    ) {
+        months.forEach { month ->
+            item(key = month.month.toString()) {
+                val total = month.totalCents?.let { stringResource(R.string.money_eur, formatCents(it)) }
+                ListHeading(
+                    title = formatMonthYear(month.month),
+                    trailing = total,
+                    trailingDescription = total?.let { stringResource(R.string.timeline_total, it) },
+                )
+            }
+            items(month.items, key = { it.key }) { item ->
+                when (item) {
+                    is TimelineItem.Service -> {
+                        val details = item.details
+                        EntryRow(
+                            icon = RevlogIcons.Service,
+                            title = entryTitle(details),
+                            amount =
+                                details.entry.costCents?.let {
+                                    stringResource(
+                                        R.string.money_eur,
+                                        formatCents(it),
+                                    )
+                                },
+                            kind = stringResource(R.string.entry_kind_service),
+                            facts =
+                                stringResource(
+                                    R.string.joined_pair,
+                                    stringResource(R.string.km_value, formatKm(details.km)),
+                                    doneByText(details.entry),
+                                ),
+                            date = formatDayMonth(item.date),
+                            onClick = { actions.onOpenService(details.entry.id) },
+                        )
+                    }
+
+                    is TimelineItem.Reading -> {
+                        val onEdit = actions.onEditReading
+                        EntryRow(
+                            icon = RevlogIcons.Overview,
+                            title = stringResource(R.string.timeline_reading),
+                            amount = null,
+                            kind = stringResource(R.string.odometer_title),
+                            facts = stringResource(R.string.km_value, formatKm(item.reading.km)),
+                            date = formatDayMonth(item.date),
+                            onClick = onEdit?.let { { it(item.reading.id) } },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val TimelineItem.key: String
+    get() =
+        when (this) {
+            is TimelineItem.Service -> "service-${details.entry.id}"
+            is TimelineItem.Reading -> "reading-${reading.id}"
+        }
+
+/** A 72 dp list row: kind icon, title and amount, then kind label, facts and date. */
+@Composable
+private fun EntryRow(
+    icon: ImageVector,
+    title: String,
+    amount: String?,
+    kind: String,
+    facts: String,
+    date: String,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+                .bottomHairline()
+                .semantics(mergeDescendants = true) {}
+                .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .background(RevlogTheme.colors.panel, RevlogTheme.shapes.tile)
+                    .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.line, RevlogTheme.shapes.tile),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = RevlogTheme.colors.text, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = RevlogTheme.typography.body,
+                    color = RevlogTheme.colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (amount != null) {
+                    Text(amount, style = RevlogTheme.typography.numberSmall, color = RevlogTheme.colors.text)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(kind.uppercase(), style = RevlogTheme.typography.label, color = RevlogTheme.colors.muted)
+                Text(
+                    text = facts,
+                    style = RevlogTheme.typography.numberSmall,
+                    color = RevlogTheme.colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(date, style = RevlogTheme.typography.numberSmall, color = RevlogTheme.colors.muted)
+            }
+        }
+    }
+}
+
+/** "Add entry": the service form directly while the service filter is on, otherwise a picker of the kinds. */
+@Composable
+private fun AddEntryButton(
+    filter: TimelineFilter,
+    actions: TimelineActions,
+    modifier: Modifier = Modifier,
+) {
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    val onAddService = actions.onAddService ?: return
+    val onAddReading = actions.onAddReading ?: return
+    Box(modifier) {
+        FloatingAddButton(
+            text = stringResource(R.string.timeline_add_entry),
+            onClick = {
+                when (filter) {
+                    TimelineFilter.Service -> onAddService()
+                    TimelineFilter.All -> pickerOpen = true
+                }
+            },
+        )
+        PanelMenu(
+            expanded = pickerOpen,
+            onDismiss = { pickerOpen = false },
+            actions =
+                listOf(
+                    MenuAction(RevlogIcons.Service, stringResource(R.string.entry_kind_service), onAddService),
+                    MenuAction(RevlogIcons.Overview, stringResource(R.string.timeline_reading), onAddReading),
+                ),
+        )
+    }
+}

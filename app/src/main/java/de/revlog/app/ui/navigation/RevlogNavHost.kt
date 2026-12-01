@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavController
@@ -17,14 +19,24 @@ import androidx.navigation.toRoute
 import de.revlog.app.ui.appViewModel
 import de.revlog.app.ui.archive.ArchiveVehicleScreen
 import de.revlog.app.ui.archive.ArchiveVehicleViewModel
+import de.revlog.app.ui.archive.ArchivedHistoryScreen
+import de.revlog.app.ui.archive.ArchivedHistoryViewModel
 import de.revlog.app.ui.archive.ArchivedVehiclesScreen
 import de.revlog.app.ui.archive.ArchivedVehiclesViewModel
 import de.revlog.app.ui.garage.GarageScreen
 import de.revlog.app.ui.garage.GarageViewModel
 import de.revlog.app.ui.odometer.OdometerFormScreen
 import de.revlog.app.ui.odometer.OdometerFormViewModel
+import de.revlog.app.ui.service.TaskFormScreen
+import de.revlog.app.ui.service.TaskFormViewModel
+import de.revlog.app.ui.serviceentry.ServiceEntryDetailScreen
+import de.revlog.app.ui.serviceentry.ServiceEntryDetailViewModel
+import de.revlog.app.ui.serviceentry.ServiceEntryFormScreen
+import de.revlog.app.ui.serviceentry.ServiceEntryFormViewModel
 import de.revlog.app.ui.settings.SettingsScreen
 import de.revlog.app.ui.theme.RevlogTheme
+import de.revlog.app.ui.timeline.TimelineViewModel
+import de.revlog.app.ui.vehicle.VehicleActions
 import de.revlog.app.ui.vehicle.VehicleScaffold
 import de.revlog.app.ui.vehicle.VehicleState
 import de.revlog.app.ui.vehicle.VehicleViewModel
@@ -66,6 +78,7 @@ fun RevlogNavHost(modifier: Modifier = Modifier) {
             ArchivedVehiclesScreen(
                 viewModel = appViewModel { ArchivedVehiclesViewModel(it) },
                 onBack = dropUnlessResumed { navController.popBackStack() },
+                onOpenHistory = dropUnlessResumedWith { navController.navigate(ArchivedHistoryRoute(it)) },
             )
         }
         composable<AddVehicleRoute> {
@@ -94,9 +107,51 @@ fun RevlogNavHost(modifier: Modifier = Modifier) {
         composable<OdometerRoute> { entry ->
             val route = entry.toRoute<OdometerRoute>()
             OdometerFormScreen(
-                viewModel = appViewModel { OdometerFormViewModel(it, route.vehicleId) },
+                viewModel = appViewModel { OdometerFormViewModel(it, route.vehicleId, route.readingId) },
                 onClose = dropUnlessResumed { navController.popBackStack() },
                 onDone = { navController.popBackStack() },
+            )
+        }
+        composable<TaskFormRoute> { entry ->
+            val route = entry.toRoute<TaskFormRoute>()
+            TaskFormScreen(
+                viewModel = appViewModel { TaskFormViewModel(it, route.vehicleId, route.taskId) },
+                onClose = dropUnlessResumed { navController.popBackStack() },
+                onDone = { navController.popBackStack() },
+            )
+        }
+        composable<ServiceEntryFormRoute> { entry ->
+            val route = entry.toRoute<ServiceEntryFormRoute>()
+            ServiceEntryFormScreen(
+                viewModel = appViewModel { ServiceEntryFormViewModel(it, route.vehicleId, route.entryId) },
+                onClose = dropUnlessResumed { navController.popBackStack() },
+                onDone = { navController.popBackStack() },
+            )
+        }
+        composable<ServiceEntryDetailRoute> { entry ->
+            val route = entry.toRoute<ServiceEntryDetailRoute>()
+            val onEdit =
+                dropUnlessResumedWith<Pair<Long, Long>> { (vehicleId, entryId) ->
+                    navController.navigate(ServiceEntryFormRoute(vehicleId, entryId))
+                }
+            ServiceEntryDetailScreen(
+                viewModel = appViewModel { ServiceEntryDetailViewModel(it, route.entryId) },
+                readOnly = route.readOnly,
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onEdit = { vehicleId, entryId -> onEdit(vehicleId to entryId) },
+                onDone = { navController.popBackStack() },
+            )
+        }
+        composable<ArchivedHistoryRoute> { entry ->
+            val route = entry.toRoute<ArchivedHistoryRoute>()
+            ArchivedHistoryScreen(
+                timelineViewModel = appViewModel { TimelineViewModel(it, route.vehicleId) },
+                vehicleViewModel = appViewModel { ArchivedHistoryViewModel(it, route.vehicleId) },
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onOpenService =
+                    dropUnlessResumedWith { entryId ->
+                        navController.navigate(ServiceEntryDetailRoute(entryId, readOnly = true))
+                    },
             )
         }
     }
@@ -128,13 +183,28 @@ private fun VehicleDestination(navController: NavController) {
             VehicleScaffold(
                 vehicle = current.vehicle,
                 currentReading = current.currentReading,
-                onOpenGarage = dropUnlessResumed { navController.navigate(GarageRoute) },
-                onEdit = dropUnlessResumed { navController.navigate(EditVehicleRoute(id)) },
-                onArchive = dropUnlessResumed { navController.navigate(ArchiveVehicleRoute(id)) },
-                onUpdateReading = dropUnlessResumed { navController.navigate(OdometerRoute(id)) },
+                actions =
+                    VehicleActions(
+                        onOpenGarage = dropUnlessResumed { navController.navigate(GarageRoute) },
+                        onEdit = dropUnlessResumed { navController.navigate(EditVehicleRoute(id)) },
+                        onArchive = dropUnlessResumed { navController.navigate(ArchiveVehicleRoute(id)) },
+                        onUpdateReading = dropUnlessResumed { navController.navigate(OdometerRoute(id)) },
+                        onEditReading = dropUnlessResumedWith { navController.navigate(OdometerRoute(id, it)) },
+                        onAddService = dropUnlessResumed { navController.navigate(ServiceEntryFormRoute(id)) },
+                        onOpenService = dropUnlessResumedWith { navController.navigate(ServiceEntryDetailRoute(it)) },
+                        onAddTask = dropUnlessResumed { navController.navigate(TaskFormRoute(id)) },
+                        onEditTask = dropUnlessResumedWith { navController.navigate(TaskFormRoute(id, it)) },
+                    ),
             )
         }
     }
+}
+
+/** Like [dropUnlessResumed], for a callback that takes a value such as an entry id. */
+@Composable
+private fun <T> dropUnlessResumedWith(block: (T) -> Unit): (T) -> Unit {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    return { value -> if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) block(value) }
 }
 
 /** Back to the vehicle tabs, dropping everything opened on top of them. */
