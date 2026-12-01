@@ -62,6 +62,7 @@ import de.revlog.app.format.formatConsumption
 import de.revlog.app.format.formatCostPerKm
 import de.revlog.app.format.formatKm
 import de.revlog.app.format.formatMonthShort
+import de.revlog.app.format.formatPricePerLitre
 import de.revlog.app.fuel.Segment
 import de.revlog.app.stats.consumptionChart
 import de.revlog.app.ui.components.Panel
@@ -104,7 +105,13 @@ fun StatsScreen(
                     .padding(top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            TotalsPanel(summary, average, figures.vehicle.type)
+            TotalsPanel(
+                summary = summary,
+                average = average,
+                last = figures.lastConsumptionOf(year),
+                pricePerLitreCents = figures.pricePerLitreOf(year),
+                type = figures.vehicle.type,
+            )
             Section(
                 title = stringResource(R.string.stats_consumption_title),
                 trailing = stringResource(R.string.unit_consumption),
@@ -205,11 +212,13 @@ private fun YearButton(
     }
 }
 
-/** Total cost and average consumption large, cost per km and distance below. */
+/** Total cost and average consumption large; cost per km, distance, last consumption and price per litre below. */
 @Composable
 private fun TotalsPanel(
     summary: CostSummary,
     average: Double?,
+    last: Double?,
+    pricePerLitreCents: Double?,
     type: VehicleType,
 ) {
     val eur = stringResource(R.string.unit_eur)
@@ -252,6 +261,23 @@ private fun TotalsPanel(
                             R.string.stats_distance_driven
                         },
                     ),
+                large = false,
+                first = false,
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(RevlogTheme.shapes.hairline).background(RevlogTheme.colors.line))
+        TotalsRow {
+            TotalCell(
+                value = last?.let { formatConsumption(it) },
+                unit = stringResource(R.string.unit_consumption),
+                label = stringResource(R.string.stats_last_consumption),
+                large = false,
+                first = true,
+            )
+            TotalCell(
+                value = pricePerLitreCents?.let { formatPricePerLitre(it) },
+                unit = eur,
+                label = stringResource(R.string.stats_price_per_litre),
                 large = false,
                 first = false,
             )

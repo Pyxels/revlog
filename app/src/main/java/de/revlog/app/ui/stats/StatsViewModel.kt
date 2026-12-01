@@ -11,6 +11,7 @@ import de.revlog.app.costs.ServiceCost
 import de.revlog.app.costs.costOverview
 import de.revlog.app.data.Vehicle
 import de.revlog.app.data.toFillUp
+import de.revlog.app.fuel.FillUp
 import de.revlog.app.fuel.FuelStats
 import de.revlog.app.fuel.Segment
 import de.revlog.app.fuel.averageConsumption
@@ -29,6 +30,7 @@ data class VehicleFigures(
     val vehicle: Vehicle,
     val costs: CostOverview,
     val fuel: FuelStats,
+    val fillUps: List<FillUp>,
 ) {
     /** The years the stats can show: from the first year with data (or this year) to this year. */
     fun years(today: LocalDate): IntRange {
@@ -41,6 +43,16 @@ data class VehicleFigures(
     fun segmentsOf(year: Int): List<Segment> = fuel.segments.filter { it.closing.date.year == year }
 
     fun averageConsumptionOf(year: Int): Double? = averageConsumption(segmentsOf(year))
+
+    /** Consumption of the newest valid segment closing in [year]. */
+    fun lastConsumptionOf(year: Int): Double? = segmentsOf(year).lastOrNull()?.consumption
+
+    /** Fuel cost over litres of the fill-ups in [year], cents per litre; null without litres. */
+    fun pricePerLitreOf(year: Int): Double? {
+        val inYear = fillUps.filter { it.date.year == year }
+        val litres = inYear.sumOf { it.litres }
+        return if (litres > 0) inYear.sumOf { it.totalPriceCents } / litres else null
+    }
 }
 
 /** The figures of one vehicle for the overview and the Stats tab; one instance per vehicle (keyed). */
@@ -64,7 +76,8 @@ class StatsViewModel(
                     readings = readings.map { KmReading(it.id, it.date, it.km) },
                     ownership = Ownership(startKm = vehicle.startOdometerKm, salePriceCents = vehicle.salePriceCents),
                 )
-            VehicleFigures(vehicle, costs, fuelStats(fillUps.map { it.toFillUp() }))
+            val all = fillUps.map { it.toFillUp() }
+            VehicleFigures(vehicle, costs, fuelStats(all), all)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val selectedYear = MutableStateFlow<Int?>(null)

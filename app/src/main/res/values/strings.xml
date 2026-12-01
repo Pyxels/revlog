@@ -321,6 +321,8 @@
     <string name="stats_total_cost">Total cost</string>
     <string name="stats_average_consumption">Avg consumption</string>
     <string name="stats_cost_per_km">Cost per km</string>
+    <string name="stats_last_consumption">Last consumption</string>
+    <string name="stats_price_per_litre">Avg price per l</string>
     <string name="stats_distance_ridden">Distance ridden</string>
     <string name="stats_distance_driven">Distance driven</string>
     <string name="stats_consumption_title">Consumption per fill-up</string>
