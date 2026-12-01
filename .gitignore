@@ -20,3 +20,6 @@ captures/
 # IDE
 .idea/
 *.iml
+
+# agent worktrees
+.claude/worktrees/
