@@ -120,7 +120,8 @@
     <string name="task_margin">Due soon margin</string>
     <string name="task_warn_km">Due soon, km before</string>
     <string name="task_warn_days">Due soon, days before</string>
-    <string name="task_number_error">Enter a number above 0, or leave it empty</string>
+    <string name="task_interval_error">Enter a number above 0, or leave it empty</string>
+    <string name="task_warn_error">Enter a number of 0 or more, or leave it empty</string>
     <string name="task_done_on">Done %1$s</string>
     <string name="task_never_done">Not done yet</string>
     <string name="task_every_km">Every %1$s km</string>

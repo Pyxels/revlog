@@ -85,6 +85,7 @@ fun TaskFormScreen(
             NumberWell(
                 state = viewModel.text(TaskField.IntervalKm),
                 error = viewModel.hasError(TaskField.IntervalKm),
+                errorText = R.string.task_interval_error,
                 label = R.string.task_interval_km,
                 unit = R.string.unit_km,
                 focusRequester = focus.getValue(TaskField.IntervalKm),
@@ -93,6 +94,7 @@ fun TaskFormScreen(
             NumberWell(
                 state = viewModel.text(TaskField.IntervalMonths),
                 error = viewModel.hasError(TaskField.IntervalMonths),
+                errorText = R.string.task_interval_error,
                 label = R.string.task_interval_months,
                 unit = R.string.unit_months,
                 focusRequester = focus.getValue(TaskField.IntervalMonths),
@@ -104,6 +106,7 @@ fun TaskFormScreen(
                 NumberWell(
                     state = viewModel.text(TaskField.WarnKm),
                     error = viewModel.hasError(TaskField.WarnKm),
+                    errorText = R.string.task_warn_error,
                     label = R.string.task_warn_km,
                     unit = R.string.unit_km,
                     focusRequester = focus.getValue(TaskField.WarnKm),
@@ -112,6 +115,7 @@ fun TaskFormScreen(
                 NumberWell(
                     state = viewModel.text(TaskField.WarnDays),
                     error = viewModel.hasError(TaskField.WarnDays),
+                    errorText = R.string.task_warn_error,
                     label = R.string.task_warn_days,
                     unit = R.string.unit_days,
                     focusRequester = focus.getValue(TaskField.WarnDays),
@@ -164,6 +168,7 @@ fun TaskFormScreen(
 private fun NumberWell(
     state: TextFieldState,
     error: Boolean,
+    @StringRes errorText: Int,
     @StringRes label: Int,
     @StringRes unit: Int,
     focusRequester: FocusRequester,
@@ -176,7 +181,7 @@ private fun NumberWell(
         input = WellInput.Digits,
         maxLength = 6,
         unit = stringResource(unit),
-        note = if (error) FieldNote.Error(stringResource(R.string.task_number_error)) else null,
+        note = if (error) FieldNote.Error(stringResource(errorText)) else null,
         focusRequester = focusRequester,
     )
 }

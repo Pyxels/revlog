@@ -55,8 +55,7 @@ fun ServiceScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 72.dp)
                                 .clickable(role = Role.Button) { onEditTask(item.task.id) }
-                                .bottomHairline()
-                                .padding(vertical = 6.dp),
+                                .bottomHairline(),
                     )
                 }
             }
