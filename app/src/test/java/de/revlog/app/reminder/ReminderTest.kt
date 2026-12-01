@@ -83,9 +83,32 @@ class ReminderTest {
         // 10% of a year is 36 days, above the floor
         assertEquals(TaskState.Ok, status(year, today = "2026-11-25").state)
         assertEquals(TaskState.DueSoon, status(year, today = "2026-11-26").state)
-        // 10% of a month is 3 days, so the 30 day floor applies
+        // 6 months are 181 days: 10% is 18 days, so the 30 day floor applies (below the 45 day cap)
+        val halfYear = ServiceInterval(km = null, months = 6)
+        assertEquals(TaskState.Ok, status(halfYear, today = "2026-05-31").state)
+        assertEquals(TaskState.DueSoon, status(halfYear, today = "2026-06-01").state)
+    }
+
+    @Test
+    fun `default margin is capped at a quarter of a short distance interval`() {
+        // Chain lube every 500 km: the 500 km floor is capped at 125 km
+        val chain = ServiceInterval(km = 500, months = null)
+        assertEquals(TaskState.Ok, status(chain, currentKm = 10_374).state)
+        assertEquals(TaskState.DueSoon, status(chain, currentKm = 10_375).state)
+        // 1500 km: the cap of 375 km is below the floor
+        val short = ServiceInterval(km = 1_500, months = null)
+        assertEquals(TaskState.Ok, status(short, currentKm = 11_124).state)
+        assertEquals(TaskState.DueSoon, status(short, currentKm = 11_125).state)
+    }
+
+    @Test
+    fun `default margin is capped at a quarter of a short time interval`() {
+        // A month of 31 days: the 30 day floor is capped at 7 days
         assertEquals(TaskState.Ok, status(month, today = "2026-01-01").state)
-        assertEquals(TaskState.DueSoon, status(month, today = "2026-01-02").state)
+        assertEquals(TaskState.Ok, status(month, today = "2026-01-24").state)
+        val s = status(month, today = "2026-01-25")
+        assertEquals(TaskState.DueSoon, s.state)
+        assertEquals(7L, s.remainingDays)
     }
 
     @Test
@@ -118,8 +141,8 @@ class ReminderTest {
 
     @Test
     fun `with both intervals the worse state decides even if the other has less share left`() {
-        // Distance: 15% left of 50000 km is ok. Time: 1 month with 25 days left is due soon by the 30 day floor.
-        val s = status(ServiceInterval(km = 50_000, months = 1), currentKm = 52_500, today = "2026-01-07")
+        // Distance: 15% left of 50000 km is ok. Time: 1 month with 6 of 31 days left (19%) is due soon.
+        val s = status(ServiceInterval(km = 50_000, months = 1), currentKm = 52_500, today = "2026-01-26")
         assertEquals(TaskState.DueSoon, s.state)
         assertEquals(IntervalLimit.Time, s.limit)
         assertEquals(0.15, s.shareLeft, 1e-9)
@@ -145,6 +168,10 @@ class ReminderTest {
         val days = year.copy(warnDays = 7)
         assertEquals(TaskState.Ok, status(days, today = "2026-12-24").state)
         assertEquals(TaskState.DueSoon, status(days, today = "2026-12-25").state)
+
+        // Overrides are not capped
+        assertEquals(TaskState.DueSoon, status(month.copy(warnDays = 20), today = "2026-01-12").state)
+        assertEquals(TaskState.Ok, status(month.copy(warnDays = 20), today = "2026-01-11").state)
 
         val zero = km10k.copy(warnKm = 0)
         assertEquals(TaskState.Ok, status(zero, currentKm = 19_999).state)
@@ -206,11 +233,11 @@ class ReminderTest {
 
     @Test
     fun `a due soon task by margin floor sorts before an ok task with less share left`() {
-        // Ok with half of a 2000 km interval left
-        val okHalf = status(km2k, currentKm = 11_000)
-        // One month interval right after the service: due soon by the 30 day floor with nearly the whole interval
-        val soonFull = status(month, today = "2026-01-02")
-        assertEquals(TaskState.DueSoon, soonFull.state)
-        assertEquals(listOf(soonFull, okHalf), listOf(okHalf, soonFull).sortedWith(MostUrgentFirst))
+        // Ok with 11% of a 10000 km interval left
+        val okLittle = status(km10k, currentKm = 18_900)
+        // Due soon by the 30 day floor with 30 of 181 days (17%) left
+        val soonMore = status(ServiceInterval(km = null, months = 6), today = "2026-06-01")
+        assertEquals(TaskState.DueSoon, soonMore.state)
+        assertEquals(listOf(soonMore, okLittle), listOf(okLittle, soonMore).sortedWith(MostUrgentFirst))
     }
 }

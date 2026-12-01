@@ -28,7 +28,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - A **service task** is a reusable thing you do to a vehicle (oil change, chain lube, brake fluid, tyres, HU/TÜV) with an optional interval by distance, by time, or both (whichever comes first).
 - A **service entry** records date, odometer, the tasks performed, cost, workshop or DIY, and notes. Logging it resets the reminder of each task it contains.
 - Each task shows a status: ok, due soon, overdue, with remaining km and days.
-- A task is due soon when 10% of its interval is left, but at least 500 km or 30 days before it is due. The margin can be overridden per task.
+- A task is due soon when 10% of its interval is left, but at least 500 km or 30 days before it is due, and at most 25% of the interval. The margin can be overridden per task.
 - Starter task templates per vehicle type (chain care for the motorcycle, etc.) that can be edited or deleted.
 - Time-based intervals are checked by a daily background job. Distance-based intervals are checked against the last real odometer reading, so they can only change status when a new reading is logged. The "due soon" margin covers the gap between readings.
 - A notification is posted when a task becomes due soon or overdue.

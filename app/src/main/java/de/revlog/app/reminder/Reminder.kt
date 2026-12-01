@@ -5,7 +5,7 @@ import java.time.temporal.ChronoUnit
 
 /**
  * When a service task is due again: every [km] kilometres and/or every [months] calendar months, whichever comes
- * first. [warnKm] and [warnDays] replace the default due-soon margin of their dimension. A value of zero or less
+ * first. [warnKm] and [warnDays] replace the default due-soon margin of their dimension, uncapped. A value of zero or less
  * counts as not set.
  */
 data class ServiceInterval(
@@ -48,7 +48,10 @@ data class TaskStatus(
     val limit: IntervalLimit,
 )
 
-/** The default due-soon margin: 10% of the interval, but at least this much. */
+/**
+ * The default due-soon margin: 10% of the interval, but at least this much, and never more than a quarter of the
+ * interval, so short intervals are not due soon right after they were done.
+ */
 const val MIN_WARN_KM = 500
 const val MIN_WARN_DAYS = 30
 
@@ -73,12 +76,8 @@ fun taskStatus(
     val remainingKm = dueKm?.let { it - currentKm }
     val distance =
         if (intervalKm != null && remainingKm != null) {
-            val margin = interval.warnKm ?: maxOf(MIN_WARN_KM, intervalKm / 10)
-            Dimension(
-                IntervalLimit.Distance,
-                state(remainingKm.toLong(), margin.toLong()),
-                remainingKm.share(intervalKm),
-            )
+            val margin = interval.warnKm?.toLong() ?: defaultMargin(intervalKm.toLong(), MIN_WARN_KM.toLong())
+            Dimension(IntervalLimit.Distance, state(remainingKm.toLong(), margin), remainingKm.share(intervalKm))
         } else {
             null
         }
@@ -89,7 +88,7 @@ fun taskStatus(
     val time =
         if (fromDate != null && dueDate != null && remainingDays != null) {
             val intervalDays = ChronoUnit.DAYS.between(fromDate, dueDate)
-            val margin = interval.warnDays?.toLong() ?: maxOf(MIN_WARN_DAYS.toLong(), intervalDays / 10)
+            val margin = interval.warnDays?.toLong() ?: defaultMargin(intervalDays, MIN_WARN_DAYS.toLong())
             Dimension(IntervalLimit.Time, state(remainingDays, margin), remainingDays.share(intervalDays))
         } else {
             null
@@ -117,6 +116,12 @@ private fun urgency(state: TaskState): Int =
         TaskState.DueSoon -> 1
         TaskState.Ok -> 2
     }
+
+/** 10% of [interval] but at least [minimum], capped at a quarter of [interval]; floored, as remaining is whole. */
+private fun defaultMargin(
+    interval: Long,
+    minimum: Long,
+): Long = minOf(maxOf(minimum, interval / 10), interval / 4)
 
 private fun state(
     remaining: Long,
