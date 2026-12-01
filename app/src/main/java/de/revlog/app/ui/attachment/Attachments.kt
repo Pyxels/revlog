@@ -63,7 +63,8 @@ fun rememberAttachmentStore(): AttachmentStore {
     return remember(context) { (context.applicationContext as RevlogApplication).container.attachments.files }
 }
 
-private val TileSize = 72.dp
+/** Size of an attachment thumbnail. */
+val TileSize = 72.dp
 
 /** What a thumbnail shows while and after it loads. */
 internal sealed interface Thumb {
@@ -82,7 +83,7 @@ internal sealed interface Thumb {
  * or unreadable shows its kind's icon.
  */
 @Composable
-private fun AttachmentTile(
+fun AttachmentTile(
     file: String,
     kind: FileKind,
     modifier: Modifier = Modifier,
@@ -255,7 +256,7 @@ fun AttachmentsField(
 
 /** A round remove mark in the corner of a tile, with a 48 dp touch target. */
 @Composable
-private fun RemoveButton(
+fun RemoveButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

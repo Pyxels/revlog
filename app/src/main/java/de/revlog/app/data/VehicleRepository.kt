@@ -9,6 +9,8 @@ class VehicleRepository(
     private val dao: VehicleDao,
     /** Looks up a string resource, for the names of the starter tasks. */
     private val text: (Int) -> String,
+    /** Deletes a replaced or removed photo's file once the vehicle is saved. */
+    private val deleteFiles: suspend (List<String>) -> Unit,
 ) {
     /** Vehicles of the garage, in the order they were added. */
     fun observeActive(): Flow<List<Vehicle>> = dao.observeActive()
@@ -20,12 +22,17 @@ class VehicleRepository(
 
     fun observe(id: Long): Flow<Vehicle?> = dao.observe(id)
 
-    /** Inserts a new vehicle with the starter tasks of its type, or updates an existing one; returns its id. */
+    /**
+     * Inserts a new vehicle with the starter tasks of its type, or updates an existing one; returns its id. A photo
+     * the update replaced or removed is deleted after the write.
+     */
     suspend fun save(vehicle: Vehicle): Long =
         if (vehicle.id == 0L) {
             dao.insertWithTasks(vehicle) { id -> starterTasksFor(id, vehicle.type, text) }
         } else {
+            val before = dao.get(vehicle.id)?.photoFile
             dao.change(vehicle)
+            if (before != null && before != vehicle.photoFile) deleteFiles(listOf(before))
             vehicle.id
         }
 

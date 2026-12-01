@@ -161,6 +161,7 @@ fun VehicleFormScreen(
                 if (viewModel.purchasePrice.text.isEmpty()) focus.getValue(VehicleField.PurchasePrice).requestFocus()
             }
         }
+        if (viewModel.showPhoto) PhotoField(viewModel.photo)
         // The optional fields still collapsed, two buttons per row
         val collapsed =
             listOfNotNull(
@@ -168,6 +169,7 @@ fun VehicleFormScreen(
                 (R.string.vehicle_purchase_date to { viewModel.datePickerOpen = true }).takeIf { purchaseDate == null },
                 (R.string.vehicle_purchase_price to { viewModel.showPurchasePrice = true })
                     .takeIf { !viewModel.showPurchasePrice },
+                (R.string.vehicle_photo to { viewModel.showPhoto = true }).takeIf { !viewModel.showPhoto },
             )
         collapsed.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -29,6 +29,9 @@
     <string name="vehicle_plate">Plate</string>
     <string name="vehicle_vin">VIN</string>
     <string name="vehicle_purchase_date">Purchase date</string>
+    <string name="vehicle_photo">Photo</string>
+    <string name="vehicle_photo_remove">Remove photo</string>
+    <string name="vehicle_photo_unreadable">This file could not be read as a photo.</string>
     <string name="vehicle_purchase_price">Purchase price</string>
     <string name="vehicle_purchase_price_error">Enter an amount like 7500 or 7500.50</string>
     <string name="vehicle_start_odometer">Starting odometer</string>
