@@ -3,6 +3,7 @@ package de.revlog.app.export
 import de.revlog.app.data.AllData
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
@@ -12,7 +13,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** A kind of record in the export, named in import errors. */
-enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry }
+enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry, FuelEntry }
 
 /** Why a file cannot be imported. */
 sealed interface ImportError {
@@ -41,7 +42,9 @@ sealed interface ImportError {
         val id: Long,
     ) : ImportError
 
-    /** [section] [id] has a blank name, a negative number, or a date outside [EarliestDate]..[LatestDate]. */
+    /**
+     * [section] [id] has a blank name, a negative number, no litres, or a date outside [EarliestDate]..[LatestDate].
+     */
     data class BadValue(
         val section: Section,
         val id: Long,
@@ -88,9 +91,16 @@ private val json =
 
 /**
  * Upgrades of older documents, keyed by the version they read; each returns a document of the next version
- * (formatVersion included). Format 1 is the first, so there are none yet.
+ * (formatVersion included).
  */
-private val upgrades: Map<Int, (JsonObject) -> JsonObject> = emptyMap()
+private val upgrades: Map<Int, (JsonObject) -> JsonObject> =
+    mapOf(
+        // Format 2 adds fill-ups
+        1 to { document ->
+            require("fuelEntries" !in document) { "Unexpected field fuelEntries in format 1" }
+            JsonObject(document + mapOf("formatVersion" to JsonPrimitive(2), "fuelEntries" to JsonArray(emptyList())))
+        },
+    )
 
 /** The data.json of an export. */
 fun encodeExport(document: ExportDocument): String = json.encodeToString(ExportDocument.serializer(), document)
@@ -164,12 +174,15 @@ private fun ServiceTaskDto.valuesFit() =
 
 private fun ServiceEntryDto.valuesFit() = costCents.notNegative()
 
+private fun FuelEntryDto.valuesFit() = millilitres > 0 && totalPriceCents.notNegative()
+
 /** The first bad value, broken id or link of [document], or null when every record fits. */
 fun validate(document: ExportDocument): ImportError? {
     badId(Section.Vehicle, document.vehicles.map { it.id })?.let { return it }
     badId(Section.OdometerReading, document.odometerReadings.map { it.id })?.let { return it }
     badId(Section.ServiceTask, document.serviceTasks.map { it.id })?.let { return it }
     badId(Section.ServiceEntry, document.serviceEntries.map { it.id })?.let { return it }
+    badId(Section.FuelEntry, document.fuelEntries.map { it.id })?.let { return it }
 
     document.vehicles.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Vehicle, it.id) }
     document.odometerReadings.firstOrNull { !it.valuesFit() }?.let {
@@ -181,6 +194,7 @@ fun validate(document: ExportDocument): ImportError? {
     document.serviceEntries.firstOrNull { !it.valuesFit() }?.let {
         return ImportError.BadValue(Section.ServiceEntry, it.id)
     }
+    document.fuelEntries.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.FuelEntry, it.id) }
 
     val vehicleIds = document.vehicles.mapTo(HashSet()) { it.id }
     val readings = document.odometerReadings.associateBy { it.id }
@@ -221,6 +235,22 @@ fun validate(document: ExportDocument): ImportError? {
                     ?: return ImportError.MissingReference(Section.ServiceEntry, entry.id, Section.ServiceTask, taskId)
             if (task.vehicleId != entry.vehicleId) return ImportError.Inconsistent(Section.ServiceEntry, entry.id)
         }
+    }
+    document.fuelEntries.forEach { entry ->
+        missingVehicle(Section.FuelEntry, entry.id, entry.vehicleId)?.let { return it }
+        val reading =
+            readings[entry.readingId]
+                ?: return ImportError.MissingReference(
+                    Section.FuelEntry,
+                    entry.id,
+                    Section.OdometerReading,
+                    entry.readingId,
+                )
+        val fits =
+            reading.vehicleId == entry.vehicleId &&
+                reading.source == OdometerSourceDto.Fuel &&
+                usedReadings.add(reading.id)
+        if (!fits) return ImportError.Inconsistent(Section.FuelEntry, entry.id)
     }
     return null
 }

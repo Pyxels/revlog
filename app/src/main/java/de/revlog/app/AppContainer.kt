@@ -2,6 +2,7 @@ package de.revlog.app
 
 import android.content.Context
 import de.revlog.app.data.AppPreferences
+import de.revlog.app.data.FuelRepository
 import de.revlog.app.data.OdometerRepository
 import de.revlog.app.data.RevlogDatabase
 import de.revlog.app.data.ServiceRepository
@@ -22,6 +23,7 @@ class AppContainer(
     val vehicles = VehicleRepository(database.vehicleDao(), appContext::getString)
     val odometer = OdometerRepository(database.odometerReadingDao())
     val service = ServiceRepository(database.serviceDao())
+    val fuel = FuelRepository(database.fuelDao())
     val preferences = AppPreferences(appContext)
     val transfer =
         TransferRepository(
@@ -42,7 +44,8 @@ class AppContainer(
 
     /** Checks reminders now and after every change to the data a task status depends on. */
     fun watchReminders() {
-        val tables = arrayOf("vehicle", "odometer_reading", "service_task", "service_entry", "service_entry_task")
+        val tables =
+            arrayOf("vehicle", "odometer_reading", "service_task", "service_entry", "service_entry_task", "fuel_entry")
         reminders.watch(appScope, database.invalidationTracker.createFlow(*tables))
     }
 }

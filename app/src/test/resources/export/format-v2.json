@@ -1,0 +1,152 @@
+{
+    "formatVersion": 2,
+    "appVersion": "0.1.0",
+    "exportedAt": "2026-12-01T09:30:00Z",
+    "vehicles": [
+        {
+            "id": 1,
+            "name": "Tracer",
+            "type": "motorcycle",
+            "make": "Yamaha",
+            "model": "Tracer 9 GT",
+            "year": 2022,
+            "plate": "B-RL 900",
+            "vin": "JYARN531000012345",
+            "purchaseDate": "2022-04-09",
+            "startOdometerKm": 1200,
+            "archivedAt": null,
+            "saleDate": null,
+            "salePriceCents": null
+        },
+        {
+            "id": 2,
+            "name": "Golf",
+            "type": "car",
+            "make": null,
+            "model": null,
+            "year": null,
+            "plate": null,
+            "vin": null,
+            "purchaseDate": null,
+            "startOdometerKm": 85000,
+            "archivedAt": "2026-03-12T17:45:10.250Z",
+            "saleDate": "2026-03-12",
+            "salePriceCents": 450050
+        }
+    ],
+    "odometerReadings": [
+        {
+            "id": 1,
+            "vehicleId": 1,
+            "date": "2026-06-01",
+            "km": 18250,
+            "source": "manual"
+        },
+        {
+            "id": 2,
+            "vehicleId": 1,
+            "date": "2026-06-14",
+            "km": 18900,
+            "source": "service"
+        },
+        {
+            "id": 3,
+            "vehicleId": 2,
+            "date": "2026-01-20",
+            "km": 131400,
+            "source": "service"
+        },
+        {
+            "id": 4,
+            "vehicleId": 1,
+            "date": "2026-07-02",
+            "km": 19210,
+            "source": "fuel"
+        },
+        {
+            "id": 5,
+            "vehicleId": 1,
+            "date": "2026-07-19",
+            "km": 19480,
+            "source": "fuel"
+        }
+    ],
+    "serviceTasks": [
+        {
+            "id": 1,
+            "vehicleId": 1,
+            "name": "Oil and filter",
+            "intervalKm": 10000,
+            "intervalMonths": 12,
+            "warnKm": null,
+            "warnDays": null,
+            "notes": null
+        },
+        {
+            "id": 2,
+            "vehicleId": 1,
+            "name": "Chain lube",
+            "intervalKm": 500,
+            "intervalMonths": null,
+            "warnKm": 0,
+            "warnDays": 14,
+            "notes": "Motul chain paste"
+        },
+        {
+            "id": 3,
+            "vehicleId": 2,
+            "name": "Inspection",
+            "intervalKm": 30000,
+            "intervalMonths": 24,
+            "warnKm": null,
+            "warnDays": null,
+            "notes": null
+        }
+    ],
+    "serviceEntries": [
+        {
+            "id": 1,
+            "vehicleId": 1,
+            "readingId": 2,
+            "costCents": 8990,
+            "diy": true,
+            "workshop": null,
+            "notes": "Oil 10W-40, Hiflo filter",
+            "taskIds": [1, 2]
+        },
+        {
+            "id": 2,
+            "vehicleId": 2,
+            "readingId": 3,
+            "costCents": null,
+            "diy": false,
+            "workshop": "Autohaus Nord",
+            "notes": null,
+            "taskIds": []
+        }
+    ],
+    "fuelEntries": [
+        {
+            "id": 1,
+            "vehicleId": 1,
+            "readingId": 4,
+            "millilitres": 14200,
+            "totalPriceCents": 2485,
+            "fullTank": true,
+            "missedPrevious": false,
+            "station": "Aral Hauptstraße",
+            "notes": null
+        },
+        {
+            "id": 2,
+            "vehicleId": 1,
+            "readingId": 5,
+            "millilitres": 12634,
+            "totalPriceCents": 2205,
+            "fullTank": false,
+            "missedPrevious": true,
+            "station": null,
+            "notes": "Half tank before the pass"
+        }
+    ]
+}

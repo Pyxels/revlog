@@ -7,4 +7,5 @@ data class AllData(
     val serviceTasks: List<ServiceTask>,
     val serviceEntries: List<ServiceEntry>,
     val serviceEntryTasks: List<ServiceEntryTask>,
+    val fuelEntries: List<FuelEntry>,
 )

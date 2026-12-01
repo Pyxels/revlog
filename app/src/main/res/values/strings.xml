@@ -144,6 +144,10 @@
         <item quantity="one">%1$d service entry</item>
         <item quantity="other">%1$d service entries</item>
     </plurals>
+    <plurals name="transfer_count_fuel_entries">
+        <item quantity="one">%1$d fill-up</item>
+        <item quantity="other">%1$d fill-ups</item>
+    </plurals>
 
     <string name="import_confirm_title">Replace all data?</string>
     <string name="import_exported_on">Exported</string>
@@ -152,12 +156,13 @@
     <string name="import_readings">Odometer readings</string>
     <string name="import_tasks">Service tasks</string>
     <string name="import_entries">Service entries</string>
-    <string name="import_confirm_text">All vehicles, readings, tasks and services in the app are deleted and replaced by this export. This cannot be undone, so export your current data first if you might need it.</string>
+    <string name="import_fuel_entries">Fill-ups</string>
+    <string name="import_confirm_text">All vehicles, readings, tasks, services and fill-ups in the app are deleted and replaced by this export. This cannot be undone, so export your current data first if you might need it.</string>
     <string name="import_confirm">Replace all data</string>
     <string name="import_error_read">The file could not be read.</string>
     <string name="import_error_not_export">This is not a revlog export: the file is no zip with a data.json.</string>
     <string name="import_error_too_large">The export data is too large to read (limit %1$s).</string>
-    <string name="import_error_bad_value">The export is broken: a name is empty, a number negative or a date out of range (%1$s id %2$d).</string>
+    <string name="import_error_bad_value">The export is broken: a name is empty, a number out of range or a date out of range (%1$s id %2$d).</string>
     <string name="import_error_malformed">The export is damaged or incomplete (%1$s).</string>
     <string name="import_error_newer">This export comes from a newer version of revlog (format %1$d). Update the app to import it.</string>
     <string name="import_error_unknown_version">The export has no known format version.</string>
@@ -169,6 +174,7 @@
     <string name="section_odometer_reading">odometer reading</string>
     <string name="section_service_task">service task</string>
     <string name="section_service_entry">service entry</string>
+    <string name="section_fuel_entry">fill-up</string>
     <string name="navigate_back">Back</string>
 
     <string name="delete">Delete</string>
