@@ -5,8 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import de.revlog.app.attachment.AddFailure
 import de.revlog.app.attachment.AddResult
+import de.revlog.app.attachment.AttachmentStore
 import de.revlog.app.attachment.FileKind
 import de.revlog.app.data.Attachment
 import de.revlog.app.data.AttachmentChanges
@@ -29,14 +31,34 @@ data class DraftAttachment(
 )
 
 /**
+ * The file a camera app is writing to, kept in the form's [SavedStateHandle] under [key]: if the process dies
+ * while the camera app is open, the restored form still finds the photo.
+ */
+private class CaptureSlot(
+    private val state: SavedStateHandle,
+    private val key: String,
+    private val files: AttachmentStore,
+) {
+    fun new(): Uri {
+        val (file, uri) = files.newCapture()
+        state[key] = file.name
+        return uri
+    }
+
+    /** The pending capture, which is no longer pending afterwards. */
+    fun take(): File? = state.remove<String>(key)?.let(files::capture)
+}
+
+/**
  * The attachments of an entry form. Picked or captured files are copied into the attachment directory at once;
- * rows follow on save ([changes], then [commit]). Removing a stored one takes effect on save, so closing the form
- * undoes it. A form closed without saving deletes the files it added ([discard]); a crash leaves them to the
- * startup sweep.
+ * rows follow on save ([changes], then [commit]). Once saving started ([saving]) new picks are ignored. Removing
+ * a stored one takes effect on save, so closing the form undoes it. A form closed without saving deletes the files
+ * it added ([discard]); a crash leaves them to the startup sweep.
  */
 class AttachmentDraft(
     private val repository: AttachmentRepository,
     private val scope: CoroutineScope,
+    state: SavedStateHandle,
 ) {
     var items by mutableStateOf(emptyList<DraftAttachment>())
         private set
@@ -49,9 +71,13 @@ class AttachmentDraft(
     var adding by mutableIntStateOf(0)
         private set
 
+    /** The save started: the attachments are final, adding is off. */
+    var saving by mutableStateOf(false)
+        private set
+
     private val removed = mutableListOf<Attachment>()
     private val jobs = mutableListOf<Job>()
-    private var capture: File? = null
+    private val capture = CaptureSlot(state, "attachmentCapture", repository.files)
     private var committed = false
 
     /** Shows the stored attachments of [owner]. */
@@ -65,17 +91,12 @@ class AttachmentDraft(
     }
 
     /** A file for the camera app to write to; [captured] picks it up. */
-    fun newCapture(): Uri {
-        val (file, uri) = repository.files.newCapture()
-        capture = file
-        return uri
-    }
+    fun newCapture(): Uri = capture.new()
 
     /** The camera app returned; [success] when it wrote a photo. */
     fun captured(success: Boolean) {
-        val file = capture ?: return
-        capture = null
-        if (success) {
+        val file = capture.take() ?: return
+        if (success && !saving) {
             add { repository.files.addCapture(file) }
         } else {
             scope.launch { file.delete() }
@@ -88,12 +109,12 @@ class AttachmentDraft(
 
     /** No app takes the capture or picker intent. */
     fun noApp() {
-        capture?.delete()
-        capture = null
+        capture.take()?.delete()
         failure = DraftFailure.NoApp
     }
 
     private fun add(store: suspend () -> AddResult) {
+        if (saving) return
         failure = null
         adding++
         jobs +=
@@ -110,6 +131,7 @@ class AttachmentDraft(
     }
 
     fun remove(item: DraftAttachment) {
+        if (saving) return
         items = items - item
         if (item.saved != null) {
             removed += item.saved
@@ -118,9 +140,13 @@ class AttachmentDraft(
         }
     }
 
-    /** What saving does to the entry's attachments; waits for picks still being copied. */
+    /**
+     * What saving does to the entry's attachments. Turns adding off, then waits for picks still being copied, so
+     * the result is final.
+     */
     suspend fun changes(): AttachmentChanges {
-        jobs.joinAll()
+        saving = true
+        jobs.toList().joinAll()
         return AttachmentChanges(
             added =
                 items
@@ -137,10 +163,9 @@ class AttachmentDraft(
 
     /** The form closes; without a save the files it added go. */
     fun discard() {
+        capture.take()?.delete()
         if (committed) return
-        val added = items.filter { it.saved == null }.map { it.file }
-        capture?.delete()
-        repository.discard(added)
+        repository.discard(items.filter { it.saved == null }.map { it.file })
     }
 }
 
@@ -156,11 +181,12 @@ private fun AddFailure.toDraftFailure() =
 /**
  * The photo of a vehicle form: the stored one, a new one, or none. A new photo is copied (downscaled) at once and
  * replaces the stored one on save, which deletes the old file; a form closed without saving deletes the files it
- * added ([discard]).
+ * added ([discard]). The latest choice wins: a pick that finishes after a newer pick or a remove is dropped.
  */
 class PhotoDraft(
     private val repository: AttachmentRepository,
     private val scope: CoroutineScope,
+    state: SavedStateHandle,
 ) {
     var file by mutableStateOf<String?>(null)
         private set
@@ -168,29 +194,33 @@ class PhotoDraft(
     var failure by mutableStateOf<DraftFailure?>(null)
         private set
 
-    var adding by mutableStateOf(false)
+    private var running by mutableIntStateOf(0)
+
+    /** A pick is being copied. */
+    val adding: Boolean get() = running > 0
+
+    /** The save started: the photo is final, changing it is off. */
+    var saving by mutableStateOf(false)
         private set
 
     private val added = mutableSetOf<String>()
-    private var job: Job? = null
-    private var capture: File? = null
+    private val jobs = mutableListOf<Job>()
+
+    /** Counts the picks and removes; a pick only applies while it is the latest. */
+    private var generation = 0
+    private val capture = CaptureSlot(state, "photoCapture", repository.files)
     private var committed = false
 
     /** Starts from the stored photo [stored]. */
     fun load(stored: String?) {
-        if (file == null) file = stored
+        if (file == null && generation == 0) file = stored
     }
 
-    fun newCapture(): Uri {
-        val (target, uri) = repository.files.newCapture()
-        capture = target
-        return uri
-    }
+    fun newCapture(): Uri = capture.new()
 
     fun captured(success: Boolean) {
-        val target = capture ?: return
-        capture = null
-        if (success) {
+        val target = capture.take() ?: return
+        if (success && !saving) {
             set { repository.files.addCapture(target) }
         } else {
             scope.launch { target.delete() }
@@ -200,25 +230,34 @@ class PhotoDraft(
     fun pick(uri: Uri) = set { repository.files.addImage(uri) }
 
     fun noApp() {
-        capture?.delete()
-        capture = null
+        capture.take()?.delete()
         failure = DraftFailure.NoApp
     }
 
     private fun set(store: suspend () -> AddResult) {
+        if (saving) return
         failure = null
-        adding = true
-        val previous = job
-        job =
+        val mine = ++generation
+        running++
+        jobs +=
             scope.launch {
-                previous?.join()
                 try {
                     when (val result = store()) {
-                        is AddResult.Added -> replace(result.file)
-                        is AddResult.Failed -> failure = result.failure.toDraftFailure()
+                        is AddResult.Added -> {
+                            added += result.file
+                            if (mine == generation) {
+                                replace(result.file)
+                            } else {
+                                drop(result.file)
+                            }
+                        }
+
+                        is AddResult.Failed -> {
+                            if (mine == generation) failure = result.failure.toDraftFailure()
+                        }
                     }
                 } finally {
-                    adding = false
+                    running--
                 }
             }
     }
@@ -226,26 +265,34 @@ class PhotoDraft(
     private fun replace(new: String?) {
         val old = file
         file = new
-        new?.let(added::add)
         // A photo added in this form and replaced again is not needed by anything
-        if (old != null && old in added) {
-            added -= old
-            scope.launch { repository.files.delete(listOf(old)) }
-        }
+        if (old != null && old in added) drop(old)
     }
 
-    fun remove() = replace(null)
+    private fun drop(name: String) {
+        added -= name
+        scope.launch { repository.files.delete(listOf(name)) }
+    }
 
-    /** The photo to save; waits for one still being copied. From now on [discard] keeps the added file. */
+    /** Removes the photo; a pick still running is dropped when it finishes. */
+    fun remove() {
+        if (saving) return
+        generation++
+        failure = null
+        replace(null)
+    }
+
+    /** The photo to save; turns changes off and waits for picks still running. [discard] keeps it from now on. */
     suspend fun commit(): String? {
-        job?.join()
+        saving = true
+        jobs.toList().joinAll()
         committed = true
         return file
     }
 
     fun discard() {
-        if (committed) return
-        capture?.delete()
-        repository.discard(added.toList())
+        capture.take()?.delete()
+        val keep = if (committed) file else null
+        repository.discard(added.filter { it != keep })
     }
 }

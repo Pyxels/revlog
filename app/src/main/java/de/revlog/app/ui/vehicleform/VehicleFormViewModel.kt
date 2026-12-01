@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
@@ -25,6 +26,7 @@ const val MIN_YEAR = 1900
 /** Adds a vehicle ([vehicleId] null) or edits one. */
 class VehicleFormViewModel(
     private val container: AppContainer,
+    state: SavedStateHandle,
     private val vehicleId: Long?,
 ) : ViewModel() {
     val today: LocalDate = LocalDate.now()
@@ -46,7 +48,7 @@ class VehicleFormViewModel(
     var showPhoto by mutableStateOf(false)
 
     /** The vehicle's photo; a new one is copied at once and replaces the stored one on save. */
-    val photo = PhotoDraft(container.attachments, viewModelScope)
+    val photo = PhotoDraft(container.attachments, viewModelScope, state)
 
     /** The vehicle being edited; null while loading and when adding. */
     var original by mutableStateOf<Vehicle?>(null)

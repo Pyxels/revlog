@@ -192,7 +192,7 @@ fun AttachmentsField(
             }
         }
         Box {
-            AddReceiptButton(onClick = { menuOpen = true })
+            AddReceiptButton(onClick = { menuOpen = true }, enabled = !draft.saving)
             PanelMenu(
                 expanded = menuOpen,
                 onDismiss = { menuOpen = false },
@@ -294,7 +294,11 @@ fun RemoveButton(
 private fun AddReceiptButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
+    // Off once saving started: the attachments are final then
+    val main = if (enabled) RevlogTheme.colors.text else RevlogTheme.colors.muted
+    val secondary = if (enabled) RevlogTheme.colors.muted else RevlogTheme.colors.dim
     val shape = RevlogTheme.shapes.button
     val description = stringResource(R.string.attachment_add_description)
     Row(
@@ -305,7 +309,7 @@ private fun AddReceiptButton(
                 .clip(shape)
                 .background(RevlogTheme.colors.panel)
                 .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.line, shape)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .semantics(mergeDescendants = true) { contentDescription = description }
                 .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -314,19 +318,19 @@ private fun AddReceiptButton(
         Icon(
             RevlogIcons.Paperclip,
             contentDescription = null,
-            tint = RevlogTheme.colors.text,
+            tint = main,
             modifier = Modifier.size(22.dp),
         )
         Text(
             text = stringResource(R.string.attachment_add).uppercase(),
             style = RevlogTheme.typography.button,
-            color = RevlogTheme.colors.text,
+            color = main,
             modifier = Modifier.weight(1f),
         )
         Text(
             text = stringResource(R.string.attachment_add_hint).uppercase(),
             style = RevlogTheme.typography.labelWide,
-            color = RevlogTheme.colors.muted,
+            color = secondary,
         )
     }
 }

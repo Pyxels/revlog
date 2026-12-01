@@ -78,8 +78,10 @@ fun PanelButton(
     icon: ImageVector?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val shape = RevlogTheme.shapes.button
+    val color = if (enabled) RevlogTheme.colors.text else RevlogTheme.colors.muted
     Row(
         modifier =
             modifier
@@ -87,14 +89,14 @@ fun PanelButton(
                 .clip(shape)
                 .background(RevlogTheme.colors.panel)
                 .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.line, shape)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = RevlogTheme.colors.text, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
         }
-        Text(text.uppercase(), style = RevlogTheme.typography.button, color = RevlogTheme.colors.text)
+        Text(text.uppercase(), style = RevlogTheme.typography.button, color = color)
     }
 }
