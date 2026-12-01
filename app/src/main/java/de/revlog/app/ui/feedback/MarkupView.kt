@@ -136,12 +136,13 @@ fun MarkupDialog(
                     .clipToBounds()
                     .semantics { contentDescription = description }
                     .pointerInput(image) {
-                        val fit =
-                            Fit.of(image.width, image.height, size.width.toFloat(), size.height.toFloat())
-                                ?: return@pointerInput
                         val width = markWidth(image.width, image.height)
                         awaitEachGesture {
                             val down = awaitFirstDown()
+                            // The fit of the area's size now: it can change between gestures (rotation, window size)
+                            val fit =
+                                Fit.of(image.width, image.height, size.width.toFloat(), size.height.toFloat())
+                                    ?: return@awaitEachGesture
                             var points = listOf(fit.toImage(down.position.x, down.position.y))
                             drawing = points
                             while (true) {
