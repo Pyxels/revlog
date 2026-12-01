@@ -222,7 +222,8 @@ class RideRecordingService : Service() {
             try {
                 context.startForegroundService(Intent(context, RideRecordingService::class.java))
             } catch (_: IllegalStateException) {
-                // Not in the foreground after all; the recording stays as it is and can be resumed
+                // Not in the foreground after all: paused, so the live screen offers to resume
+                (context.applicationContext as RevlogApplication).container.rideRecorder.pause()
             }
         }
     }
