@@ -72,6 +72,20 @@ data class ServiceEntryDetailRoute(
     val readOnly: Boolean = false,
 )
 
+/** Logging a fill-up, or editing one ([entryId]). */
+@Serializable
+data class FuelFormRoute(
+    val vehicleId: Long,
+    val entryId: Long? = null,
+)
+
+/** A fill-up; [readOnly] for an archived vehicle. */
+@Serializable
+data class FuelDetailRoute(
+    val entryId: Long,
+    val readOnly: Boolean = false,
+)
+
 /** The read-only timeline of an archived vehicle. */
 @Serializable
 data class ArchivedHistoryRoute(

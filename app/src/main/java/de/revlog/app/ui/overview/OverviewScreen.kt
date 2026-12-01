@@ -36,19 +36,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.Vehicle
+import de.revlog.app.format.formatConsumption
+import de.revlog.app.format.formatCostPerKm
 import de.revlog.app.format.formatKm
 import de.revlog.app.odometer.ReadingAge
 import de.revlog.app.odometer.readingAge
 import de.revlog.app.service.TaskItem
+import de.revlog.app.ui.components.Figure
+import de.revlog.app.ui.components.FiguresPanel
 import de.revlog.app.ui.components.OutlineButton
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.service.ServiceTasksViewModel
 import de.revlog.app.ui.service.TaskRow
+import de.revlog.app.ui.stats.StatsViewModel
+import de.revlog.app.ui.stats.VehicleFigures
 import de.revlog.app.ui.theme.RevlogTheme
 import java.time.LocalDate
 
 /**
- * The dashboard: odometer, quick actions and the service tasks. Key figures and the other quick actions appear
+ * The dashboard: odometer, quick actions, the service tasks and the key figures. The other quick actions appear
  * once their features exist.
  */
 @Composable
@@ -56,12 +62,15 @@ fun OverviewScreen(
     vehicle: Vehicle,
     currentReading: OdometerReading?,
     tasksViewModel: ServiceTasksViewModel,
+    statsViewModel: StatsViewModel,
     onUpdateReading: () -> Unit,
+    onAddFuel: () -> Unit,
     onAddService: () -> Unit,
     onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tasks by tasksViewModel.tasks.collectAsStateWithLifecycle()
+    val figures by statsViewModel.figures.collectAsStateWithLifecycle()
     Column(
         modifier =
             modifier
@@ -75,25 +84,64 @@ fun OverviewScreen(
             readOn = currentReading?.date,
             onUpdateReading = onUpdateReading,
         )
-        QuickActions(onAddService = onAddService)
+        QuickActions(onAddFuel = onAddFuel, onAddService = onAddService)
         val list = tasks
         if (!list.isNullOrEmpty()) ServiceSection(list, onOpenTasks)
+        figures?.let { KeyFigures(it) }
     }
 }
 
 private const val QUICK_ACTION_SLOTS = 4
 private const val OVERVIEW_TASKS = 4
 
-/** The quick action tiles; fuel, expense and ride join service when they exist. */
+/** The quick action tiles; expense and ride join fuel and service when they exist. */
 @Composable
 private fun QuickActions(
+    onAddFuel: () -> Unit,
     onAddService: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        QuickAction(RevlogIcons.Fuel, stringResource(R.string.entry_kind_fuel), onAddFuel, Modifier.weight(1f))
         QuickAction(RevlogIcons.Service, stringResource(R.string.entry_kind_service), onAddService, Modifier.weight(1f))
-        repeat(QUICK_ACTION_SLOTS - 1) { Spacer(Modifier.weight(1f)) }
+        repeat(QUICK_ACTION_SLOTS - 2) { Spacer(Modifier.weight(1f)) }
     }
+}
+
+/**
+ * Average consumption, fuel cost per km (all costs per km once expenses exist) and the distance of this year.
+ * A figure without enough data shows a dash.
+ */
+@Composable
+private fun KeyFigures(
+    figures: VehicleFigures,
+    modifier: Modifier = Modifier,
+) {
+    val year = LocalDate.now().year
+    FiguresPanel(
+        figures =
+            listOf(
+                Figure(
+                    figures.fuel.averageConsumption?.let { formatConsumption(it) },
+                    stringResource(R.string.overview_average_consumption),
+                ),
+                Figure(
+                    figures.fuel.costPerKmCents?.let { formatCostPerKm(it) },
+                    stringResource(R.string.overview_fuel_cost_per_km),
+                ),
+                Figure(
+                    figures.costs
+                        .year(year)
+                        .distanceKm
+                        .takeIf { it >= 0 }
+                        ?.let { formatKm(it) },
+                    stringResource(R.string.overview_km_in_year, year),
+                ),
+            ),
+        verticalPadding = 14.dp,
+        gap = 4.dp,
+        modifier = modifier,
+    )
 }
 
 @Composable

@@ -95,7 +95,7 @@ fun ArchiveVehicleScreen(
             TextWell(
                 label = stringResource(R.string.archive_sale_price),
                 state = viewModel.salePrice,
-                input = WellInput.Money,
+                input = WellInput.Decimal,
                 large = true,
                 maxLength = 12,
                 unit = stringResource(R.string.unit_eur),

@@ -177,7 +177,7 @@ fun FormField(
 }
 
 /** Kind of text a [TextWell] takes. */
-enum class WellInput { Text, Code, Digits, Money }
+enum class WellInput { Text, Code, Digits, Decimal }
 
 /**
  * An inset input well. [large] wells (60 dp, big monospace numbers) are for the values a form is about; the
@@ -201,7 +201,7 @@ fun TextWell(
     val textStyle =
         when {
             large -> RevlogTheme.typography.numberLarge
-            input == WellInput.Digits || input == WellInput.Money -> RevlogTheme.typography.numberInput
+            input == WellInput.Digits || input == WellInput.Decimal -> RevlogTheme.typography.numberInput
             else -> RevlogTheme.typography.body
         }
     val separator = groupingSeparator()
@@ -258,7 +258,7 @@ private fun WellInput.keyboardOptions() =
             KeyboardOptions(keyboardType = KeyboardType.Number)
         }
 
-        WellInput.Money -> {
+        WellInput.Decimal -> {
             KeyboardOptions(keyboardType = KeyboardType.Decimal)
         }
     }
@@ -274,7 +274,7 @@ private fun WellInput.transformation(maxLength: Int): InputTransformation {
             length.then { if (!asCharSequence().all(Char::isDigit)) revertAllChanges() }
         }
 
-        WellInput.Money -> {
+        WellInput.Decimal -> {
             length.then { if (!asCharSequence().all { it in '0'..'9' || it == '.' || it == ',' }) revertAllChanges() }
         }
     }

@@ -18,7 +18,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
@@ -30,6 +29,7 @@ import de.revlog.app.ui.components.DetailHeader
 import de.revlog.app.ui.components.FactPanel
 import de.revlog.app.ui.components.FactRow
 import de.revlog.app.ui.components.MenuAction
+import de.revlog.app.ui.components.NoteBlock
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 
@@ -129,29 +129,6 @@ fun ServiceEntryDetailScreen(
             text = stringResource(R.string.entry_delete_text),
             onConfirm = viewModel::delete,
             onDismiss = { viewModel.confirmDelete = false },
-        )
-    }
-}
-
-@Composable
-private fun NoteBlock(note: String?) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp, bottom = 14.dp)
-                .semantics(mergeDescendants = true) {},
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            stringResource(R.string.form_notes).uppercase(),
-            style = RevlogTheme.typography.label,
-            color = RevlogTheme.colors.muted,
-        )
-        Text(
-            text = note ?: stringResource(R.string.not_recorded),
-            style = if (note == null) RevlogTheme.typography.bodySmall else RevlogTheme.typography.bodyLong,
-            color = if (note == null) RevlogTheme.colors.muted else RevlogTheme.colors.text,
         )
     }
 }

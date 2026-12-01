@@ -24,6 +24,7 @@ fun ArchivedHistoryScreen(
     vehicleViewModel: ArchivedHistoryViewModel,
     onBack: () -> Unit,
     onOpenService: (entryId: Long) -> Unit,
+    onOpenFuel: (entryId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val vehicle by vehicleViewModel.vehicle.collectAsStateWithLifecycle()
@@ -47,8 +48,10 @@ fun ArchivedHistoryScreen(
             actions =
                 TimelineActions(
                     onOpenService = onOpenService,
+                    onOpenFuel = onOpenFuel,
                     onEditReading = null,
                     onAddService = null,
+                    onAddFuel = null,
                     onAddReading = null,
                 ),
         )

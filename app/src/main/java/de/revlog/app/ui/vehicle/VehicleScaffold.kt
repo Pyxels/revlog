@@ -36,6 +36,8 @@ import de.revlog.app.ui.navigation.TimelineRoute
 import de.revlog.app.ui.overview.OverviewScreen
 import de.revlog.app.ui.service.ServiceScreen
 import de.revlog.app.ui.service.ServiceTasksViewModel
+import de.revlog.app.ui.stats.StatsScreen
+import de.revlog.app.ui.stats.StatsViewModel
 import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.timeline.TimelineActions
 import de.revlog.app.ui.timeline.TimelineScreen
@@ -50,6 +52,8 @@ class VehicleActions(
     val onEditReading: (readingId: Long) -> Unit,
     val onAddService: () -> Unit,
     val onOpenService: (entryId: Long) -> Unit,
+    val onAddFuel: () -> Unit,
+    val onOpenFuel: (entryId: Long) -> Unit,
     val onAddTask: () -> Unit,
     val onEditTask: (taskId: Long) -> Unit,
 )
@@ -107,7 +111,9 @@ fun VehicleScaffold(
                         vehicle = vehicle,
                         currentReading = currentReading,
                         tasksViewModel = appViewModel(key) { ServiceTasksViewModel(it, vehicle.id) },
+                        statsViewModel = appViewModel(key) { StatsViewModel(it, vehicle.id) },
                         onUpdateReading = actions.onUpdateReading,
+                        onAddFuel = actions.onAddFuel,
                         onAddService = actions.onAddService,
                         onOpenTasks = { tabController.selectTab(VehicleTab.Service) },
                     )
@@ -118,8 +124,10 @@ fun VehicleScaffold(
                         actions =
                             TimelineActions(
                                 onOpenService = actions.onOpenService,
+                                onOpenFuel = actions.onOpenFuel,
                                 onEditReading = actions.onEditReading,
                                 onAddService = actions.onAddService,
+                                onAddFuel = actions.onAddFuel,
                                 onAddReading = actions.onUpdateReading,
                             ),
                     )
@@ -131,7 +139,9 @@ fun VehicleScaffold(
                         onEditTask = actions.onEditTask,
                     )
                 }
-                composable<StatsRoute> { Placeholder(stringResource(R.string.tab_stats)) }
+                composable<StatsRoute> {
+                    StatsScreen(viewModel = appViewModel(key) { StatsViewModel(it, vehicle.id) })
+                }
                 composable<RidesRoute> { Placeholder(stringResource(R.string.tab_rides)) }
             }
         }

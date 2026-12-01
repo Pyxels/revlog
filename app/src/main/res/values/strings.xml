@@ -272,18 +272,82 @@
     <string name="entry_delete">Delete entry</string>
     <string name="entry_delete_text">The service and its odometer reading are removed for good.</string>
 
+    <string name="entry_kind_fuel">Fuel</string>
+    <string name="fuel_fill_up">Fill-up</string>
+    <string name="fuel_add">Add fill-up</string>
+    <string name="fuel_edit">Edit fill-up</string>
+    <string name="fuel_litres">Litres</string>
+    <string name="fuel_litres_error">Enter the litres, like 12.6</string>
+    <string name="fuel_price">Total price</string>
+    <string name="fuel_price_error">Enter the price, like 22.05</string>
+    <string name="fuel_eur_per_litre">EUR per l</string>
+    <string name="fuel_km_since_last">Km since last</string>
+    <string name="fuel_full_tank">Full tank</string>
+    <string name="fuel_missed_previous">Missed a fill-up before this one</string>
+    <string name="fuel_missed_previous_help">Excludes this gap from consumption</string>
+    <string name="fuel_station">Station</string>
+    <string name="fuel_tank">Tank</string>
+    <string name="fuel_tank_full">Full</string>
+    <string name="fuel_tank_partial">Partial</string>
+    <string name="fuel_gap">Fill-up before</string>
+    <string name="fuel_gap_missed">Missed, gap not counted</string>
+    <string name="fuel_consumption">Consumption</string>
+    <string name="fuel_delete_text">The fill-up and its odometer reading are removed for good.</string>
+    <string name="unit_litres">l</string>
+    <string name="unit_consumption">l/100 km</string>
+    <string name="litres_value">%1$s l</string>
+    <string name="consumption_value">%1$s l/100 km</string>
+    <string name="figure_none">–</string>
+    <string name="figure_none_description">not enough data yet</string>
+
     <string name="timeline_filter_all">All</string>
     <string name="timeline_add_entry">Add entry</string>
     <string name="timeline_reading">Odometer reading</string>
     <string name="timeline_total">Total %1$s</string>
     <string name="timeline_empty_title">No entries yet</string>
-    <string name="timeline_empty_body">Log a service or update the odometer.</string>
+    <string name="timeline_empty_body">Log a fill-up or a service, or update the odometer.</string>
     <string name="timeline_empty_read_only">Nothing was logged for this vehicle.</string>
 
     <plurals name="overview_all_tasks">
         <item quantity="one">All %1$d task</item>
         <item quantity="other">All %1$d tasks</item>
     </plurals>
+
+    <string name="stats_empty_title">No data for %1$d</string>
+    <string name="stats_empty_body">Nothing was logged in this year.</string>
+    <string name="stats_previous_year">Previous year, %1$s</string>
+    <string name="stats_next_year">Next year, %1$s</string>
+    <string name="stats_no_year">no data</string>
+    <string name="stats_total_cost">Total cost</string>
+    <string name="stats_average_consumption">Avg consumption</string>
+    <string name="stats_cost_per_km">Cost per km</string>
+    <string name="stats_distance_ridden">Distance ridden</string>
+    <string name="stats_distance_driven">Distance driven</string>
+    <string name="stats_consumption_title">Consumption per fill-up</string>
+    <string name="stats_consumption_none">No full tank closed a full-to-full stretch in this year.</string>
+    <string name="stats_chart_average">Avg</string>
+    <string name="stats_chart_min">Min</string>
+    <string name="stats_chart_max">Max</string>
+    <plurals name="stats_chart_description">
+        <item quantity="one">Consumption of %1$d full-tank fill-up in %2$d: average %3$s, lowest %4$s, highest %5$s, latest %6$s l/100 km.</item>
+        <item quantity="other">Consumption of %1$d full-tank fill-ups in %2$d: average %3$s, lowest %4$s, highest %5$s, latest %6$s l/100 km.</item>
+    </plurals>
+    <string name="stats_categories_title">Costs by category</string>
+    <string name="stats_categories_share">Share of total</string>
+    <string name="stats_categories_none">No costs in this year.</string>
+    <string name="stats_category_description">%1$s, %2$s, %3$d%% of the total</string>
+    <string name="category_fuel">Fuel</string>
+    <string name="category_service">Service</string>
+    <string name="category_insurance">Insurance</string>
+    <string name="category_tax">Tax</string>
+    <string name="category_parts">Parts</string>
+    <string name="category_gear">Gear</string>
+    <string name="category_parking">Parking</string>
+    <string name="category_other">Other</string>
+
+    <string name="overview_average_consumption">l/100 km avg</string>
+    <string name="overview_fuel_cost_per_km">Fuel EUR per km</string>
+    <string name="overview_km_in_year">Km in %1$d</string>
 
     <string name="placeholder_body">Not built yet</string>
 </resources>

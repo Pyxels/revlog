@@ -1,0 +1,523 @@
+package de.revlog.app.ui.stats
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.revlog.app.R
+import de.revlog.app.costs.CategoryCost
+import de.revlog.app.costs.CostCategory
+import de.revlog.app.costs.CostSummary
+import de.revlog.app.data.VehicleType
+import de.revlog.app.format.formatCents
+import de.revlog.app.format.formatConsumption
+import de.revlog.app.format.formatCostPerKm
+import de.revlog.app.format.formatKm
+import de.revlog.app.format.formatMonthShort
+import de.revlog.app.fuel.Segment
+import de.revlog.app.stats.consumptionChart
+import de.revlog.app.ui.components.Panel
+import de.revlog.app.ui.components.Placeholder
+import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.theme.RevlogTheme
+import java.time.LocalDate
+import kotlin.math.roundToInt
+
+/** The Stats tab: one year at a time with its totals, consumption per fill-up and costs by category. */
+@Composable
+fun StatsScreen(
+    viewModel: StatsViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val loaded by viewModel.figures.collectAsStateWithLifecycle()
+    val selected by viewModel.year.collectAsStateWithLifecycle()
+    val today = remember { LocalDate.now() }
+    val figures = loaded ?: return
+    val years = figures.years(today)
+    val year = (selected ?: today.year).coerceIn(years)
+    val summary = figures.costs.year(year)
+    val segments = figures.segmentsOf(year)
+    val average = figures.averageConsumptionOf(year)
+    Column(modifier.fillMaxSize().padding(start = 16.dp, top = 12.dp, end = 16.dp)) {
+        YearSwitcher(year = year, years = years, onSelect = viewModel::selectYear)
+        if (summary.totalCents == 0L && summary.distanceKm == 0 && segments.isEmpty()) {
+            Placeholder(
+                title = stringResource(R.string.stats_empty_title, year),
+                body = stringResource(R.string.stats_empty_body),
+                modifier = Modifier.weight(1f),
+            )
+            return@Column
+        }
+        Column(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            TotalsPanel(summary, average, figures.vehicle.type)
+            Section(
+                title = stringResource(R.string.stats_consumption_title),
+                trailing = stringResource(R.string.unit_consumption),
+            ) {
+                if (segments.isEmpty()) {
+                    SectionNote(stringResource(R.string.stats_consumption_none))
+                } else {
+                    ConsumptionChart(segments, average, year)
+                }
+            }
+            Section(
+                title = stringResource(R.string.stats_categories_title),
+                trailing = stringResource(R.string.stats_categories_share),
+            ) {
+                if (summary.categories.isEmpty()) {
+                    SectionNote(stringResource(R.string.stats_categories_none))
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        summary.categories.forEach { CategoryRow(it) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The shown year between previous and next; a button without a year to go to is dimmed and disabled. */
+@Composable
+private fun YearSwitcher(
+    year: Int,
+    years: IntRange,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().height(48.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        YearButton(
+            icon = RevlogIcons.ChevronLeft,
+            target = (year - 1).takeIf { it in years },
+            label = R.string.stats_previous_year,
+            onSelect = onSelect,
+        )
+        Text(
+            text = year.toString(),
+            style = RevlogTheme.typography.numberMedium,
+            color = RevlogTheme.colors.text,
+            modifier = Modifier.semantics { heading() },
+        )
+        YearButton(
+            icon = RevlogIcons.ChevronRight,
+            target = (year + 1).takeIf { it in years },
+            label = R.string.stats_next_year,
+            onSelect = onSelect,
+        )
+    }
+}
+
+@Composable
+private fun YearButton(
+    icon: ImageVector,
+    target: Int?,
+    label: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val shape = RevlogTheme.shapes.button
+    val description =
+        stringResource(label, target?.toString() ?: stringResource(R.string.stats_no_year))
+    Box(
+        modifier =
+            Modifier
+                .size(48.dp)
+                .clip(shape)
+                .then(
+                    if (target != null) {
+                        Modifier
+                            .background(RevlogTheme.colors.panel)
+                            .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.line, shape)
+                            .clickable(role = Role.Button) { onSelect(target) }
+                    } else {
+                        Modifier
+                    },
+                ).clearAndSetSemantics {
+                    contentDescription = description
+                    role = Role.Button
+                    if (target == null) disabled()
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (target != null) RevlogTheme.colors.text else RevlogTheme.colors.dim,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/** Total cost and average consumption large, cost per km and distance below. */
+@Composable
+private fun TotalsPanel(
+    summary: CostSummary,
+    average: Double?,
+    type: VehicleType,
+) {
+    val eur = stringResource(R.string.unit_eur)
+    Panel {
+        TotalsRow {
+            TotalCell(
+                value = formatCents(summary.totalCents),
+                unit = eur,
+                label = stringResource(R.string.stats_total_cost),
+                large = true,
+                first = true,
+            )
+            TotalCell(
+                value = average?.let { formatConsumption(it) },
+                unit = stringResource(R.string.unit_consumption),
+                label = stringResource(R.string.stats_average_consumption),
+                large = true,
+                first = false,
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(RevlogTheme.shapes.hairline).background(RevlogTheme.colors.line))
+        TotalsRow {
+            TotalCell(
+                value = summary.costPerKmCents?.let { formatCostPerKm(it) },
+                unit = eur,
+                label = stringResource(R.string.stats_cost_per_km),
+                large = false,
+                first = true,
+            )
+            TotalCell(
+                value = summary.distanceKm.takeIf { it >= 0 }?.let { formatKm(it) },
+                unit = stringResource(R.string.unit_km),
+                label =
+                    stringResource(
+                        if (type ==
+                            VehicleType.Motorcycle
+                        ) {
+                            R.string.stats_distance_ridden
+                        } else {
+                            R.string.stats_distance_driven
+                        },
+                    ),
+                large = false,
+                first = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TotalsRow(content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), content = content)
+}
+
+@Composable
+private fun RowScope.TotalCell(
+    value: String?,
+    unit: String,
+    label: String,
+    large: Boolean,
+    first: Boolean,
+) {
+    val line = RevlogTheme.colors.line
+    val hairline = RevlogTheme.shapes.hairline
+    val none = stringResource(R.string.figure_none)
+    val description =
+        if (value != null) "$label: $value $unit" else "$label: ${stringResource(R.string.figure_none_description)}"
+    Column(
+        modifier =
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .then(
+                    if (first) {
+                        Modifier
+                    } else {
+                        Modifier.drawBehind { drawRect(line, size = Size(hairline.toPx(), size.height)) }
+                    },
+                ).clearAndSetSemantics { contentDescription = description }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = value ?: none,
+                style = if (large) RevlogTheme.typography.numberLarge else RevlogTheme.typography.numberMedium,
+                color = if (value != null) RevlogTheme.colors.text else RevlogTheme.colors.muted,
+                maxLines = 1,
+            )
+            if (value != null) {
+                Text(
+                    text = unit.uppercase(),
+                    style = RevlogTheme.typography.label,
+                    color = RevlogTheme.colors.muted,
+                    modifier = Modifier.padding(bottom = if (large) 5.dp else 3.dp),
+                )
+            }
+        }
+        Text(label.uppercase(), style = RevlogTheme.typography.label, color = RevlogTheme.colors.muted)
+    }
+}
+
+/** A panel with a heading and a caption on the right. */
+@Composable
+private fun Section(
+    title: String,
+    trailing: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Panel {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    text = title.uppercase(),
+                    style = RevlogTheme.typography.section,
+                    color = RevlogTheme.colors.muted,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(trailing.uppercase(), style = RevlogTheme.typography.section, color = RevlogTheme.colors.muted)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SectionNote(text: String) {
+    Text(text, style = RevlogTheme.typography.bodySmall, color = RevlogTheme.colors.muted)
+}
+
+/**
+ * Consumption per fill-up: a line with a dot per fill-up, spaced evenly, on a shortened value range; the average
+ * as a labelled reference line, the lowest and highest point labelled directly, the first and last month below.
+ */
+@Composable
+private fun ConsumptionChart(
+    segments: List<Segment>,
+    average: Double?,
+    year: Int,
+) {
+    val values = segments.map { it.consumption }
+    val chart = consumptionChart(values, average) ?: return
+    val colors = RevlogTheme.colors
+    val typography = RevlogTheme.typography
+    val measurer = rememberTextMeasurer()
+    val monthStyle = typography.label.copy(color = colors.muted)
+    val captionStyle = monthStyle.toSpanStyle()
+    val valueStyle = typography.numberSmall.toSpanStyle().copy(color = colors.text)
+
+    fun labelled(
+        caption: String,
+        value: String,
+    ): AnnotatedString =
+        buildAnnotatedString {
+            withStyle(captionStyle) { append(caption.uppercase()) }
+            append(" ")
+            withStyle(valueStyle) { append(value) }
+        }
+
+    val avgText = average?.let { labelled(stringResource(R.string.stats_chart_average), formatConsumption(it)) }
+    val minText =
+        chart.minIndex?.let {
+            labelled(
+                stringResource(R.string.stats_chart_min),
+                formatConsumption(values[it]),
+            )
+        }
+    val maxText =
+        chart.maxIndex?.let {
+            labelled(
+                stringResource(R.string.stats_chart_max),
+                formatConsumption(values[it]),
+            )
+        }
+    val firstMonth = formatMonthShort(segments.first().closing.date).uppercase()
+    val lastMonth = formatMonthShort(segments.last().closing.date).uppercase()
+    val description =
+        pluralStringResource(
+            R.plurals.stats_chart_description,
+            values.size,
+            values.size,
+            year,
+            average?.let { formatConsumption(it) } ?: stringResource(R.string.figure_none),
+            formatConsumption(values.min()),
+            formatConsumption(values.max()),
+            formatConsumption(values.last()),
+        )
+    Canvas(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(148.dp)
+                .clearAndSetSemantics {
+                    contentDescription = description
+                    role = Role.Image
+                },
+    ) {
+        val gap = 8.dp.toPx()
+        val dot = 5.dp.toPx()
+        val avgLayout = avgText?.let { measurer.measure(it) }
+        val plotLeft = dot + 2.dp.toPx()
+        val plotRight = size.width - (avgLayout?.let { it.size.width + gap } ?: 0f) - dot - 2.dp.toPx()
+        val plotTop = 24.dp.toPx()
+        // Room below for the lowest point's label and the month row
+        val plotBottom = size.height - 42.dp.toPx()
+
+        fun x(fraction: Float) = plotLeft + (plotRight - plotLeft) * fraction
+
+        fun y(fraction: Float) = plotBottom - (plotBottom - plotTop) * fraction
+
+        // Average reference line with its label at the right end
+        val averageY = chart.averageY
+        if (avgLayout != null && averageY != null) {
+            val lineY = y(averageY)
+            drawLine(colors.line, Offset(0f, lineY), Offset(plotRight + dot, lineY), strokeWidth = 2.dp.toPx())
+            val top = (lineY - avgLayout.size.height / 2f).within(0f, size.height - avgLayout.size.height)
+            drawText(avgLayout, topLeft = Offset(size.width - avgLayout.size.width, top))
+        }
+        // The line and a dot per fill-up
+        val points = chart.xs.indices.map { Offset(x(chart.xs[it]), y(chart.ys[it])) }
+        if (points.size > 1) {
+            val path =
+                Path().apply {
+                    moveTo(points[0].x, points[0].y)
+                    points.drop(1).forEach { lineTo(it.x, it.y) }
+                }
+            drawPath(
+                path,
+                colors.accent,
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+        }
+        points.forEach {
+            drawCircle(colors.panel, radius = dot + 1.dp.toPx(), center = it)
+            drawCircle(colors.accent, radius = dot - 1.dp.toPx(), center = it)
+        }
+        // Lowest and highest point labelled directly: above the highest, below the lowest
+        val monthTop = size.height - 16.dp.toPx()
+        maxText?.let { text ->
+            val layout = measurer.measure(text)
+            val point = points[chart.maxIndex!!]
+            val left = (point.x - layout.size.width / 2f).within(0f, size.width - layout.size.width)
+            val top = (point.y - dot - 4.dp.toPx() - layout.size.height).coerceAtLeast(0f)
+            drawText(layout, topLeft = Offset(left, top))
+        }
+        minText?.let { text ->
+            val layout = measurer.measure(text)
+            val point = points[chart.minIndex!!]
+            val left = (point.x - layout.size.width / 2f).within(0f, size.width - layout.size.width)
+            val top = (point.y + dot + 4.dp.toPx()).coerceAtMost(monthTop - layout.size.height)
+            drawText(layout, topLeft = Offset(left, top))
+        }
+        // First and last month under their points
+        val firstLayout = measurer.measure(firstMonth, monthStyle)
+        drawText(firstLayout, topLeft = Offset(0f, monthTop))
+        if (points.size > 1 && lastMonth != firstMonth) {
+            val lastLayout = measurer.measure(lastMonth, monthStyle)
+            val left =
+                (points.last().x - lastLayout.size.width / 2f).within(
+                    firstLayout.size.width + gap,
+                    size.width - lastLayout.size.width,
+                )
+            drawText(lastLayout, topLeft = Offset(left, monthTop))
+        }
+    }
+}
+
+/** Like [coerceIn], but [min] wins when the range is empty (a label wider than the space it has). */
+private fun Float.within(
+    min: Float,
+    max: Float,
+): Float = coerceAtMost(max).coerceAtLeast(min)
+
+/** A category: name and amount, and a bar of its share of the year's total. */
+@Composable
+private fun CategoryRow(cost: CategoryCost) {
+    val name = stringResource(cost.category.label)
+    val amount = stringResource(R.string.money_eur, formatCents(cost.cents))
+    val percent = (cost.share * 100).roundToInt()
+    val description = stringResource(R.string.stats_category_description, name, amount, percent)
+    val track = RevlogTheme.colors.line
+    val fill = RevlogTheme.colors.accent
+    Column(
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(name, style = RevlogTheme.typography.body, color = RevlogTheme.colors.text)
+            Text(amount, style = RevlogTheme.typography.numberSmall, color = RevlogTheme.colors.text)
+        }
+        Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+            val radius = CornerRadius(size.height / 2)
+            drawRoundRect(track, cornerRadius = radius)
+            val width = size.width * cost.share.toFloat().coerceIn(0f, 1f)
+            if (width > 0f) drawRoundRect(fill, size = Size(width, size.height), cornerRadius = radius)
+        }
+    }
+}
+
+private val CostCategory.label: Int
+    get() =
+        when (this) {
+            CostCategory.Fuel -> R.string.category_fuel
+            CostCategory.Service -> R.string.category_service
+            CostCategory.Insurance -> R.string.category_insurance
+            CostCategory.Tax -> R.string.category_tax
+            CostCategory.Parts -> R.string.category_parts
+            CostCategory.Gear -> R.string.category_gear
+            CostCategory.Parking -> R.string.category_parking
+            CostCategory.Other -> R.string.category_other
+        }

@@ -106,15 +106,15 @@ Each vehicle has five bottom tabs:
 | `OdometerReading` | vehicle, date, km, source (manual, fuel, service, ride) |
 | `ServiceTask` | vehicle, name, intervalKm?, intervalMonths?, warnKm?, warnDays?, notes |
 | `ServiceEntry` | vehicle, reading (its date and km), cost?, diy, workshop?, notes, tasks (n:m to `ServiceTask`) |
-| `FuelEntry` | vehicle, date, km, litres, totalPrice, fullTank, missedPrevious, station? |
+| `FuelEntry` | vehicle, reading (its date and km), litres, totalPrice, fullTank, missedPrevious, station?, notes |
 | `Expense` | vehicle, date, category, amount, notes |
 | `Ride` | vehicle, start, end, distance, movingTime, stats, title, notes |
 | `TrackPoint` | ride, time, lat, lon, elevation, speed (simplified track only) |
 | `Attachment` | owner (service, fuel or expense entry), file name, mime type |
 
-A service entry points to its `OdometerReading` (source service), which holds the date and km; editing or deleting the entry does the same to the reading.
+A service or fuel entry points to its `OdometerReading` (source service or fuel), which holds the date and km; editing or deleting the entry does the same to the reading.
 
-Money is stored as integer cents, distances as metres or whole km, timestamps in UTC, calendar dates as plain dates.
+Money is stored as integer cents, litres as integer millilitres, distances as metres or whole km, timestamps in UTC, calendar dates as plain dates.
 
 ## Tech stack
 

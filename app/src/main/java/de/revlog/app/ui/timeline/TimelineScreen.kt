@@ -39,8 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
 import de.revlog.app.format.formatCents
+import de.revlog.app.format.formatConsumption
 import de.revlog.app.format.formatDayMonth
 import de.revlog.app.format.formatKm
+import de.revlog.app.format.formatLitres
 import de.revlog.app.format.formatMonthYear
 import de.revlog.app.ui.components.FloatingAddButton
 import de.revlog.app.ui.components.ListHeading
@@ -56,8 +58,10 @@ import de.revlog.app.ui.theme.RevlogTheme
 /** Where the timeline leads. A read-only timeline (archived vehicle) offers no adding and no editing. */
 class TimelineActions(
     val onOpenService: (entryId: Long) -> Unit,
+    val onOpenFuel: (entryId: Long) -> Unit,
     val onEditReading: ((readingId: Long) -> Unit)?,
     val onAddService: (() -> Unit)?,
+    val onAddFuel: (() -> Unit)?,
     val onAddReading: (() -> Unit)?,
 )
 
@@ -151,7 +155,7 @@ private fun FilterChips(
                 Text(stringResource(filter.label).uppercase(), style = RevlogTheme.typography.label, color = color)
             }
         }
-        // The grid keeps room for the kinds still to come (fuel, expense, ride)
+        // The grid keeps room for the kinds still to come (expense, ride)
         repeat(FILTER_SLOTS - TimelineFilter.entries.size) { Spacer(Modifier.weight(1f)) }
     }
 }
@@ -162,6 +166,7 @@ private val TimelineFilter.label: Int
     get() =
         when (this) {
             TimelineFilter.All -> R.string.timeline_filter_all
+            TimelineFilter.Fuel -> R.string.entry_kind_fuel
             TimelineFilter.Service -> R.string.entry_kind_service
         }
 
@@ -211,6 +216,44 @@ private fun TimelineList(
                         )
                     }
 
+                    is TimelineItem.Fuel -> {
+                        val details = item.details
+                        val litres = stringResource(R.string.litres_value, formatLitres(details.entry.millilitres))
+                        EntryRow(
+                            icon = RevlogIcons.Fuel,
+                            title = stringResource(R.string.fuel_fill_up),
+                            amount = stringResource(R.string.money_eur, formatCents(details.entry.totalPriceCents)),
+                            kind = stringResource(R.string.entry_kind_fuel),
+                            facts =
+                                when {
+                                    item.consumption != null -> {
+                                        stringResource(
+                                            R.string.joined_pair,
+                                            litres,
+                                            stringResource(
+                                                R.string.consumption_value,
+                                                formatConsumption(item.consumption),
+                                            ),
+                                        )
+                                    }
+
+                                    !details.entry.fullTank -> {
+                                        stringResource(
+                                            R.string.joined_pair,
+                                            litres,
+                                            stringResource(R.string.fuel_tank_partial).lowercase(),
+                                        )
+                                    }
+
+                                    else -> {
+                                        litres
+                                    }
+                                },
+                            date = formatDayMonth(item.date),
+                            onClick = { actions.onOpenFuel(details.entry.id) },
+                        )
+                    }
+
                     is TimelineItem.Reading -> {
                         val onEdit = actions.onEditReading
                         EntryRow(
@@ -233,6 +276,7 @@ private val TimelineItem.key: String
     get() =
         when (this) {
             is TimelineItem.Service -> "service-${details.entry.id}"
+            is TimelineItem.Fuel -> "fuel-${details.entry.id}"
             is TimelineItem.Reading -> "reading-${reading.id}"
         }
 
@@ -300,7 +344,7 @@ private fun EntryRow(
     }
 }
 
-/** "Add entry": the service form directly while the service filter is on, otherwise a picker of the kinds. */
+/** "Add entry": the matching form directly while a kind filter is on, otherwise a picker of the kinds. */
 @Composable
 private fun AddEntryButton(
     filter: TimelineFilter,
@@ -309,12 +353,14 @@ private fun AddEntryButton(
 ) {
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     val onAddService = actions.onAddService ?: return
+    val onAddFuel = actions.onAddFuel ?: return
     val onAddReading = actions.onAddReading ?: return
     Box(modifier) {
         FloatingAddButton(
             text = stringResource(R.string.timeline_add_entry),
             onClick = {
                 when (filter) {
+                    TimelineFilter.Fuel -> onAddFuel()
                     TimelineFilter.Service -> onAddService()
                     TimelineFilter.All -> pickerOpen = true
                 }
@@ -325,6 +371,7 @@ private fun AddEntryButton(
             onDismiss = { pickerOpen = false },
             actions =
                 listOf(
+                    MenuAction(RevlogIcons.Fuel, stringResource(R.string.entry_kind_fuel), onAddFuel),
                     MenuAction(RevlogIcons.Service, stringResource(R.string.entry_kind_service), onAddService),
                     MenuAction(RevlogIcons.Overview, stringResource(R.string.timeline_reading), onAddReading),
                 ),
