@@ -22,6 +22,10 @@ test:
 lint:
     ./gradlew lintDebug
 
-# Install the debug APK on the device connected through adb
+# Release APK (signed with the release key when set, else the debug key): app/build/outputs/apk/release
+apk:
+    ./gradlew assembleRelease
+
+# Install the release APK on the device connected through adb (an install signed with another key cannot be updated: see README)
 install:
-    ./gradlew installDebug
+    ./gradlew installRelease

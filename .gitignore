@@ -23,3 +23,7 @@ captures/
 
 # agent worktrees
 .claude/worktrees/
+
+# signing keys
+*.jks
+*.keystore
