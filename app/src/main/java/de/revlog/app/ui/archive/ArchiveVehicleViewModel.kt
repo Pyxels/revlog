@@ -1,6 +1,7 @@
 package de.revlog.app.ui.archive
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,7 +35,16 @@ class ArchiveVehicleViewModel(
         private set
 
     init {
-        viewModelScope.launch { vehicle = container.vehicles.get(vehicleId) }
+        viewModelScope.launch {
+            val loaded = container.vehicles.get(vehicleId)
+            // A vehicle archived before and restored again starts from its earlier sale data
+            saleDate = loaded?.saleDate
+            loaded?.salePriceCents?.let {
+                salePrice.setTextAndPlaceCursorAtEnd("%d.%02d".format(it / 100, it % 100))
+                showPrice = true
+            }
+            vehicle = loaded
+        }
     }
 
     val priceError: Boolean
@@ -56,6 +66,8 @@ class ArchiveVehicleViewModel(
                     saleDate = saleDate,
                     salePriceCents = salePrice.trimmedOrNull()?.let(::parseCents),
                 )
+                // A restored vehicle must not take over the dashboard just because it was the last used once
+                container.preferences.forgetLastVehicleId(vehicleId)
                 archived = true
             }
         }

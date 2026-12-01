@@ -21,4 +21,9 @@ class AppPreferences(
     suspend fun setLastVehicleId(id: Long) {
         context.dataStore.edit { it[LastVehicleId] = id }
     }
+
+    /** Forgets [id] as the vehicle used last, e.g. once it is archived. */
+    suspend fun forgetLastVehicleId(id: Long) {
+        context.dataStore.edit { if (it[LastVehicleId] == id) it.remove(LastVehicleId) }
+    }
 }

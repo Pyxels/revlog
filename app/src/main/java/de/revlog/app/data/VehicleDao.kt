@@ -25,10 +25,13 @@ interface VehicleDao {
     @Update
     suspend fun update(vehicle: Vehicle)
 
+    @Query("UPDATE vehicle SET archivedAt = NULL WHERE id = :id")
+    suspend fun restore(id: Long)
+
     @Query("UPDATE vehicle SET archivedAt = :at, saleDate = :saleDate, salePriceCents = :salePriceCents WHERE id = :id")
     suspend fun setArchived(
         id: Long,
-        at: Instant?,
+        at: Instant,
         saleDate: LocalDate?,
         salePriceCents: Long?,
     )
