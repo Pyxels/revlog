@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 /** A kind of record in the export, named in import errors. */
 enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry }
@@ -16,6 +18,9 @@ enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry }
 sealed interface ImportError {
     /** Not a zip, or no data.json in it. */
     data object NotAnExport : ImportError
+
+    /** data.json is larger than the import reads. */
+    data object TooLarge : ImportError
 
     /** data.json is not valid JSON of the format, e.g. a missing field or a bad date. */
     data class Malformed(
@@ -32,6 +37,12 @@ sealed interface ImportError {
 
     /** An id that is 0, negative or used twice within its section. */
     data class BadId(
+        val section: Section,
+        val id: Long,
+    ) : ImportError
+
+    /** [section] [id] has a blank name, a negative number, or a date outside [EarliestDate]..[LatestDate]. */
+    data class BadValue(
         val section: Section,
         val id: Long,
     ) : ImportError
@@ -128,12 +139,48 @@ fun parseExport(text: String): ParsedExport {
 
 private fun invalid(error: ImportError) = ParsedExport.Invalid(error)
 
-/** The first broken id or link of [document], or null when every record fits. */
+/** Dates and instants outside this range are refused, so date arithmetic and epoch conversions cannot overflow. */
+val EarliestDate: LocalDate = LocalDate.of(1900, 1, 1)
+val LatestDate: LocalDate = LocalDate.of(2200, 12, 31)
+
+private val EarliestInstant: Instant = EarliestDate.atStartOfDay(ZoneOffset.UTC).toInstant()
+private val LatestInstant: Instant = LatestDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant()
+
+private fun LocalDate?.inRange() = this == null || this in EarliestDate..LatestDate
+
+private fun Instant?.inRange() = this == null || (this >= EarliestInstant && this < LatestInstant)
+
+private fun Number?.notNegative() = this == null || toLong() >= 0
+
+private fun VehicleDto.valuesFit() =
+    name.isNotBlank() && purchaseDate.inRange() && archivedAt.inRange() && saleDate.inRange() &&
+        startOdometerKm.notNegative() && salePriceCents.notNegative()
+
+private fun OdometerReadingDto.valuesFit() = date.inRange() && km.notNegative()
+
+private fun ServiceTaskDto.valuesFit() =
+    name.isNotBlank() && intervalKm.notNegative() && intervalMonths.notNegative() && warnKm.notNegative() &&
+        warnDays.notNegative()
+
+private fun ServiceEntryDto.valuesFit() = costCents.notNegative()
+
+/** The first bad value, broken id or link of [document], or null when every record fits. */
 fun validate(document: ExportDocument): ImportError? {
     badId(Section.Vehicle, document.vehicles.map { it.id })?.let { return it }
     badId(Section.OdometerReading, document.odometerReadings.map { it.id })?.let { return it }
     badId(Section.ServiceTask, document.serviceTasks.map { it.id })?.let { return it }
     badId(Section.ServiceEntry, document.serviceEntries.map { it.id })?.let { return it }
+
+    document.vehicles.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Vehicle, it.id) }
+    document.odometerReadings.firstOrNull { !it.valuesFit() }?.let {
+        return ImportError.BadValue(Section.OdometerReading, it.id)
+    }
+    document.serviceTasks.firstOrNull { !it.valuesFit() }?.let {
+        return ImportError.BadValue(Section.ServiceTask, it.id)
+    }
+    document.serviceEntries.firstOrNull { !it.valuesFit() }?.let {
+        return ImportError.BadValue(Section.ServiceEntry, it.id)
+    }
 
     val vehicleIds = document.vehicles.mapTo(HashSet()) { it.id }
     val readings = document.odometerReadings.associateBy { it.id }
