@@ -5,8 +5,8 @@ import java.time.temporal.ChronoUnit
 
 /**
  * When a service task is due again: every [km] kilometres and/or every [months] calendar months, whichever comes
- * first. [warnKm] and [warnDays] replace the default due-soon margin of their dimension, uncapped. A value of zero or less
- * counts as not set.
+ * first. An interval of zero or less counts as not set. [warnKm] and [warnDays] replace the default due-soon margin
+ * of their dimension, uncapped; a negative value counts as zero, which makes the task due soon only exactly at due.
  */
 data class ServiceInterval(
     val km: Int?,
@@ -76,7 +76,8 @@ fun taskStatus(
     val remainingKm = dueKm?.let { it - currentKm }
     val distance =
         if (intervalKm != null && remainingKm != null) {
-            val margin = interval.warnKm?.toLong() ?: defaultMargin(intervalKm.toLong(), MIN_WARN_KM.toLong())
+            val margin =
+                interval.warnKm?.coerceAtLeast(0)?.toLong() ?: defaultMargin(intervalKm.toLong(), MIN_WARN_KM.toLong())
             Dimension(IntervalLimit.Distance, state(remainingKm.toLong(), margin), remainingKm.share(intervalKm))
         } else {
             null
@@ -88,7 +89,8 @@ fun taskStatus(
     val time =
         if (fromDate != null && dueDate != null && remainingDays != null) {
             val intervalDays = ChronoUnit.DAYS.between(fromDate, dueDate)
-            val margin = interval.warnDays?.toLong() ?: defaultMargin(intervalDays, MIN_WARN_DAYS.toLong())
+            val margin =
+                interval.warnDays?.coerceAtLeast(0)?.toLong() ?: defaultMargin(intervalDays, MIN_WARN_DAYS.toLong())
             Dimension(IntervalLimit.Time, state(remainingDays, margin), remainingDays.share(intervalDays))
         } else {
             null

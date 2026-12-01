@@ -179,6 +179,18 @@ class ReminderTest {
     }
 
     @Test
+    fun `negative overrides count as zero`() {
+        val km = km10k.copy(warnKm = -100)
+        assertEquals(TaskState.Ok, status(km, currentKm = 19_999).state)
+        assertEquals(TaskState.DueSoon, status(km, currentKm = 20_000).state)
+        assertEquals(TaskState.Overdue, status(km, currentKm = 20_001).state)
+
+        val days = year.copy(warnDays = -7)
+        assertEquals(TaskState.Ok, status(days, today = "2026-12-31").state)
+        assertEquals(TaskState.DueSoon, status(days, today = "2027-01-01").state)
+    }
+
+    @Test
     fun `an override only touches its own dimension`() {
         val both = ServiceInterval(km = 10_000, months = 12, warnKm = 100)
         assertEquals(TaskState.DueSoon, status(both, currentKm = 11_000, today = "2026-12-01").state)
