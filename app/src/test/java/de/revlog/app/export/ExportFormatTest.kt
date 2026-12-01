@@ -845,6 +845,25 @@ class ExportFormatTest {
     }
 
     @Test
+    fun `a manual ride with an odometer reading is refused`() {
+        val document = sample.toDocument("0.1.0", exportedAt)
+        val withReading =
+            document.copy(
+                rides =
+                    document.rides.map {
+                        if (it.id ==
+                            2L
+                        ) {
+                            it.copy(readingId = 6)
+                        } else {
+                            it.copy(readingId = null)
+                        }
+                    },
+            )
+        assertEquals(ImportError.BadValue(Section.Ride, 2), errorOf(encodeExport(withReading)))
+    }
+
+    @Test
     fun `duplicate ride ids are refused`() {
         assertEquals(
             ImportError.BadId(Section.Ride, 2),

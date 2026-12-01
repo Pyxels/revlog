@@ -266,7 +266,8 @@ private fun RideDto.valuesFit(): Boolean {
     val common = date.inRange() && distanceMetres >= 0
     return if (manual) {
         common && startedAt == null && endedAt == null && durationSeconds == null && movingSeconds == null &&
-            averageSpeedMps == null && maxSpeedMps == null && elevationGainMetres == null && trackFile == null
+            averageSpeedMps == null && maxSpeedMps == null && elevationGainMetres == null && trackFile == null &&
+            readingId == null
     } else {
         common && startedAt != null && endedAt != null && startedAt.inRange() && endedAt.inRange() &&
             startedAt <= endedAt && durationSeconds != null && durationSeconds >= 0 && movingSeconds != null &&
