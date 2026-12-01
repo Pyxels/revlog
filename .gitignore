@@ -7,3 +7,16 @@ result
 
 # docs
 docs/local/
+
+# gradle and android
+.gradle/
+.kotlin/
+build/
+local.properties
+captures/
+*.apk
+*.aab
+
+# IDE
+.idea/
+*.iml
