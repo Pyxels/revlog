@@ -169,12 +169,15 @@ private fun YearPanels(
 }
 
 /**
- * Total cost of ownership over all years: purchase price, all costs and, for a sold vehicle, the sale price, then
- * the total, the cost per km and the distance since the start. Without a purchase price the total is all costs and
- * a note says how to add it.
+ * Total cost of ownership over all years: purchase price, all costs and, for a sold (archived) vehicle, the sale
+ * price, then the total, the cost per km and the distance since the start. Without a purchase price the total is all
+ * costs and a note says how to add it. Shown on the Stats tab and on an archived vehicle's history.
  */
 @Composable
-private fun OwnershipPanel(figures: VehicleFigures) {
+fun OwnershipPanel(
+    figures: VehicleFigures,
+    modifier: Modifier = Modifier,
+) {
     val overview = figures.costs
     val vehicle = figures.vehicle
     val ownership = vehicle.ownership()
@@ -183,6 +186,7 @@ private fun OwnershipPanel(figures: VehicleFigures) {
     Section(
         title = stringResource(R.string.stats_ownership_title),
         trailing = stringResource(R.string.stats_ownership_period),
+        modifier = modifier,
     ) {
         Column {
             if (purchase != null) {
@@ -212,7 +216,17 @@ private fun OwnershipPanel(figures: VehicleFigures) {
                 last = true,
             )
         }
-        if (purchase == null) SectionNote(stringResource(R.string.stats_ownership_note))
+        if (purchase == null) {
+            SectionNote(
+                stringResource(
+                    if (vehicle.archivedAt == null) {
+                        R.string.stats_ownership_note
+                    } else {
+                        R.string.stats_ownership_note_archived
+                    },
+                ),
+            )
+        }
     }
 }
 
@@ -468,9 +482,10 @@ private fun RowScope.TotalCell(
 private fun Section(
     title: String,
     trailing: String,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Panel {
+    Panel(modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(

@@ -371,6 +371,7 @@
     <string name="stats_ownership_total">Total cost of ownership</string>
     <string name="stats_ownership_cost_per_km">Cost per km</string>
     <string name="stats_ownership_note">Add the purchase price under edit vehicle to include it.</string>
+    <string name="stats_ownership_note_archived">Without a purchase price the sale price is left out. Restore the vehicle and add it under edit vehicle to include both.</string>
     <string name="money_eur_negative">−%1$s EUR</string>
 
     <string name="overview_average_consumption">l/100 km avg</string>
