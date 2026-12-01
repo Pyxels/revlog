@@ -24,6 +24,7 @@ import de.revlog.app.ui.archive.ArchivedHistoryScreen
 import de.revlog.app.ui.archive.ArchivedHistoryViewModel
 import de.revlog.app.ui.archive.ArchivedVehiclesScreen
 import de.revlog.app.ui.archive.ArchivedVehiclesViewModel
+import de.revlog.app.ui.attachment.PhotoViewerScreen
 import de.revlog.app.ui.expense.ExpenseDetailScreen
 import de.revlog.app.ui.expense.ExpenseDetailViewModel
 import de.revlog.app.ui.expense.ExpenseFormScreen
@@ -90,6 +91,12 @@ fun RevlogNavHost(
                 onAddVehicle = dropUnlessResumed { navController.navigate(AddVehicleRoute) },
                 onOpenSettings = dropUnlessResumed { navController.navigate(SettingsRoute) },
                 onOpenArchive = dropUnlessResumed { navController.navigate(ArchivedVehiclesRoute) },
+            )
+        }
+        composable<PhotoViewerRoute> { entry ->
+            PhotoViewerScreen(
+                file = entry.toRoute<PhotoViewerRoute>().file,
+                onBack = dropUnlessResumed { navController.popBackStack() },
             )
         }
         composable<SettingsRoute> {
@@ -164,6 +171,7 @@ fun RevlogNavHost(
                 onBack = dropUnlessResumed { navController.popBackStack() },
                 onEdit = { vehicleId, entryId -> onEdit(vehicleId to entryId) },
                 onDone = { navController.popBackStack() },
+                onOpenPhoto = dropUnlessResumedWith { navController.navigate(PhotoViewerRoute(it)) },
             )
         }
         composable<FuelFormRoute> { entry ->
@@ -186,6 +194,7 @@ fun RevlogNavHost(
                 onBack = dropUnlessResumed { navController.popBackStack() },
                 onEdit = { vehicleId, entryId -> onEdit(vehicleId to entryId) },
                 onDone = { navController.popBackStack() },
+                onOpenPhoto = dropUnlessResumedWith { navController.navigate(PhotoViewerRoute(it)) },
             )
         }
         composable<ExpenseFormRoute> { entry ->
@@ -223,6 +232,7 @@ fun RevlogNavHost(
                 onEdit = { vehicleId, entryId -> onEdit(vehicleId to entryId) },
                 onDuplicate = { vehicleId, entryId -> onDuplicate(vehicleId to entryId) },
                 onDone = { navController.popBackStack() },
+                onOpenPhoto = dropUnlessResumedWith { navController.navigate(PhotoViewerRoute(it)) },
             )
         }
         composable<ArchivedHistoryRoute> { entry ->

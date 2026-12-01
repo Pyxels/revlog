@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import de.revlog.app.R
+import de.revlog.app.ui.attachment.AttachmentsField
 import de.revlog.app.ui.components.ChoiceField
 import de.revlog.app.ui.components.DateWell
 import de.revlog.app.ui.components.FieldNote
@@ -133,6 +134,7 @@ fun ServiceEntryFormScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        AttachmentsField(viewModel.attachments)
         LaunchedEffect(Unit) { if (!viewModel.editing) focus.getValue(EntryField.Odometer).requestFocus() }
     }
 }

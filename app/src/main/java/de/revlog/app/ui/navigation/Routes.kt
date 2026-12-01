@@ -103,6 +103,12 @@ data class ExpenseDetailRoute(
     val readOnly: Boolean = false,
 )
 
+/** A photo attachment, full screen; [file] is its name in the attachment directory. */
+@Serializable
+data class PhotoViewerRoute(
+    val file: String,
+)
+
 /** The read-only timeline of an archived vehicle. */
 @Serializable
 data class ArchivedHistoryRoute(

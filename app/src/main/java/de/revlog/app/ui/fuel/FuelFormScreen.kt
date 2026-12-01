@@ -24,6 +24,7 @@ import de.revlog.app.R
 import de.revlog.app.format.formatConsumption
 import de.revlog.app.format.formatKm
 import de.revlog.app.format.formatPricePerLitre
+import de.revlog.app.ui.attachment.AttachmentsField
 import de.revlog.app.ui.components.DateWell
 import de.revlog.app.ui.components.FieldNote
 import de.revlog.app.ui.components.Figure
@@ -210,6 +211,7 @@ fun FuelFormScreen(
                 }
             }
         }
+        AttachmentsField(viewModel.attachments)
         LaunchedEffect(Unit) { if (!viewModel.editing) focus.getValue(FuelField.Odometer).requestFocus() }
     }
 }

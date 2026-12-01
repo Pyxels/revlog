@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
+import de.revlog.app.data.AttachmentOwner
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
 import de.revlog.app.data.ServiceEntry
@@ -16,6 +17,7 @@ import de.revlog.app.data.ServiceTask
 import de.revlog.app.data.Vehicle
 import de.revlog.app.format.centsInputText
 import de.revlog.app.format.parseCents
+import de.revlog.app.ui.attachment.AttachmentDraft
 import de.revlog.app.ui.components.trimmedOrNull
 import de.revlog.app.ui.odometer.OdometerField
 import de.revlog.app.ui.odometer.SaveOutcome
@@ -54,8 +56,12 @@ class ServiceEntryFormViewModel(
     var saved by mutableStateOf(false)
         private set
 
+    /** Receipts and invoices; added files are copied at once, rows follow on save. */
+    val attachments = AttachmentDraft(container.attachments, viewModelScope)
+
     init {
         viewModelScope.launch {
+            if (entryId != null) attachments.load(AttachmentOwner.Service(entryId))
             tasks = container.service.observeTasks(vehicleId).first()
             odometer.readings = container.odometer.getForVehicle(vehicleId)
             if (entryId != null) container.service.getEntry(entryId)?.let(::fill)
@@ -110,9 +116,15 @@ class ServiceEntryFormViewModel(
                     )
             ).copy(date = odometer.date, km = km)
         viewModelScope.launch {
-            container.service.saveEntry(entry, odometerReading, selected)
+            val changes = attachments.changes()
+            attachments.commit()
+            container.service.saveEntry(entry, odometerReading, selected, changes)
             saved = true
         }
         return null
+    }
+
+    override fun onCleared() {
+        attachments.discard()
     }
 }

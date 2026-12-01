@@ -29,6 +29,7 @@ import de.revlog.app.format.formatLitres
 import de.revlog.app.format.formatPricePerLitre
 import de.revlog.app.format.formatWeekdayDate
 import de.revlog.app.fuel.pricePerLitreCents
+import de.revlog.app.ui.attachment.AttachmentsSection
 import de.revlog.app.ui.components.ConfirmDeleteDialog
 import de.revlog.app.ui.components.DetailHeader
 import de.revlog.app.ui.components.FactPanel
@@ -50,11 +51,13 @@ fun FuelDetailScreen(
     onBack: () -> Unit,
     onEdit: (vehicleId: Long, entryId: Long) -> Unit,
     onDone: () -> Unit,
+    onOpenPhoto: (file: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val currentOnDone by rememberUpdatedState(onDone)
     LaunchedEffect(viewModel.deleted) { if (viewModel.deleted) currentOnDone() }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val attachments by viewModel.attachments.collectAsStateWithLifecycle()
     Column(
         modifier =
             modifier
@@ -148,6 +151,7 @@ fun FuelDetailScreen(
                 FactRow(label = stringResource(R.string.fuel_station), value = entry.station)
                 NoteBlock(entry.notes)
             }
+            AttachmentsSection(attachments, onOpenPhoto)
         }
     }
     if (viewModel.confirmDelete) {

@@ -73,6 +73,34 @@ object RevlogIcons {
     /** Arrow into a tray: import. */
     val Import =
         strokeIcon("Import", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3")
+
+    /** Add receipt, as on the fill-up design. */
+    val Paperclip =
+        strokeIcon(
+            "Paperclip",
+            "M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19" +
+                "a2 2 0 0 1-2.83-2.83l8.49-8.48",
+        )
+    val Camera =
+        strokeIcon(
+            "Camera",
+            "M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z",
+            "M16 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0z",
+        )
+    val Image =
+        strokeIcon(
+            "Image",
+            "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+            "M10 8.5a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0z",
+            "M21 15l-5-5L5 21",
+        )
+    val Document =
+        strokeIcon(
+            "Document",
+            "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z",
+            "M14 2v6h6",
+            "M16 13H8M16 17H8M10 9H8",
+        )
     val Settings =
         strokeIcon(
             "Settings",

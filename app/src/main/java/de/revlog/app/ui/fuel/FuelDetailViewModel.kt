@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
+import de.revlog.app.data.Attachment
+import de.revlog.app.data.AttachmentOwner
 import de.revlog.app.data.FuelEntryDetails
 import de.revlog.app.data.Vehicle
 import de.revlog.app.data.toFillUp
@@ -47,6 +49,11 @@ class FuelDetailViewModel(
                     FuelDetailState(details, vehicle, consumption)
                 }
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val attachments: StateFlow<List<Attachment>> =
+        container.attachments
+            .observe(AttachmentOwner.Fuel(entryId))
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     var confirmDelete by mutableStateOf(false)
     private var deleting = false
