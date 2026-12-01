@@ -59,9 +59,10 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Stored in app-private storage, viewed in-app or opened with the system viewer.
 
 ### Export and import
-- Manual only. Export writes a single zip through the system file picker: versioned JSON for the data, plus attachments and ride tracks.
-- Import replaces all app data after an explicit confirmation.
-- The format is versioned so older exports stay importable.
+- Manual only, from settings. Export writes `revlog-export-YYYY-MM-DD.zip` through the system file picker: `data.json` at the root, `attachments/` and `tracks/` beside it once those exist.
+- `data.json` holds every record, archived vehicles included, with its original id, so links survive. App settings are not exported. Dates are ISO-8601, money integer cents, enums lowercase names.
+- The format carries a `formatVersion`. Older versions are upgraded on import; a newer version is refused with a message.
+- Import reads and checks the whole file first (version, required fields, ids, links). A broken file is refused and nothing changes. A valid one shows a summary (export date, counts per kind), and after an explicit confirmation replaces all app data in one transaction. The app then shows the first vehicle of the imported garage.
 
 ## Screens
 

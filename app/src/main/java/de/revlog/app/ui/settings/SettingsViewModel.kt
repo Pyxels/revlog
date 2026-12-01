@@ -1,0 +1,136 @@
+package de.revlog.app.ui.settings
+
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.revlog.app.AppContainer
+import de.revlog.app.data.AllData
+import de.revlog.app.export.ImportError
+import de.revlog.app.export.ImportPreview
+import de.revlog.app.export.ParsedExport
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** How many records of each kind an export holds. */
+data class TransferCounts(
+    val vehicles: Int,
+    val odometerReadings: Int,
+    val serviceTasks: Int,
+    val serviceEntries: Int,
+)
+
+fun AllData.counts() = TransferCounts(vehicles.size, odometerReadings.size, serviceTasks.size, serviceEntries.size)
+
+/** Export and import progress, shown below the settings rows. */
+sealed interface TransferState {
+    data object Idle : TransferState
+
+    data object Exporting : TransferState
+
+    data object Reading : TransferState
+
+    data object Importing : TransferState
+
+    /** A valid export waits for the user to confirm that it replaces all data. */
+    data class Confirm(
+        val preview: ImportPreview,
+    ) : TransferState
+
+    data class Exported(
+        val counts: TransferCounts,
+    ) : TransferState
+
+    data class Imported(
+        val counts: TransferCounts,
+    ) : TransferState
+
+    data object ExportFailed : TransferState
+
+    /** The file could not be read ([error] null) or is not a valid export; nothing was changed. */
+    data class ImportRejected(
+        val error: ImportError?,
+    ) : TransferState
+
+    /** Writing the import failed; the transaction rolled back, so nothing was changed. */
+    data object ImportFailed : TransferState
+}
+
+class SettingsViewModel(
+    private val container: AppContainer,
+) : ViewModel() {
+    var state by mutableStateOf<TransferState>(TransferState.Idle)
+        private set
+
+    val busy: Boolean
+        get() =
+            state.let {
+                it is TransferState.Exporting || it is TransferState.Reading ||
+                    it is TransferState.Importing
+            }
+
+    /** Writes the export to [uri]. Runs to the end even if the screen is left, so no half-written file remains. */
+    fun export(uri: Uri) {
+        if (busy) return
+        state = TransferState.Exporting
+        viewModelScope.launch {
+            state =
+                withContext(NonCancellable) {
+                    try {
+                        TransferState.Exported(container.transfer.export(uri).counts())
+                    } catch (_: Exception) {
+                        TransferState.ExportFailed
+                    }
+                }
+        }
+    }
+
+    /** Reads and checks the picked file; a valid one waits in [TransferState.Confirm]. */
+    fun read(uri: Uri) {
+        if (busy) return
+        state = TransferState.Reading
+        viewModelScope.launch {
+            state =
+                try {
+                    when (val parsed = container.transfer.read(uri)) {
+                        is ParsedExport.Valid -> TransferState.Confirm(parsed.preview)
+                        is ParsedExport.Invalid -> TransferState.ImportRejected(parsed.error)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    TransferState.ImportRejected(null)
+                }
+        }
+    }
+
+    /** Replaces all data with the confirmed export. Runs to the end even if the screen is left meanwhile. */
+    fun confirmImport() {
+        val preview = (state as? TransferState.Confirm)?.preview ?: return
+        state = TransferState.Importing
+        viewModelScope.launch {
+            state =
+                withContext(NonCancellable) {
+                    try {
+                        container.transfer.replaceAll(preview)
+                        TransferState.Imported(preview.data.counts())
+                    } catch (_: Exception) {
+                        TransferState.ImportFailed
+                    }
+                }
+        }
+    }
+
+    fun cancelImport() {
+        if (state is TransferState.Confirm) state = TransferState.Idle
+    }
+
+    /** The system file picker could not be opened. */
+    fun pickerUnavailable(export: Boolean) {
+        state = if (export) TransferState.ExportFailed else TransferState.ImportRejected(null)
+    }
+}

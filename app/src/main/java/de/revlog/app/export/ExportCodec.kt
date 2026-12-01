@@ -1,0 +1,189 @@
+package de.revlog.app.export
+
+import de.revlog.app.data.AllData
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import java.time.Instant
+
+/** A kind of record in the export, named in import errors. */
+enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry }
+
+/** Why a file cannot be imported. */
+sealed interface ImportError {
+    /** Not a zip, or no data.json in it. */
+    data object NotAnExport : ImportError
+
+    /** data.json is not valid JSON of the format, e.g. a missing field or a bad date. */
+    data class Malformed(
+        val detail: String,
+    ) : ImportError
+
+    /** Written by a newer app version; refused rather than guessed. */
+    data class NewerVersion(
+        val version: Int,
+    ) : ImportError
+
+    /** No format version, or one that never existed. */
+    data object UnknownVersion : ImportError
+
+    /** An id that is 0, negative or used twice within its section. */
+    data class BadId(
+        val section: Section,
+        val id: Long,
+    ) : ImportError
+
+    /** [section] [id] points to [target] [targetId], which is not in the file. */
+    data class MissingReference(
+        val section: Section,
+        val id: Long,
+        val target: Section,
+        val targetId: Long,
+    ) : ImportError
+
+    /** [section] [id] links to records that do not belong together (other vehicle, reading used twice, ...). */
+    data class Inconsistent(
+        val section: Section,
+        val id: Long,
+    ) : ImportError
+}
+
+/** A fully read and checked export, ready to replace the database. */
+data class ImportPreview(
+    val formatVersion: Int,
+    val appVersion: String,
+    val exportedAt: Instant,
+    val data: AllData,
+)
+
+sealed interface ParsedExport {
+    data class Valid(
+        val preview: ImportPreview,
+    ) : ParsedExport
+
+    data class Invalid(
+        val error: ImportError,
+    ) : ParsedExport
+}
+
+private val json =
+    Json {
+        prettyPrint = true
+        encodeDefaults = true
+    }
+
+/**
+ * Upgrades of older documents, keyed by the version they read; each returns a document of the next version
+ * (formatVersion included). Format 1 is the first, so there are none yet.
+ */
+private val upgrades: Map<Int, (JsonObject) -> JsonObject> = emptyMap()
+
+/** The data.json of an export. */
+fun encodeExport(document: ExportDocument): String = json.encodeToString(ExportDocument.serializer(), document)
+
+/** Reads, upgrades and validates a data.json without touching anything; the result is all or nothing. */
+fun parseExport(text: String): ParsedExport {
+    val document =
+        try {
+            val root = json.parseToJsonElement(text) as? JsonObject ?: return invalid(ImportError.NotAnExport)
+            val version =
+                (root["formatVersion"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
+                    ?: return invalid(ImportError.UnknownVersion)
+            when {
+                version > FORMAT_VERSION -> return invalid(ImportError.NewerVersion(version))
+                version < 1 -> return invalid(ImportError.UnknownVersion)
+            }
+            var upgraded = root
+            for (from in version until FORMAT_VERSION) {
+                upgraded = upgrades.getValue(from)(upgraded)
+                check(upgraded["formatVersion"]?.jsonPrimitive?.intOrNull == from + 1)
+            }
+            json.decodeFromJsonElement(ExportDocument.serializer(), upgraded) to version
+        } catch (e: SerializationException) {
+            return invalid(
+                ImportError.Malformed(
+                    e.message
+                        .orEmpty()
+                        .lineSequence()
+                        .first(),
+                ),
+            )
+        } catch (e: IllegalArgumentException) {
+            return invalid(
+                ImportError.Malformed(
+                    e.message
+                        .orEmpty()
+                        .lineSequence()
+                        .first(),
+                ),
+            )
+        }
+    val (decoded, version) = document
+    validate(decoded)?.let { return invalid(it) }
+    return ParsedExport.Valid(ImportPreview(version, decoded.appVersion, decoded.exportedAt, decoded.toAllData()))
+}
+
+private fun invalid(error: ImportError) = ParsedExport.Invalid(error)
+
+/** The first broken id or link of [document], or null when every record fits. */
+fun validate(document: ExportDocument): ImportError? {
+    badId(Section.Vehicle, document.vehicles.map { it.id })?.let { return it }
+    badId(Section.OdometerReading, document.odometerReadings.map { it.id })?.let { return it }
+    badId(Section.ServiceTask, document.serviceTasks.map { it.id })?.let { return it }
+    badId(Section.ServiceEntry, document.serviceEntries.map { it.id })?.let { return it }
+
+    val vehicleIds = document.vehicles.mapTo(HashSet()) { it.id }
+    val readings = document.odometerReadings.associateBy { it.id }
+    val tasks = document.serviceTasks.associateBy { it.id }
+
+    fun missingVehicle(
+        section: Section,
+        id: Long,
+        vehicleId: Long,
+    ) = if (vehicleId in vehicleIds) null else ImportError.MissingReference(section, id, Section.Vehicle, vehicleId)
+
+    document.odometerReadings.forEach { reading ->
+        missingVehicle(Section.OdometerReading, reading.id, reading.vehicleId)?.let { return it }
+    }
+    document.serviceTasks.forEach { task ->
+        missingVehicle(Section.ServiceTask, task.id, task.vehicleId)?.let { return it }
+    }
+    val usedReadings = HashSet<Long>()
+    document.serviceEntries.forEach { entry ->
+        missingVehicle(Section.ServiceEntry, entry.id, entry.vehicleId)?.let { return it }
+        val reading =
+            readings[entry.readingId]
+                ?: return ImportError.MissingReference(
+                    Section.ServiceEntry,
+                    entry.id,
+                    Section.OdometerReading,
+                    entry.readingId,
+                )
+        val fits =
+            reading.vehicleId == entry.vehicleId &&
+                reading.source == OdometerSourceDto.Service &&
+                usedReadings.add(reading.id) &&
+                entry.taskIds.size == entry.taskIds.toSet().size
+        if (!fits) return ImportError.Inconsistent(Section.ServiceEntry, entry.id)
+        entry.taskIds.forEach { taskId ->
+            val task =
+                tasks[taskId]
+                    ?: return ImportError.MissingReference(Section.ServiceEntry, entry.id, Section.ServiceTask, taskId)
+            if (task.vehicleId != entry.vehicleId) return ImportError.Inconsistent(Section.ServiceEntry, entry.id)
+        }
+    }
+    return null
+}
+
+private fun badId(
+    section: Section,
+    ids: List<Long>,
+): ImportError? {
+    val seen = HashSet<Long>()
+    // Ids are kept as they are, so 0 (Room's "new row") and negatives are refused
+    ids.forEach { id -> if (id <= 0 || !seen.add(id)) return ImportError.BadId(section, id) }
+    return null
+}

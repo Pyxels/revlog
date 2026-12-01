@@ -26,6 +26,8 @@ abstract class RevlogDatabase : RoomDatabase() {
 
     abstract fun serviceDao(): ServiceDao
 
+    abstract fun transferDao(): TransferDao
+
     companion object {
         fun create(context: Context): RevlogDatabase =
             Room

@@ -34,6 +34,7 @@ import de.revlog.app.ui.serviceentry.ServiceEntryDetailViewModel
 import de.revlog.app.ui.serviceentry.ServiceEntryFormScreen
 import de.revlog.app.ui.serviceentry.ServiceEntryFormViewModel
 import de.revlog.app.ui.settings.SettingsScreen
+import de.revlog.app.ui.settings.SettingsViewModel
 import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.timeline.TimelineViewModel
 import de.revlog.app.ui.vehicle.VehicleActions
@@ -72,7 +73,10 @@ fun RevlogNavHost(modifier: Modifier = Modifier) {
             )
         }
         composable<SettingsRoute> {
-            SettingsScreen(onBack = dropUnlessResumed { navController.popBackStack() })
+            SettingsScreen(
+                viewModel = appViewModel { SettingsViewModel(it) },
+                onBack = dropUnlessResumed { navController.popBackStack() },
+            )
         }
         composable<ArchivedVehiclesRoute> {
             ArchivedVehiclesScreen(
