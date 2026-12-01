@@ -8,7 +8,7 @@ A local-only Android app for a small personal garage: maintenance, fuel, costs, 
 
 revlog is not in an app store. Download `revlog-<version>.apk` from the latest GitHub release and open it on your phone; Android asks once to allow installs from that source. Android 13 or newer is required.
 
-Updates install the same way: open the newer APK and it replaces the old version, keeping your data.
+Updates install the same way: open the newer APK and it replaces the old version, keeping your data. After an update the overview shows what changed until you tap OK; Settings, About lists the notes of every version.
 
 ### First start
 
@@ -65,7 +65,7 @@ just apk      # release APK
 just install  # release APK onto the phone connected through adb
 ```
 
-The git hooks (ktlint with the Compose rules, nix formatters, taplo, yamlfmt, actionlint, commit message check) are defined in `nix/git-hooks.nix`. Run them all with `prek run --all-files`.
+The git hooks (ktlint with the Compose rules, nix formatters, taplo, yamlfmt, actionlint, commit message checks: Conventional Commits and the what's new line) are defined in `nix/git-hooks.nix`. Run them all with `prek run --all-files`.
 
 ### Where things are
 
@@ -80,3 +80,5 @@ Colours, type and shapes come from the theme tokens in `ui/theme`; screens never
 ### Commits and releases
 
 Commits follow Conventional Commits with a scope (`feat(fuel): ...`). release-please reads them on every push to `master` and keeps a release PR open with the next version and the changelog. Merging that PR tags the release, and CI builds the signed release APK and attaches it to the GitHub release.
+
+`WHATS-NEW.md` holds the notes the app shows after an update, in the user's words: every change a user sees or does adds one line (`- ` and one sentence) under `## Unreleased`. The release PR gets the version's section from those lines by itself (`.github/whats-new-release.sh`, also `just whats-new-release <version>`), and the GitHub release's text is that section. `just test` checks the file's format and that `version.txt` has a section. The commit-msg hook refuses a `feat` or `fix` commit that changes `app/src/main` without touching `WHATS-NEW.md`; put `[no-whats-new]` in the message when nothing changes for a user.

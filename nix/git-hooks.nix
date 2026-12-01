@@ -46,5 +46,25 @@ in
       check-merge-conflicts.enable = true;
       # Conventional Commits, which release-please reads
       commitizen.enable = true;
+      # A feat or fix commit that changes the app carries its line in WHATS-NEW.md, unless the message says
+      # [no-whats-new]. Commit messages only: never part of `nix flake check` or CI.
+      whats-new = {
+        enable = true;
+        name = "what's new line for feat and fix";
+        entry = toString (pkgs.writeShellScript "whats-new" ''
+          # The message without comment lines, up to the scissors line of `git commit -v`
+          msg=$(${pkgs.gnused}/bin/sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1")
+          case $msg in *"[no-whats-new]"*) exit 0 ;; esac
+          first=$(printf '%s\n' "$msg" | ${pkgs.gnused}/bin/sed -n '/[^[:space:]]/{p;q}')
+          printf '%s\n' "$first" | ${pkgs.gnugrep}/bin/grep -Eq '^(feat|fix)(\([^)]*\))?!?: ' || exit 0
+          staged=$(git diff --cached --name-only)
+          printf '%s\n' "$staged" | ${pkgs.gnugrep}/bin/grep -q '^app/src/main/' || exit 0
+          printf '%s\n' "$staged" | ${pkgs.gnugrep}/bin/grep -qx 'WHATS-NEW.md' && exit 0
+          echo "A feat or fix commit that changes app/src/main adds its line under Unreleased in WHATS-NEW.md." >&2
+          echo "Nothing a user sees? Add [no-whats-new] to the commit message." >&2
+          exit 1
+        '');
+        stages = ["commit-msg"];
+      };
     };
   }

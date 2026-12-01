@@ -21,6 +21,15 @@
   in {
     checks = forAllSystems (system: pkgs: {
       git-hooks = import ./nix/git-hooks.nix {inherit git-hooks system pkgs;};
+      # The release step of WHATS-NEW.md with mawk (the awk of GitHub's Ubuntu runners) and gawk
+      whats-new-release = pkgs.runCommand "whats-new-release" {} ''
+        mkdir -p "$TMPDIR/bin"
+        for awk in ${pkgs.mawk}/bin/mawk ${pkgs.gawk}/bin/gawk; do
+          ln -sf "$awk" "$TMPDIR/bin/awk"
+          PATH="$TMPDIR/bin:$PATH" sh ${./.github/whats-new-release-test.sh} ${./.github/whats-new-release.sh}
+        done
+        touch $out
+      '';
     });
 
     devShells = forAllSystems (system: pkgs: {

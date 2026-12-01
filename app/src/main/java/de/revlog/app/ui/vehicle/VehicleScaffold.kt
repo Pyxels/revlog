@@ -42,6 +42,7 @@ import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.timeline.TimelineActions
 import de.revlog.app.ui.timeline.TimelineScreen
 import de.revlog.app.ui.timeline.TimelineViewModel
+import de.revlog.app.ui.whatsnew.WhatsNewViewModel
 
 /** Where the vehicle's header and tabs lead; ids are of the shown vehicle's entries and tasks. */
 class VehicleActions(
@@ -119,6 +120,7 @@ fun VehicleScaffold(
                         currentReading = currentReading,
                         tasksViewModel = appViewModel(key) { ServiceTasksViewModel(it, vehicle.id) },
                         statsViewModel = appViewModel(key) { StatsViewModel(it, vehicle.id) },
+                        whatsNewViewModel = appViewModel { WhatsNewViewModel(it) },
                         onUpdateReading = actions.onUpdateReading,
                         onAddFuel = actions.onAddFuel,
                         onAddService = actions.onAddService,

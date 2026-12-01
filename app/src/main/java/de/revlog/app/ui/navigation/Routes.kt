@@ -137,3 +137,7 @@ data class RideDetailRoute(
     val rideId: Long,
     val readOnly: Boolean = false,
 )
+
+/** Settings, About: the app's version and every version's notes. */
+@Serializable
+data object AboutRoute

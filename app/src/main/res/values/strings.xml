@@ -508,4 +508,16 @@
     <string name="ride_vehicle_gone">The vehicle of this ride no longer exists, so it cannot be saved. The recording is kept.</string>
     <string name="import_error_recording">A ride is being recorded. Save or discard it first.</string>
 
+    <!-- What's new and About -->
+    <string name="whats_new_title">What\'s new</string>
+    <string name="whats_new_ok">OK</string>
+    <string name="whats_new_version">Version %1$s</string>
+    <string name="bullet" translatable="false">•</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_row">About revlog</string>
+    <string name="settings_about_summary">Version %1$s and what\'s new</string>
+    <string name="about_title">About</string>
+    <string name="about_version">Version</string>
+    <string name="about_no_notes">No notes for this version.</string>
+
 </resources>

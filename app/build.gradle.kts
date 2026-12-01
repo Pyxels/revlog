@@ -123,6 +123,41 @@ tasks
         doFirst { logger.lifecycle(line) }
     }
 
+// What's new: WHATS-NEW.md at the repository root goes into the APK as the asset `whats-new.md`, generated at
+// build time (no copy in the repository); the app shows its notes after an update and in Settings, About
+abstract class WhatsNewAsset : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val notes: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val dir = outputDirectory.get().asFile
+        dir.deleteRecursively()
+        dir.mkdirs()
+        notes.get().asFile.copyTo(dir.resolve("whats-new.md"))
+    }
+}
+
+val whatsNewFile: RegularFile = rootProject.layout.projectDirectory.file("WHATS-NEW.md")
+val whatsNewAsset = tasks.register<WhatsNewAsset>("whatsNewAsset") { notes.set(whatsNewFile) }
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(whatsNewAsset, WhatsNewAsset::outputDirectory)
+    }
+}
+
+// The build's check of WHATS-NEW.md (WhatsNewTest): its rules, and a section for the app's version
+tasks.withType<Test>().configureEach {
+    inputs.file(whatsNewFile).withPathSensitivity(PathSensitivity.NONE)
+    systemProperty("revlog.whatsNew", whatsNewFile.asFile.absolutePath)
+    systemProperty("revlog.version", revlogVersion)
+}
+
 room {
     // Exported schemas are checked in; every change ships a migration
     schemaDirectory("$projectDir/schemas")

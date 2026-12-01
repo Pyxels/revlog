@@ -70,6 +70,7 @@ private val ZipTypes = arrayOf("application/zip", "application/x-zip-compressed"
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val exportLauncher =
@@ -187,6 +188,15 @@ fun SettingsScreen(
                 onConfirm = viewModel::confirmImport,
                 onCancel = viewModel::cancelImport,
             )
+            SectionLabel(stringResource(R.string.settings_about))
+            Panel {
+                PanelRow(
+                    icon = RevlogIcons.Info,
+                    title = stringResource(R.string.settings_about_row),
+                    summary = stringResource(R.string.settings_about_summary, viewModel.appVersion),
+                    onClick = onOpenAbout,
+                )
+            }
         }
     }
 }

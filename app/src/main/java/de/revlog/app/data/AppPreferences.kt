@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -13,6 +14,7 @@ private val Context.dataStore by preferencesDataStore(name = "preferences")
 private val LastVehicleId = longPreferencesKey("last_vehicle_id")
 private val RemindersEnabled = booleanPreferencesKey("reminders_enabled")
 private val NotificationPermissionAsked = booleanPreferencesKey("notification_permission_asked")
+private val WhatsNewSeen = stringPreferencesKey("whats_new_seen")
 
 /** Small app settings kept in DataStore. */
 class AppPreferences(
@@ -39,5 +41,17 @@ class AppPreferences(
 
     suspend fun setNotificationPermissionAsked() {
         context.dataStore.edit { it[NotificationPermissionAsked] = true }
+    }
+
+    /** The app version whose notes were seen last (`X.Y.Z`); null until the app's first start stored one. */
+    val whatsNewSeen: Flow<String?> = context.dataStore.data.map { it[WhatsNewSeen] }
+
+    suspend fun setWhatsNewSeen(version: String) {
+        context.dataStore.edit { it[WhatsNewSeen] = version }
+    }
+
+    /** Stores [version] as seen only while none is stored. */
+    suspend fun initWhatsNewSeen(version: String) {
+        context.dataStore.edit { if (it[WhatsNewSeen] == null) it[WhatsNewSeen] = version }
     }
 }
