@@ -11,9 +11,12 @@ import de.revlog.app.AppContainer
 import de.revlog.app.data.Vehicle
 import de.revlog.app.format.parseCents
 import de.revlog.app.ui.components.trimmedOrNull
+import de.revlog.app.ui.vehicle.pickCurrentVehicle
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Locale
 
 /** Archives a vehicle, with an optional sale date and price. */
 class ArchiveVehicleViewModel(
@@ -40,7 +43,7 @@ class ArchiveVehicleViewModel(
             // A vehicle archived before and restored again starts from its earlier sale data
             saleDate = loaded?.saleDate
             loaded?.salePriceCents?.let {
-                salePrice.setTextAndPlaceCursorAtEnd("%d.%02d".format(it / 100, it % 100))
+                salePrice.setTextAndPlaceCursorAtEnd("%d.%02d".format(Locale.ROOT, it / 100, it % 100))
                 showPrice = true
             }
             vehicle = loaded
@@ -66,8 +69,13 @@ class ArchiveVehicleViewModel(
                     saleDate = saleDate,
                     salePriceCents = salePrice.trimmedOrNull()?.let(::parseCents),
                 )
-                // A restored vehicle must not take over the dashboard just because it was the last used once
-                container.preferences.forgetLastVehicleId(vehicleId)
+                // Pin the vehicle now shown as last used, so restoring this one later does not take over the dashboard
+                val shown =
+                    pickCurrentVehicle(
+                        container.vehicles.observeActive().first(),
+                        container.preferences.lastVehicleId.first(),
+                    )
+                container.preferences.setLastVehicleId(shown?.id)
                 archived = true
             }
         }

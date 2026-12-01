@@ -45,5 +45,5 @@ class VehicleViewModel(
                         .observeForVehicle(vehicle.id)
                         .map { VehicleState.Ready(vehicle, currentReading(it)) }
                 }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VehicleState.Loading)
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, VehicleState.Loading)
 }
