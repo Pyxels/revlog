@@ -42,9 +42,6 @@ data class FuelStats(
     /** Total litres over total distance of the valid segments, l/100 km; not an average of the segment values. */
     val averageConsumption: Double? get() = averageConsumption(segments)
 
-    /** Fuel cost per km in cents: cost of the fuel of the valid segments over their distance. */
-    val costPerKmCents: Double? get() = costPerKmCents(segments)
-
     /** Consumption of the segment that the fill-up with [fillUpId] closes, if valid. */
     fun consumptionOf(fillUpId: Long): Double? = segments.find { it.closing.id == fillUpId }?.consumption
 }
@@ -91,12 +88,6 @@ fun fuelSegments(fillUps: List<FillUp>): List<Segment> {
 fun averageConsumption(segments: List<Segment>): Double? {
     val distanceKm = segments.sumOf { it.distanceKm }
     return if (distanceKm > 0) segments.sumOf { it.litres } * 100 / distanceKm else null
-}
-
-/** Fuel cost of [segments] over their distance, cents per km; null without distance. */
-fun costPerKmCents(segments: List<Segment>): Double? {
-    val distanceKm = segments.sumOf { it.distanceKm }
-    return if (distanceKm > 0) segments.sumOf { it.costCents }.toDouble() / distanceKm else null
 }
 
 /** Price per litre of a fill-up in cents; null without litres. */
