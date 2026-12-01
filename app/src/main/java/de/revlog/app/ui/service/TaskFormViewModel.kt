@@ -70,13 +70,19 @@ class TaskFormViewModel(
             TaskField.WarnDays -> warnDays
         }
 
-    /** Every number is optional but, when given, above zero. */
+    /**
+     * Every number is optional. An interval, when given, is above zero; a margin may be zero (due soon only at the
+     * due point).
+     */
     fun hasError(field: TaskField): Boolean {
         if (!attempted) return false
         val text = text(field).text
+        if (field == TaskField.Name) return text.isBlank()
+        if (text.isEmpty()) return false
+        val value = text.toString().toIntOrNull() ?: return true
         return when (field) {
-            TaskField.Name -> text.isBlank()
-            else -> text.isNotEmpty() && (text.toString().toIntOrNull() ?: 0) <= 0
+            TaskField.IntervalKm, TaskField.IntervalMonths -> value <= 0
+            else -> value < 0
         }
     }
 
