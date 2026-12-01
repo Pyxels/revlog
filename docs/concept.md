@@ -1,0 +1,147 @@
+# revlog concept
+
+A local-only Android app to track maintenance, fuel, costs and rides for a small personal garage (currently one motorcycle and one car).
+
+## Principles
+
+- **Local only.** No account, no server, no sync. The manifest does not request the `INTERNET` permission.
+- **Personal scope.** Built for one user and a handful of vehicles. Fixed metric units (km, litres, l/100 km), EUR, English UI. Strings still live in resources so translation stays cheap.
+- **Fast capture.** Logging a fill-up or an odometer reading takes a few seconds, one-handed, at the pump.
+- **Your data is portable.** One export file contains everything, and import restores it completely.
+
+## Features (v1)
+
+### Vehicles
+- Name, type (motorcycle, car), make/model, year, plate, VIN, purchase date and starting odometer, optional photo.
+- Both vehicles are assumed to be petrol/diesel. EVs are out of scope.
+- A sold or replaced vehicle is archived, not deleted: it leaves the garage and stops all reminders, keeps its full history, stays in exports, and can be viewed or restored from settings. Optional sale date and price.
+
+### Odometer
+- Every service and fuel entry carries an odometer reading.
+- A one-tap "update odometer" action on the vehicle dashboard.
+- Finishing a ride offers an optional odometer field, since that is a natural moment to read it off.
+- The odometer is always the last real reading. There is no estimation between readings, and GPS ride distance does not change it. The dashboard shows how old the reading is.
+- Each reading is checked against its neighbours by date, not against the latest one, so backdated entries work. A value that does not fit between the reading before and the reading after triggers a warning that can be confirmed (typo, replaced instrument cluster); it never blocks saving.
+- The current odometer is the reading with the newest date.
+
+### Service log and reminders
+- A **service task** is a reusable thing you do to a vehicle (oil change, chain lube, brake fluid, tyres, HU/TÜV) with an optional interval by distance, by time, or both (whichever comes first).
+- A **service entry** records date, odometer, the tasks performed, cost, workshop or DIY, and notes. Logging it resets the reminder of each task it contains.
+- Each task shows a status: ok, due soon, overdue, with remaining km and days.
+- A task is due soon when 10% of its interval is left, but at least 500 km or 30 days before it is due. The margin can be overridden per task.
+- Starter task templates per vehicle type (chain care for the motorcycle, etc.) that can be edited or deleted.
+- Time-based intervals are checked by a daily background job. Distance-based intervals are checked against the last real odometer reading, so they can only change status when a new reading is logged. The "due soon" margin covers the gap between readings.
+- A notification is posted when a task becomes due soon or overdue.
+- A parked vehicle needs no special handling: without new readings its distance-based tasks stay as they are, while time-based ones (HU, brake fluid) keep counting, which is correct.
+
+### Fuel log
+- Fill-up: date, odometer, litres, total price, full tank yes/no, optional station and note.
+- Consumption is computed full-to-full, so partial fill-ups are handled correctly. A "missed a fill-up" flag excludes a gap from the stats.
+- Stats: average and last consumption, price per litre over time, fuel cost per km.
+
+### Costs
+- Standalone expenses for everything that is not a service or a fill-up: insurance, tax, parts, gear, parking, other.
+- Service and fuel costs flow into the totals automatically.
+- Recurring costs (insurance, tax) are entered by hand. Any expense can be duplicated with a new date in one tap; there is no automatic recurrence.
+- Overview per vehicle: totals by year and category, cost per km, total cost of ownership.
+
+### Rides
+- GPS recording of a ride or trip for a chosen vehicle: start, pause, stop. Auto-pause when standing still.
+- Runs as a foreground service with an ongoing notification, so it survives the screen being off. Uses the platform `LocationManager`, no Google Play Services.
+- Per ride: distance, duration, moving time, average and max speed, elevation gain, title and note.
+- Points are recorded once per second. On save the stats are computed from the full data, then the track is simplified (points on straights dropped, corners kept) and only the simplified track is stored.
+- Display is **track only**: the route shape drawn on a blank canvas, no basemap, so no network is needed.
+- GPX export per ride for viewing in other apps.
+- Rides can also be entered manually (date, distance, note) when nothing was recorded.
+
+### Attachments
+- Photos (camera or picker) and PDFs on service entries, fill-ups and expenses, e.g. receipts and workshop invoices.
+- Stored in app-private storage, viewed in-app or opened with the system viewer.
+
+### Export and import
+- Manual only. Export writes a single zip through the system file picker: versioned JSON for the data, plus attachments and ride tracks.
+- Import replaces all app data after an explicit confirmation.
+- The format is versioned so older exports stay importable.
+
+## Screens
+
+The app opens directly on the dashboard of the vehicle used last. Tapping the vehicle name in the header opens the vehicle switcher (the garage): a card per vehicle with odometer and most urgent reminder, plus adding a vehicle and settings.
+
+Each vehicle has five bottom tabs:
+
+1. **Overview**: the dashboard. Odometer with quick update, due and upcoming tasks, key figures, quick actions (add fuel, add service, add expense, start ride).
+2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride).
+3. **Service**: task list with status and intervals.
+4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category.
+5. **Rides**: ride list, ride detail with track and stats, live recording screen.
+
+**Settings** (export, import, notification preferences, archived vehicles) is reached from the vehicle switcher.
+
+## Visual style
+
+- "Instrument": a dark gauge-cluster look. Near-black ground, slightly lighter panels with hairline borders, one amber accent.
+- Uppercase condensed labels, monospace numerals, the odometer shown as digit cells, a thin progress bar per service interval.
+- Status is never colour alone: overdue, due soon and ok always carry a text label.
+- Dark only. All colours live in theme tokens so a light palette stays possible later.
+- Colour tokens: ground `#0E0F11`, panel `#17191C`, line `#2A2D32`, text `#ECEDEE`, muted `#9BA1A8`, accent `#FFB000`, overdue `#FF6B5A`.
+- Type: Barlow Condensed for uppercase labels and buttons, Barlow for content, JetBrains Mono for numbers. The fonts are bundled in the app.
+- Shape: panels radius 10, buttons 6 to 8, inset wells 4, 1 px borders, no shadows or gradients.
+- Reference designs for the core screens live on the [design canvas](https://claude.ai/code/artifact/12d44dcb-4b81-4979-b031-4b313295d964): overview, garage, add fill-up, timeline, stats, ride recording, ride detail. Screens without a design are derived from those: other forms from add fill-up, other lists from the timeline, other detail screens from ride detail.
+
+### Decisions set by the designs
+
+- **Most urgent task**: overdue before due soon before ok, then the smallest share of its interval left. Compact rows show the remaining distance or time; the exact due date belongs to the task detail.
+- **Forms**: large numeric input wells with the unit inside, calculated values appear live once their inputs are filled, optional fields (station, note) start collapsed, the primary action is a full-width button at the bottom. A field error replaces the hint line under the field and never disables saving; tapping save moves focus to the first error.
+- **Timeline**: an "add entry" button on the list opens a picker of the four kinds, or the matching form directly when a filter is active. Month headings carry a total for the active filter.
+- **Ride recording**: trip distance is the dominant readout, since the vehicle already shows speed. Stopping needs a 2 second press and hold. Leaving the screen keeps recording; the ongoing notification and a banner on the overview lead back. States are recording, paused (manual) and auto-paused (standing still), each with a text label.
+- **Stats**: one year at a time with a previous and next control. Consumption is a line with a dot per fill-up, spaced evenly by fill-up, on a shortened value range, with the average as a labelled reference line and the lowest and highest point labelled directly. Costs by category are rows with the amount as text and a bar showing that category's share of the year's total. One accent colour, no legends.
+- **Entry detail**: facts as label and value rows, notes as a full-width block, an empty optional field reads "Not recorded" and is filled through edit. Edit and delete sit behind the "more" button.
+
+## Data model (sketch)
+
+| Entity | Key fields |
+| --- | --- |
+| `Vehicle` | name, type, make, model, year, plate, vin, startOdometer, archivedAt?, salePrice? |
+| `OdometerReading` | vehicle, date, km, source (manual, fuel, service, ride) |
+| `ServiceTask` | vehicle, name, intervalKm?, intervalMonths?, warnKm?, warnDays?, notes |
+| `ServiceEntry` | vehicle, date, km, cost, workshop?, notes, tasks (n:m to `ServiceTask`) |
+| `FuelEntry` | vehicle, date, km, litres, totalPrice, fullTank, missedPrevious, station? |
+| `Expense` | vehicle, date, category, amount, notes |
+| `Ride` | vehicle, start, end, distance, movingTime, stats, title, notes |
+| `TrackPoint` | ride, time, lat, lon, elevation, speed (simplified track only) |
+| `Attachment` | owner (service, fuel or expense entry), file name, mime type |
+
+Money is stored as integer cents, distances as metres or whole km, timestamps in UTC.
+
+## Tech stack
+
+- Kotlin, Jetpack Compose, Material 3, single activity with Navigation Compose.
+- Minimum Android 13 (API 33): system photo picker and the current notification permission model without compatibility code.
+- Room (SQLite) for data, DataStore for settings.
+- Manual dependency wiring through one small app container, no DI framework.
+- WorkManager for the daily reminder check, a foreground service for ride recording.
+- kotlinx.serialization for the export format.
+- Gradle build, Android SDK and JDK provided by the flake dev shell, `just` recipes for build, test and lint wired into `just check`.
+- Tests: for now only very fast JVM unit tests, and only for critical logic where a bug would silently corrupt results (reminder status and due-soon margin, full-to-full consumption, ride stats and track simplification, export format). No instrumented or UI tests yet.
+- Distribution by sideloaded APK. The release workflow signs the build in CI (keystore as an encrypted GitHub secret) and attaches it to the release-please GitHub release.
+
+## Build order
+
+All of the above is v1 scope. Suggested order so the app is usable early:
+
+1. Vehicles, odometer, service log, export/import.
+2. Service tasks with reminders and notifications.
+3. Fuel log and stats.
+4. Expenses and costs overview.
+5. Attachments.
+6. GPS rides.
+
+## Future ideas
+
+- **Basemap for rides** (very likely): show tracks on a real map, either online OSM tiles (needs `INTERNET`) or offline map files.
+- Automatic export to a user-chosen folder, to pair with Syncthing or similar.
+- Home screen widget for quick odometer update or starting a ride.
+- Further charts: trends across years, comparing vehicles.
+- German translation, configurable units and currency.
+- Wear tracking for individual parts (tyre sets, chain kit, brake pads) with their own mileage.
+- CSV import from other apps or spreadsheets.
