@@ -13,6 +13,8 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 - A vehicle can have a photo, shown on its card in the garage.
 - Record rides with GPS, with a live screen, a track drawing, ride stats and GPX export.
 - Rides you did not record can be entered by hand with date, distance and note.
+- Drag across the consumption chart to read each fill-up's date, consumption and distance.
+- A ride's detail shows elevation and speed graphs; dragging on a graph or the track marks the same spot on all three.
 - revlog stays out of Android's cloud backup: the export is your backup.
 - After an update, the overview shows what changed, and Settings, About lists every version's notes.
 - Feedback mode in Settings adds a Feedback button to every screen, to note a bug or an idea with a marked-up picture of the screen.
