@@ -147,6 +147,8 @@ class SettingsViewModel(
             state =
                 withContext(NonCancellable) {
                     try {
+                        // Shown reminders point at tasks the import replaces; ids may be reused by other ones
+                        container.notifier.cancelAll()
                         container.transfer.replaceAll(preview)
                         TransferState.Imported(preview.data.counts())
                     } catch (_: Exception) {

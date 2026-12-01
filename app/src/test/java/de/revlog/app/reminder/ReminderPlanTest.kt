@@ -27,7 +27,7 @@ class ReminderPlanTest {
             mapOf(1L to TaskState.Overdue, 2L to TaskState.DueSoon, 3L to TaskState.Ok, 4L to TaskState.Ok),
             plan.stored,
         )
-        assertEquals(emptySet<Long>(), plan.cancel)
+        assertEquals(emptySet<Long>(), plan.downgraded)
     }
 
     @Test
@@ -61,14 +61,31 @@ class ReminderPlanTest {
     }
 
     @Test
-    fun `notified tasks back to ok or gone are cancelled and dropped`() {
+    fun `overdue back to due soon is stored and marked downgraded without a post`() {
+        val plan = reminderPlan(mapOf(1L to TaskState.Overdue), mapOf(1L to dueSoon))
+        assertEquals(emptyList<TaskNotification>(), plan.notify)
+        assertEquals(mapOf(1L to TaskState.DueSoon), plan.stored)
+        assertEquals(setOf(1L), plan.downgraded)
+
+        val again = reminderPlan(plan.stored, mapOf(1L to overdue))
+        assertEquals(listOf(TaskNotification(1, TaskState.Overdue)), again.notify)
+    }
+
+    @Test
+    fun `posted notifications that no longer apply are stale`() {
         val plan =
             reminderPlan(
-                mapOf(1L to TaskState.Overdue, 2L to TaskState.DueSoon, 3L to TaskState.Ok, 4L to TaskState.Overdue),
-                mapOf(1L to ok, 4L to dueSoon),
+                mapOf(1L to TaskState.Overdue, 2L to TaskState.DueSoon, 3L to TaskState.Overdue, 5L to TaskState.Ok),
+                // 1 back to ok, 2 still due soon, 3 overdue to due soon, 4 deleted (or unknown after an import),
+                // 5 newly overdue, 6 seeded overdue
+                mapOf(1L to ok, 2L to dueSoon, 3L to dueSoon, 5L to overdue, 6L to overdue),
             )
-        assertEquals(setOf(1L, 2L), plan.cancel)
-        assertEquals(mapOf(1L to TaskState.Ok, 4L to TaskState.DueSoon), plan.stored)
-        assertEquals(emptyList<TaskNotification>(), plan.notify)
+        assertEquals(setOf(1L, 3L, 4L), staleNotifications(setOf(1L, 2L, 3L, 4L, 5L, 6L), plan))
+    }
+
+    @Test
+    fun `nothing posted means nothing to cancel`() {
+        val plan = reminderPlan(mapOf(1L to TaskState.Overdue), mapOf(1L to ok))
+        assertEquals(emptySet<Long>(), staleNotifications(emptySet(), plan))
     }
 }

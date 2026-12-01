@@ -7,6 +7,7 @@ import de.revlog.app.data.Vehicle
 import de.revlog.app.reminder.ReminderPlan
 import de.revlog.app.reminder.TaskStatus
 import de.revlog.app.reminder.reminderPlan
+import de.revlog.app.reminder.staleNotifications
 import de.revlog.app.service.TaskItem
 import de.revlog.app.service.taskItems
 import kotlinx.coroutines.CancellationException
@@ -60,7 +61,8 @@ class ReminderChecker(
                     .map { (taskId, state) -> TaskReminder(taskId, state) }
             }
             val done = plan ?: return
-            notifier.cancel(done.cancel)
+            // Reconcile with what is shown, so notifications of deleted, edited or imported tasks go too
+            notifier.cancel(staleNotifications(notifier.posted(), done))
             if (preferences.remindersEnabled.first()) {
                 notifier.post(
                     done.notify.mapNotNull { notification ->

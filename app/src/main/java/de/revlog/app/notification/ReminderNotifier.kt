@@ -64,6 +64,19 @@ class ReminderNotifier(
         taskIds.forEach { manager.cancel(tag(it), 0) }
     }
 
+    /** Task ids of the reminder notifications currently shown. */
+    fun posted(): Set<Long> =
+        manager.activeNotifications
+            .mapNotNull { notification ->
+                notification.tag
+                    ?.takeIf { it.startsWith(TAG_PREFIX) }
+                    ?.removePrefix(TAG_PREFIX)
+                    ?.toLongOrNull()
+            }.toSet()
+
+    /** Cancels every reminder notification, e.g. before an import replaces the tasks they refer to. */
+    fun cancelAll() = cancel(posted())
+
     private fun build(notice: TaskReminderNotice): Notification {
         val resources = context.resources
         val title =
@@ -103,9 +116,10 @@ class ReminderNotifier(
             .build()
     }
 
-    private fun tag(taskId: Long) = "task-$taskId"
+    private fun tag(taskId: Long) = "$TAG_PREFIX$taskId"
 
     private companion object {
         const val ACTION_OPEN_SERVICE = "de.revlog.app.action.OPEN_SERVICE"
+        const val TAG_PREFIX = "task-"
     }
 }
