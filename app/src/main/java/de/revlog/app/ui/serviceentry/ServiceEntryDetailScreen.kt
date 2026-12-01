@@ -1,14 +1,11 @@
 package de.revlog.app.ui.serviceentry
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
@@ -31,8 +27,9 @@ import de.revlog.app.format.formatKm
 import de.revlog.app.format.formatWeekdayDate
 import de.revlog.app.ui.components.ConfirmDeleteDialog
 import de.revlog.app.ui.components.DetailHeader
+import de.revlog.app.ui.components.FactPanel
+import de.revlog.app.ui.components.FactRow
 import de.revlog.app.ui.components.MenuAction
-import de.revlog.app.ui.components.bottomHairline
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 
@@ -132,54 +129,6 @@ fun ServiceEntryDetailScreen(
             text = stringResource(R.string.entry_delete_text),
             onConfirm = viewModel::delete,
             onDismiss = { viewModel.confirmDelete = false },
-        )
-    }
-}
-
-@Composable
-private fun FactPanel(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RevlogTheme.shapes.panel
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(RevlogTheme.colors.panel, shape)
-                .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.line, shape)
-                .padding(horizontal = 16.dp),
-        content = content,
-    )
-}
-
-/** A label and its value; an empty value reads "Not recorded". */
-@Composable
-private fun FactRow(
-    label: String,
-    value: String?,
-    numeric: Boolean = false,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .bottomHairline()
-                .padding(vertical = 12.dp)
-                .semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label.uppercase(), style = RevlogTheme.typography.label, color = RevlogTheme.colors.muted)
-        Text(
-            text = value ?: stringResource(R.string.not_recorded),
-            style =
-                when {
-                    value == null -> RevlogTheme.typography.bodySmall
-                    numeric -> RevlogTheme.typography.numberSmall
-                    else -> RevlogTheme.typography.body
-                },
-            color = if (value == null) RevlogTheme.colors.muted else RevlogTheme.colors.text,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
         )
     }
 }
