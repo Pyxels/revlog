@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -68,13 +71,11 @@ import de.revlog.app.format.formatMonthShort
 import de.revlog.app.format.formatPricePerLitre
 import de.revlog.app.fuel.Segment
 import de.revlog.app.stats.consumptionChart
-import de.revlog.app.ui.components.DrawnXs
+import de.revlog.app.ui.components.DrawnPoints
 import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.components.Placeholder
 import de.revlog.app.ui.components.ScrubPosition
-import de.revlog.app.ui.components.drawScrubGuide
-import de.revlog.app.ui.components.drawScrubPoint
-import de.revlog.app.ui.components.drawScrubTooltip
+import de.revlog.app.ui.components.drawScrub
 import de.revlog.app.ui.components.scrubStyle
 import de.revlog.app.ui.components.scrubbable
 import de.revlog.app.ui.icons.RevlogIcons
@@ -573,7 +574,7 @@ private fun ConsumptionChart(
         }
     val scrub = remember(segments) { ScrubPosition() }
     // Where the last frame drew the points, for the scrub to snap to
-    val drawn = remember { DrawnXs() }
+    val drawn = remember { DrawnPoints() }
     val firstMonth = formatMonthShort(segments.first().closing.date).uppercase()
     val lastMonth = formatMonthShort(segments.last().closing.date).uppercase()
     val description =
@@ -587,95 +588,103 @@ private fun ConsumptionChart(
             formatConsumption(values.max()),
             formatConsumption(values.last()),
         )
-    Canvas(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(148.dp)
-                .clearAndSetSemantics {
-                    contentDescription = description
-                    role = Role.Image
-                }.scrubbable(
-                    key = scrub,
-                    onScrub = { at -> scrub.index = nearestIndex(drawn.xs, at.x.toDouble()).takeIf { it >= 0 } },
-                    onRelease = { scrub.index = null },
-                ),
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(148.dp)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Image
+            },
     ) {
-        val gap = 8.dp.toPx()
-        val dot = 5.dp.toPx()
-        val avgLayout = avgText?.let { measurer.measure(it) }
-        val plotLeft = dot + 2.dp.toPx()
-        val plotRight = size.width - (avgLayout?.let { it.size.width + gap } ?: 0f) - dot - 2.dp.toPx()
-        val plotTop = 24.dp.toPx()
-        // Room below for the lowest point's label and the month row
-        val plotBottom = size.height - 42.dp.toPx()
+        // The static chart in its own layer, so a scrub frame does not redraw it
+        Spacer(
+            Modifier.matchParentSize().graphicsLayer().drawWithCache {
+                val gap = 8.dp.toPx()
+                val dot = 5.dp.toPx()
+                val avgLayout = avgText?.let { measurer.measure(it) }
+                val plotLeft = dot + 2.dp.toPx()
+                val plotRight = size.width - (avgLayout?.let { it.size.width + gap } ?: 0f) - dot - 2.dp.toPx()
+                val plotTop = 24.dp.toPx()
+                // Room below for the lowest point's label and the month row
+                val plotBottom = size.height - 42.dp.toPx()
+                val monthTop = size.height - 16.dp.toPx()
 
-        fun x(fraction: Float) = plotLeft + (plotRight - plotLeft) * fraction
+                fun x(fraction: Float) = plotLeft + (plotRight - plotLeft) * fraction
 
-        fun y(fraction: Float) = plotBottom - (plotBottom - plotTop) * fraction
+                fun y(fraction: Float) = plotBottom - (plotBottom - plotTop) * fraction
 
-        // Average reference line with its label at the right end
-        val averageY = chart.averageY
-        if (avgLayout != null && averageY != null) {
-            val lineY = y(averageY)
-            drawLine(colors.line, Offset(0f, lineY), Offset(plotRight + dot, lineY), strokeWidth = 2.dp.toPx())
-            val top = (lineY - avgLayout.size.height / 2f).within(0f, size.height - avgLayout.size.height)
-            drawText(avgLayout, topLeft = Offset(size.width - avgLayout.size.width, top))
-        }
-        // The line and a dot per fill-up
-        val points = chart.xs.indices.map { Offset(x(chart.xs[it]), y(chart.ys[it])) }
-        drawn.xs = DoubleArray(points.size) { points[it].x.toDouble() }
-        if (points.size > 1) {
-            val path =
-                Path().apply {
-                    moveTo(points[0].x, points[0].y)
-                    points.drop(1).forEach { lineTo(it.x, it.y) }
+                val points = chart.xs.indices.map { Offset(x(chart.xs[it]), y(chart.ys[it])) }
+                drawn.xs = DoubleArray(points.size) { points[it].x.toDouble() }
+                drawn.ys = FloatArray(points.size) { points[it].y }
+                drawn.top = 0f
+                drawn.bottom = monthTop
+                val path =
+                    Path().apply {
+                        moveTo(points[0].x, points[0].y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                    }
+                val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                onDrawBehind {
+                    // Average reference line with its label at the right end
+                    val averageY = chart.averageY
+                    if (avgLayout != null && averageY != null) {
+                        val lineY = y(averageY)
+                        drawLine(
+                            colors.line,
+                            Offset(0f, lineY),
+                            Offset(plotRight + dot, lineY),
+                            strokeWidth = 2.dp.toPx(),
+                        )
+                        val top = (lineY - avgLayout.size.height / 2f).within(0f, size.height - avgLayout.size.height)
+                        drawText(avgLayout, topLeft = Offset(size.width - avgLayout.size.width, top))
+                    }
+                    // The line and a dot per fill-up
+                    if (points.size > 1) drawPath(path, colors.accent, style = stroke)
+                    points.forEach {
+                        drawCircle(colors.panel, radius = dot + 1.dp.toPx(), center = it)
+                        drawCircle(colors.accent, radius = dot - 1.dp.toPx(), center = it)
+                    }
+                    // Lowest and highest point labelled directly: above the highest, below the lowest
+                    maxText?.let { text ->
+                        val layout = measurer.measure(text)
+                        val point = points[chart.maxIndex!!]
+                        val left = (point.x - layout.size.width / 2f).within(0f, size.width - layout.size.width)
+                        val top = (point.y - dot - 4.dp.toPx() - layout.size.height).coerceAtLeast(0f)
+                        drawText(layout, topLeft = Offset(left, top))
+                    }
+                    minText?.let { text ->
+                        val layout = measurer.measure(text)
+                        val point = points[chart.minIndex!!]
+                        val left = (point.x - layout.size.width / 2f).within(0f, size.width - layout.size.width)
+                        val top = (point.y + dot + 4.dp.toPx()).coerceAtMost(monthTop - layout.size.height)
+                        drawText(layout, topLeft = Offset(left, top))
+                    }
+                    // First and last month under their points
+                    val firstLayout = measurer.measure(firstMonth, monthStyle)
+                    drawText(firstLayout, topLeft = Offset(0f, monthTop))
+                    if (points.size > 1 && lastMonth != firstMonth) {
+                        val lastLayout = measurer.measure(lastMonth, monthStyle)
+                        val left =
+                            (points.last().x - lastLayout.size.width / 2f).within(
+                                firstLayout.size.width + gap,
+                                size.width - lastLayout.size.width,
+                            )
+                        drawText(lastLayout, topLeft = Offset(left, monthTop))
+                    }
                 }
-            drawPath(
-                path,
-                colors.accent,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
-        }
-        points.forEach {
-            drawCircle(colors.panel, radius = dot + 1.dp.toPx(), center = it)
-            drawCircle(colors.accent, radius = dot - 1.dp.toPx(), center = it)
-        }
-        // Lowest and highest point labelled directly: above the highest, below the lowest
-        val monthTop = size.height - 16.dp.toPx()
-        maxText?.let { text ->
-            val layout = measurer.measure(text)
-            val point = points[chart.maxIndex!!]
-            val left = (point.x - layout.size.width / 2f).within(0f, size.width - layout.size.width)
-            val top = (point.y - dot - 4.dp.toPx() - layout.size.height).coerceAtLeast(0f)
-            drawText(layout, topLeft = Offset(left, top))
-        }
-        minText?.let { text ->
-            val layout = measurer.measure(text)
-            val point = points[chart.minIndex!!]
-            val left = (point.x - layout.size.width / 2f).within(0f, size.width - layout.size.width)
-            val top = (point.y + dot + 4.dp.toPx()).coerceAtMost(monthTop - layout.size.height)
-            drawText(layout, topLeft = Offset(left, top))
-        }
-        // First and last month under their points
-        val firstLayout = measurer.measure(firstMonth, monthStyle)
-        drawText(firstLayout, topLeft = Offset(0f, monthTop))
-        if (points.size > 1 && lastMonth != firstMonth) {
-            val lastLayout = measurer.measure(lastMonth, monthStyle)
-            val left =
-                (points.last().x - lastLayout.size.width / 2f).within(
-                    firstLayout.size.width + gap,
-                    size.width - lastLayout.size.width,
-                )
-            drawText(lastLayout, topLeft = Offset(left, monthTop))
-        }
-        // The scrubbed fill-up: guide line through the plot, its dot marked, the tooltip at the top
-        scrub.index?.takeIf { it in points.indices }?.let { i ->
-            val point = points[i]
-            drawScrubGuide(scrubStyle, point.x, 0f, monthTop)
-            drawScrubPoint(scrubStyle, point, colors.panel)
-            drawScrubTooltip(scrubStyle, measurer, tooltips[i], point.x, 0f)
-        }
+            },
+        )
+        // The scrub overlay, the only part that reads the scrub position: guide, marked dot and tooltip
+        Spacer(
+            Modifier
+                .matchParentSize()
+                .scrubbable(scrub) { at -> nearestIndex(drawn.xs, at.x.toDouble()).takeIf { it >= 0 } }
+                .drawBehind {
+                    val i = scrub.index?.takeIf { it in tooltips.indices } ?: return@drawBehind
+                    drawScrub(scrubStyle, measurer, drawn, i, colors.panel, tooltips[i])
+                },
+        )
     }
 }
 
