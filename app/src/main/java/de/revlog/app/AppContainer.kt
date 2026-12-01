@@ -15,6 +15,7 @@ import de.revlog.app.data.VehicleRepository
 import de.revlog.app.notification.ReminderChecker
 import de.revlog.app.notification.ReminderNotifier
 import de.revlog.app.recording.RideRecorder
+import de.revlog.app.whatsnew.WhatsNewRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,17 +39,21 @@ class AppContainer(
     /** The ride being recorded; its log lives in `files/recording/`. */
     val rideRecorder = RideRecorder(File(appContext.filesDir, "recording"))
     val preferences = AppPreferences(appContext)
+
+    /** The app's version name, from version.txt. */
+    val appVersion: String =
+        appContext.packageManager
+            .getPackageInfo(appContext.packageName, 0)
+            .versionName
+            .orEmpty()
+    val whatsNew = WhatsNewRepository(appContext, preferences, appVersion)
     val transfer =
         TransferRepository(
             database.transferDao(),
             attachments,
             preferences,
             appContext.contentResolver,
-            appVersion =
-                appContext.packageManager
-                    .getPackageInfo(appContext.packageName, 0)
-                    .versionName
-                    .orEmpty(),
+            appVersion = appVersion,
         )
     val notifier = ReminderNotifier(appContext)
     val reminders = ReminderChecker(database.reminderDao(), notifier, preferences)
@@ -62,6 +67,11 @@ class AppContainer(
      */
     fun sweepAttachments(startedAtMillis: Long) {
         appScope.launch { runCatching { attachments.sweep(startedAtMillis) } }
+    }
+
+    /** Stores the version a fresh install starts from, so its notes do not show as new. */
+    fun startWhatsNew() {
+        appScope.launch { runCatching { whatsNew.start() } }
     }
 
     /** Brings back a ride recording an earlier process left, paused. */

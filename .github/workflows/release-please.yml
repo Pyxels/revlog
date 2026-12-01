@@ -18,6 +18,68 @@ jobs:
     steps:
       - uses: googleapis/release-please-action@v5
         id: release
+  # What's new: the open release PR gets its version's section from the notes under Unreleased in WHATS-NEW.md.
+  # Runs after every release-please run, also one that released and opened the next PR, so a release PR that
+  # release-please rewrote gets it again; a branch that already has it stays as it is.
+  whats-new:
+    needs: release-please
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Release PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Only release-please's own branch, so this job never pushes anywhere else
+        run: |
+          branch=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --label "autorelease: pending" --json headRefName --jq '[.[].headRefName | select(startswith("release-please--"))][0] // ""')
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+      - if: steps.pr.outputs.branch != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.pr.outputs.branch }}
+      - name: Notes under the release's version
+        if: steps.pr.outputs.branch != ''
+        env:
+          BRANCH: ${{ steps.pr.outputs.branch }}
+        run: |
+          version=$(tr -d '[:space:]' < version.txt)
+          .github/whats-new-release.sh "$version"
+          if ! git diff --quiet -- WHATS-NEW.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -q -m "chore: what's new for $version" -- WHATS-NEW.md
+            git push origin "HEAD:$BRANCH"
+          fi
+  # The release's body is its version's section of WHATS-NEW.md, in place of the commit list release-please wrote
+  # (CHANGELOG.md keeps that)
+  release-notes:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+      - name: What's new as the release body
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          version=${TAG#v}
+          notes=$(awk -v h="## $version" '{ sub(/\r$/, "") } $0 == h { on = 1; next } on && /^## / { exit } on' WHATS-NEW.md)
+          notes=$(printf '%s\n' "$notes" | sed '/./,$!d')
+          if [ -z "$notes" ]; then
+            echo "::error::WHATS-NEW.md has no section for $version"
+            exit 1
+          fi
+          printf "### What's new\n\n%s\n" "$notes" > "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --repo "$GITHUB_REPOSITORY"
   # The release APK, signed with the release key from the repository secrets, attached to the release
   # release-please just created. Fails rather than sign with another key, since a phone only installs an
   # update signed with the key of the installed app.

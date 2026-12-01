@@ -1,0 +1,22 @@
+# What's new
+
+revlog shows these notes after an update: on the overview until OK, and all of them in Settings, About. Plain and short, in the user's words.
+
+- Every change a user sees or does gets one line under Unreleased: a dash, a space and one sentence ending in a full stop.
+- A release turns Unreleased into its version section by itself (`.github/whats-new-release.sh`); a version with nothing to show reads `Nothing user-facing.`
+- Newest first. `just check` fails when a line breaks a rule or the app's version has no section; a `feat` or `fix` commit to the app without a line here is refused unless its message says `[no-whats-new]`.
+
+## Unreleased
+
+- An archived vehicle's history starts with its total cost of ownership, sale price included.
+- Fill-ups, services and expenses can carry receipts: photos from the camera or gallery, or PDFs.
+- A vehicle can have a photo, shown on its card in the garage.
+- Record rides with GPS, with a live screen, a track drawing, ride stats and GPX export.
+- Rides you did not record can be entered by hand with date, distance and note.
+- revlog stays out of Android's cloud backup: the export is your backup.
+- After an update, the overview shows what changed, and Settings, About lists every version's notes.
+
+## 0.1.0
+
+- First release: a garage of vehicles with odometer readings, service tasks with reminders, fuel log, expenses and costs.
+- Export all data to one file and import it again.

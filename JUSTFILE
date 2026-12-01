@@ -29,3 +29,7 @@ apk:
 # Install the release APK on the device connected through adb (an install signed with another key cannot be updated in place)
 install:
     ./gradlew installRelease
+
+# Turns the notes under Unreleased in WHATS-NEW.md into the section of <version>, as the release workflow does on the release PR
+whats-new-release version:
+    .github/whats-new-release.sh "$1"

@@ -85,6 +85,9 @@ sealed interface TransferState {
 class SettingsViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
+    /** The app's version name, for the About row. */
+    val appVersion: String = container.appVersion
+
     /** Whether reminder notifications are on; null until loaded. */
     val remindersEnabled: StateFlow<Boolean?> =
         container.preferences.remindersEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, null)

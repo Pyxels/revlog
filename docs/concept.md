@@ -74,6 +74,12 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Import is refused while a ride is recorded or waits to be saved, and no ride starts while an import runs. A finished ride whose vehicle is gone is not saved; its recording stays.
 - The app is left out of Android cloud backup; the export is the backup. Device-to-device transfer to a new phone copies all data.
 
+### What's new
+- `WHATS-NEW.md` at the repository root holds a few plain notes per version in the user's words (one sentence per line, newest first, `## Unreleased` on top; a version with nothing to show reads `Nothing user-facing.`). The build bundles it into the APK and fails when it breaks its format or the app's version has no section; a git hook refuses a `feat` or `fix` commit to the app without a line there, unless its message says `[no-whats-new]`.
+- A release turns Unreleased into the version's section, and the GitHub release's text is that section; `CHANGELOG.md` keeps the commit list.
+- After an update the overview shows a "What's new" card with the notes of every version since the last one seen, newest first; OK puts it away for good. A fresh install counts its version as seen. The last seen version is an app setting: not exported, and an import leaves it.
+- Settings, About shows the app version and every version's notes, newest first.
+
 ## Screens
 
 The app opens directly on the dashboard of the vehicle used last; with an empty garage it opens on the garage. Tapping the vehicle name in the header opens the vehicle switcher (the garage): a card per vehicle with odometer and most urgent reminder, plus adding a vehicle and settings.
@@ -86,7 +92,7 @@ Each vehicle has five bottom tabs:
 4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category. Below the year, the total cost of ownership over all years.
 5. **Rides**: ride list by month with the distance per month, ride detail with track and stats, live recording screen; "add ride" records one or enters one by hand.
 
-**Settings** (export, import, reminder notifications on or off and a link to their system settings, and for rides whether battery optimization applies, with a way to turn it off) and the **archived vehicles** are reached from the vehicle switcher.
+**Settings** (reminder notifications on or off and a link to their system settings, whether battery optimization applies to rides, with a way to turn it off, export, import, About with the version and what's new) and the **archived vehicles** are reached from the vehicle switcher.
 
 ## Visual style
 

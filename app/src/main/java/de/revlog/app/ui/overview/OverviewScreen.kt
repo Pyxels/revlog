@@ -51,6 +51,8 @@ import de.revlog.app.ui.service.TaskRow
 import de.revlog.app.ui.stats.StatsViewModel
 import de.revlog.app.ui.stats.VehicleFigures
 import de.revlog.app.ui.theme.RevlogTheme
+import de.revlog.app.ui.whatsnew.WhatsNewCard
+import de.revlog.app.ui.whatsnew.WhatsNewViewModel
 import java.time.LocalDate
 
 /**
@@ -63,6 +65,7 @@ fun OverviewScreen(
     currentReading: OdometerReading?,
     tasksViewModel: ServiceTasksViewModel,
     statsViewModel: StatsViewModel,
+    whatsNewViewModel: WhatsNewViewModel,
     onUpdateReading: () -> Unit,
     onAddFuel: () -> Unit,
     onAddService: () -> Unit,
@@ -75,6 +78,7 @@ fun OverviewScreen(
 ) {
     val tasks by tasksViewModel.tasks.collectAsStateWithLifecycle()
     val figures by statsViewModel.figures.collectAsStateWithLifecycle()
+    val whatsNew by whatsNewViewModel.unseen.collectAsStateWithLifecycle()
     Column(
         modifier =
             modifier
@@ -84,6 +88,7 @@ fun OverviewScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         RecordingBanner(onOpenLive = onOpenLive, onOpenFinish = onOpenFinish)
+        if (whatsNew.isNotEmpty()) WhatsNewCard(whatsNew, onOk = whatsNewViewModel::ok)
         OdometerPanel(
             km = currentReading?.km ?: vehicle.startOdometerKm,
             readOn = currentReading?.date,

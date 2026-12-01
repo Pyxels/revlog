@@ -125,6 +125,9 @@ object RevlogIcons {
                 "a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
             "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
         )
+
+    /** A circled i: Settings, About. */
+    val Info = strokeIcon("Info", "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z", "M12 16v-4M12 8h.01")
 }
 
 private val Placeholder = SolidColor(Color.Black)

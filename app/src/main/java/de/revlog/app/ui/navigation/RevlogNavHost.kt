@@ -66,6 +66,8 @@ import de.revlog.app.ui.vehicle.VehicleState
 import de.revlog.app.ui.vehicle.VehicleViewModel
 import de.revlog.app.ui.vehicleform.VehicleFormScreen
 import de.revlog.app.ui.vehicleform.VehicleFormViewModel
+import de.revlog.app.ui.whatsnew.AboutScreen
+import de.revlog.app.ui.whatsnew.AboutViewModel
 
 /**
  * Top-level destinations. The vehicle tabs live in a nested host inside [VehicleScaffold].
@@ -123,6 +125,13 @@ fun RevlogNavHost(
         composable<SettingsRoute> {
             SettingsScreen(
                 viewModel = appViewModel { SettingsViewModel(it) },
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onOpenAbout = dropUnlessResumed { navController.navigate(AboutRoute) },
+            )
+        }
+        composable<AboutRoute> {
+            AboutScreen(
+                viewModel = appViewModel { AboutViewModel(it) },
                 onBack = dropUnlessResumed { navController.popBackStack() },
             )
         }
