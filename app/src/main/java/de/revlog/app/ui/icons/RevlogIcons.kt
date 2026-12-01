@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /**
@@ -41,19 +40,6 @@ object RevlogIcons {
                 "a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
             "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
         )
-    val More =
-        ImageVector
-            .Builder("More", 24.dp, 24.dp, 24f, 24f)
-            .apply {
-                listOf(5f, 12f, 19f).forEach { cy ->
-                    path(fill = Placeholder) {
-                        moveTo(12f, cy - 1.6f)
-                        arcToRelative(1.6f, 1.6f, 0f, true, true, 0f, 3.2f)
-                        arcToRelative(1.6f, 1.6f, 0f, true, true, 0f, -3.2f)
-                        close()
-                    }
-                }
-            }.build()
 }
 
 private val Placeholder = SolidColor(Color.Black)

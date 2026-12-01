@@ -3,8 +3,12 @@ package de.revlog.app.ui.vehicle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -29,7 +33,6 @@ import de.revlog.app.ui.theme.RevlogTheme
 @Composable
 fun VehicleScaffold(
     onOpenGarage: () -> Unit,
-    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tabController = rememberNavController()
@@ -44,13 +47,15 @@ fun VehicleScaffold(
             modifier
                 .fillMaxSize()
                 .background(RevlogTheme.colors.ground)
-                .statusBarsPadding(),
+                // The tab bar takes the bottom inset itself so its hairline and indicator stay on top
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                ),
     ) {
         VehicleHeader(
             name = stringResource(R.string.vehicle_placeholder_name),
             subtitle = stringResource(R.string.vehicle_placeholder_subtitle),
             onOpenGarage = onOpenGarage,
-            onOpenSettings = onOpenSettings,
         )
         Box(modifier = Modifier.weight(1f)) {
             NavHost(navController = tabController, startDestination = OverviewRoute) {

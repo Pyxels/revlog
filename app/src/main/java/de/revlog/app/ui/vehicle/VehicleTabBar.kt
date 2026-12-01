@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -26,7 +27,7 @@ import de.revlog.app.ui.theme.RevlogTheme
 
 private val IndicatorHeight = 2.dp
 
-/** The 68 dp bottom bar: a hairline on top, the selected tab marked by an accent line and colour. */
+/** The 68 dp bottom bar: a hairline on top, the selected tab marked by an accent line below it and colour. */
 @Composable
 fun VehicleTabBar(
     selected: VehicleTab,
@@ -43,6 +44,7 @@ fun VehicleTabBar(
                     drawRect(line, size = Size(size.width, hairline.toPx()))
                 }.navigationBarsPadding()
                 .height(68.dp)
+                .padding(top = hairline)
                 .selectableGroup(),
     ) {
         VehicleTab.entries.forEach { tab ->
