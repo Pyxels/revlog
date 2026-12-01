@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.revlog.app.R
 import de.revlog.app.format.formatDate
+import de.revlog.app.format.groupingSeparator
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 import java.time.LocalDate
@@ -203,6 +204,8 @@ fun TextWell(
             input == WellInput.Digits || input == WellInput.Money -> RevlogTheme.typography.numberInput
             else -> RevlogTheme.typography.body
         }
+    val separator = groupingSeparator()
+    val groupThousands = remember(separator) { groupThousands(separator) }
     FormField(label = label, focused = focused, note = note, modifier = modifier) {
         BasicTextField(
             state = state,
@@ -220,7 +223,7 @@ fun TextWell(
             interactionSource = interaction,
             keyboardOptions = input.keyboardOptions(),
             inputTransformation = input.transformation(maxLength),
-            outputTransformation = if (input == WellInput.Digits && large) GroupThousands else null,
+            outputTransformation = if (input == WellInput.Digits && large) groupThousands else null,
             decorator = { field ->
                 Well(
                     height = if (large) 60.dp else 48.dp,
@@ -277,12 +280,12 @@ private fun WellInput.transformation(maxLength: Int): InputTransformation {
     }
 }
 
-/** "24589" shows as "24,589"; the stored text stays plain digits. */
-private val GroupThousands =
+/** "24589" shows as "24,589" (or "24.589" with a German locale); the stored text stays plain digits. */
+private fun groupThousands(separator: Char) =
     OutputTransformation {
         var position = length - 3
         while (position > 0) {
-            insert(position, ",")
+            insert(position, separator.toString())
             position -= 3
         }
     }
