@@ -197,19 +197,21 @@ internal fun KmChart(
                     return false
                 }
 
-                // The start marker and its label at the top, right of the marker unless that runs off the chart
+                // The start marker and its label at the top, left of the marker (no line of this year runs there)
+                // unless that runs off the chart
                 val startX = startDay?.let { x(it) }
                 val startLayout = startText?.let { measurer.measure(it) }
                 val startSpot =
                     if (startX != null && startLayout != null) {
                         val w = startLayout.size.width
-                        Offset(if (startX + gap + w <= size.width) startX + gap / 2 else startX - gap / 2 - w, 0f)
+                        Offset(if (startX - gap - w >= 0f) startX - gap / 2 - w else startX + gap / 2, 0f)
                     } else {
                         null
                     }
                 val startRect = startSpot?.let { Rect(it, startLayout!!.size.toSize()) }
 
-                // Where a line's end label goes: the first spot around [at] clear of both lines and [taken]
+                // Where a line's end label goes: the first spot around [at] clear of both lines and [taken], else the
+                // first clear of [taken] alone, as text over a line still reads but text over text does not
                 fun place(
                     layout: TextLayoutResult,
                     at: Offset,
@@ -229,12 +231,12 @@ internal fun KmChart(
                         ).map {
                             Offset(it.x.within(0f, size.width - w), it.y.within(0f, axisTop - h))
                         }
-                    return candidates.firstOrNull { spot ->
+                    val clearOfLabels =
+                        candidates.filter { spot -> taken.none { it.overlaps(Rect(spot, Size(w, h)).inflate(pad)) } }
+                    return clearOfLabels.firstOrNull { spot ->
                         val rect = Rect(spot, Size(w, h)).inflate(pad)
-                        !crosses(rect, line.values, lineOffset) &&
-                            !crosses(rect, previousLine?.values, previousOffset) &&
-                            taken.none { it.overlaps(rect) }
-                    } ?: candidates.first()
+                        !crosses(rect, line.values, lineOffset) && !crosses(rect, previousLine?.values, previousOffset)
+                    } ?: clearOfLabels.firstOrNull() ?: candidates.first()
                 }
 
                 val lineSpot = place(lineLayout, lineEnd, listOfNotNull(startRect))
