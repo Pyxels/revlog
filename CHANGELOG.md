@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/Pyxels/revlog/compare/v0.3.0...v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **parking:** share the parked spot ([0b64656](https://github.com/Pyxels/revlog/commit/0b64656ddac5e3bf8c92310fe442785a052c42d8))
+* **rides:** count the kilometres of each ride on roads never ridden before ([318a4dc](https://github.com/Pyxels/revlog/commit/318a4dc3d3c96a2da1ca4aab6cf844a4f91c04d3))
+* **rides:** show all ride tracks on a map in the Rides tab ([3f20a65](https://github.com/Pyxels/revlog/commit/3f20a6576e13a9746b89df2cd5a5593337c8c23d))
+* **stats:** chart the kilometres over the year against last year, and the odometer over all time ([629fde4](https://github.com/Pyxels/revlog/commit/629fde4b9c87d98727004a1154b2f56edd88b906))
+
+
+### Bug Fixes
+
+* **overview:** show the due service tasks and key figures ([6c2c82d](https://github.com/Pyxels/revlog/commit/6c2c82d41e83a1fd5f73b1fdf8982e93ee42572d))
+* **rides:** dim the other tracks while a ride is selected on the map ([5392ab6](https://github.com/Pyxels/revlog/commit/5392ab6e7f46bb3705f100a916fdcdecb056442d))
+* **rides:** step through every ride on a shared road by tapping it again on the map ([c0eb417](https://github.com/Pyxels/revlog/commit/c0eb417e27e0a74c09f85bf8e09627f86bf8669a))
+
 ## [0.3.0](https://github.com/Pyxels/revlog/compare/v0.2.0...v0.3.0) (2026-12-02)
 
 
