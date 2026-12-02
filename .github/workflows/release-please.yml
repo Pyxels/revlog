@@ -36,9 +36,10 @@ jobs:
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
-        # Only release-please's own branch, so this job never pushes anywhere else
+        # Only release-please's own branch, so this job never pushes anywhere else. The REST list, not
+        # `gh pr list --label`: that goes through search, which misses a PR labelled seconds ago
         run: |
-          branch=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --label "autorelease: pending" --json headRefName --jq '[.[].headRefName | select(startswith("release-please--"))][0] // ""')
+          branch=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("release-please--")) | select(any(.labels[]; .name == "autorelease: pending")) | .head.ref][0] // ""')
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
       - if: steps.pr.outputs.branch != ''
         uses: actions/checkout@v7
