@@ -5,14 +5,17 @@ import java.time.Instant
 
 /*
  * The log of the ride being recorded: an append-only text file in app storage, written line by line as fixes come
- * in, so the raw points survive the process dying. Line one is the header `revlog-recording,1,<vehicle id>,<start
- * epoch ms>`; then `p,<segment>,<time epoch ms>,<lat>,<lon>,<elevation>,<speed>,<accuracy>,e` per fix (unknown values
- * empty) and `stop,<epoch ms>,e` once the recording was stopped. Every line ends in the field `e`, so a line cut off
- * by a crash (which could still look like numbers) is told apart and skipped on reading.
+ * in, so the raw points survive the process dying. Line one is the header `revlog-recording,2,<vehicle id>,<start
+ * epoch ms>`; then `p,<segment>,<time epoch ms>,<lat>,<lon>,<elevation>,<speed>,<accuracy>,<vertical accuracy>,e`
+ * per fix (unknown values empty), `a,<segment>,e` before the first fix of a segment that began after an auto-pause,
+ * and `stop,<epoch ms>,e` once the recording was stopped. Every line ends in the field `e`, so a line cut off by a
+ * crash (which could still look like numbers) is told apart and skipped on reading. Version 1 logs (fix lines
+ * without the vertical accuracy, no auto-pause lines) are still read, so a recording survives an app update.
  */
 
 private const val LOG_MAGIC = "revlog-recording"
-private const val LOG_VERSION = "1"
+private const val LOG_VERSION = "2"
+private val READABLE_VERSIONS = setOf("1", LOG_VERSION)
 
 /** The first line of a recording log. */
 fun recordingHeader(
@@ -31,8 +34,12 @@ fun recordingLine(
         append(',').append(point.elevation?.toString().orEmpty())
         append(',').append(point.speed?.toString().orEmpty())
         append(',').append(point.accuracy?.toString().orEmpty())
+        append(',').append(point.verticalAccuracy?.toString().orEmpty())
         append(LINE_END)
     }
+
+/** The log line that marks [segment] as begun after an auto-pause; written before its first fix. */
+fun recordingAutoPauseLine(segment: Int): String = "a,$segment$LINE_END"
 
 /** The last field of every log line after the header. */
 private const val LINE_END = ",e"
@@ -50,6 +57,8 @@ data class RecoveredRecording(
     val stoppedAt: Instant?,
     /** The highest segment index in the log, -1 without fixes; a resumed recording continues above it. */
     val lastSegment: Int = -1,
+    /** The indices in [track] of the segments that began after an auto-pause. */
+    val afterAutoPause: Set<Int> = emptySet(),
 )
 
 /**
@@ -60,11 +69,12 @@ fun parseRecording(lines: Sequence<String>): RecoveredRecording? {
     val iterator = lines.iterator()
     if (!iterator.hasNext()) return null
     val header = iterator.next().split(',')
-    if (header.size != 4 || header[0] != LOG_MAGIC || header[1] != LOG_VERSION) return null
+    if (header.size != 4 || header[0] != LOG_MAGIC || header[1] !in READABLE_VERSIONS) return null
     val vehicleId = header[2].toLongOrNull()?.takeIf { it > 0 } ?: return null
     val startedAt = header[3].toLongOrNull()?.let(Instant::ofEpochMilli) ?: return null
     val segments = sortedMapOf<Int, MutableList<GpsPoint>>()
     var stoppedAt: Instant? = null
+    val autoPaused = mutableSetOf<Int>()
     for (line in iterator) {
         if (!line.endsWith(LINE_END)) continue
         val fields = line.removeSuffix(LINE_END).split(',')
@@ -73,7 +83,11 @@ fun parseRecording(lines: Sequence<String>): RecoveredRecording? {
                 stoppedAt = fields[1].toLongOrNull()?.let(Instant::ofEpochMilli) ?: stoppedAt
             }
 
-            fields.size == 8 && fields[0] == "p" -> {
+            fields.size == 2 && fields[0] == "a" -> {
+                fields[1].toIntOrNull()?.takeIf { it >= 0 }?.let(autoPaused::add)
+            }
+
+            (fields.size == 8 || fields.size == 9) && fields[0] == "p" -> {
                 val segment = fields[1].toIntOrNull()?.takeIf { it >= 0 } ?: continue
                 val point = pointOf(fields) ?: continue
                 segments.getOrPut(segment) { ArrayList() }.add(point)
@@ -86,6 +100,11 @@ fun parseRecording(lines: Sequence<String>): RecoveredRecording? {
         segments.values.toList(),
         stoppedAt,
         segments.keys.lastOrNull() ?: -1,
+        segments.keys
+            .withIndex()
+            .filter { it.value in autoPaused }
+            .map { it.index }
+            .toSet(),
     )
 }
 
@@ -95,15 +114,25 @@ private fun pointOf(fields: List<String>): GpsPoint? {
     val lon = fields[4].toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
 
     fun optional(text: String): Double? = text.toDoubleOrNull()?.takeIf { it.isFinite() }
-    // An empty field is unknown; anything else unreadable makes the line broken
-    if (listOf(fields[5], fields[6], fields[7]).any { it.isNotEmpty() && optional(it) == null }) return null
-    return GpsPoint(time, lat, lon, optional(fields[5]), optional(fields[6]), optional(fields[7]))
+    // An empty field is unknown, as is the vertical accuracy a version 1 line lacks; anything else unreadable
+    // makes the line broken
+    val values = fields.drop(5)
+    if (values.any { it.isNotEmpty() && optional(it) == null }) return null
+    return GpsPoint(
+        time,
+        lat,
+        lon,
+        optional(values[0]),
+        optional(values[1]),
+        optional(values[2]),
+        values.getOrNull(3)?.let(::optional),
+    )
 }
 
 /**
  * The running figures of a recording, updated fix by fix with the rules of [rideStats], so the live screen
  * shows what the saved ride will say without going over all points every second. Feed every recorded fix with the
- * index of its segment, in order.
+ * index of its segment and whether that segment began after an auto-pause, in order.
  */
 class LiveStats {
     var distanceMetres: Double = 0.0
@@ -128,20 +157,29 @@ class LiveStats {
         get() = if (movingTime.isZero) null else distanceMetres * 1000 / movingTime.toMillis()
 
     private var segment = -1
+
+    /** The last accurate point of the current segment; null at its start. */
     private var last: GpsPoint? = null
+
+    /** The last accurate point of any segment, where the line across an auto-pause starts. */
+    private var lastOfAll: GpsPoint? = null
     private val window = ArrayDeque<Double>()
 
     fun add(
         segment: Int,
         point: GpsPoint,
+        afterAutoPause: Boolean = false,
     ) {
         if ((point.accuracy ?: 0.0) > MAX_ACCURACY_METRES) return
         if (segment != this.segment) {
             endSegment()
             this.segment = segment
+            val before = lastOfAll
+            if (afterAutoPause && before != null) distanceMetres += haversineMetres(before, point)
         }
         val previous = last
         last = point
+        lastOfAll = point
         if (previous == null) {
             point.speed?.let(::addSpeed)
             return

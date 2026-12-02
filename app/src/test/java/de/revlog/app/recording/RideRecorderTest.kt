@@ -2,6 +2,7 @@ package de.revlog.app.recording
 
 import de.revlog.app.ride.GpsPoint
 import de.revlog.app.ride.parseRecording
+import de.revlog.app.ride.rideStats
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -69,6 +70,56 @@ class RideRecorderTest {
         // Still fixes count until the pause sets in; the pausing fix and those while paused do not
         assertEquals((0L..9).map { t0.plusSeconds(it) }, track[0].map { it.time })
         assertEquals(listOf(t0.plusSeconds(12), t0.plusSeconds(13)), track[1].map { it.time })
+    }
+
+    @Test
+    fun `the crawl across an auto-pause counts in the live distance, also after a restart`() {
+        val dir = temp.newFolder()
+        val recorder = recorder(dir)
+        recorder.start(1)
+        recorder.feed(0L..4)
+        recorder.feed(5L..10, speed = 0.5)
+        assertEquals(RideStatus.AutoPaused, recorder.state.value!!.status)
+        // Crawling at 0.5 m/s is not recorded; the resuming fix opens the next segment
+        recorder.feed(11L..20, speed = 0.5)
+        recorder.feed(21L..25)
+        recorder.feed(26L..32, speed = 0.5)
+        assertEquals(RideStatus.AutoPaused, recorder.state.value!!.status)
+        assertEquals(setOf(1), recorder.segmentsAfterAutoPause())
+        assertEquals("a,1,e", logOf(dir).first { it.startsWith("a,") })
+        val saved = rideStats(recorder.rawTrack(), recorder.segmentsAfterAutoPause())
+        // 0..4 at 10 m a second, then the line from second 9 to 21 at 10 m a second, then 21..25
+        assertEquals(40.0 + 120.0 + 40.0, saved.distanceMetres, 0.5)
+        assertEquals(saved.distanceMetres, recorder.state.value!!.distanceMetres, 1e-6)
+        // The process dies during the auto-pause: the log gives the same ride
+        val restored = recorder(dir)
+        restored.restore()
+        assertEquals(recorder.rawTrack(), restored.rawTrack())
+        assertEquals(setOf(1), restored.segmentsAfterAutoPause())
+        assertEquals(saved, rideStats(restored.rawTrack(), restored.segmentsAfterAutoPause()))
+        assertEquals(saved.distanceMetres, restored.state.value!!.distanceMetres, 1e-6)
+        // Resuming it is a manual resume: nothing is measured across that gap
+        restored.resume()
+        restored.feed(60L..62)
+        assertEquals(setOf(1), restored.segmentsAfterAutoPause())
+        assertEquals(saved.distanceMetres + 20.0, restored.state.value!!.distanceMetres, 0.5)
+    }
+
+    @Test
+    fun `a manual pause during an auto-pause makes the gap a manual one`() {
+        val dir = temp.newFolder()
+        val recorder = recorder(dir)
+        recorder.start(1)
+        recorder.feed(0L..4)
+        recorder.feed(5L..10, speed = 0.5)
+        assertEquals(RideStatus.AutoPaused, recorder.state.value!!.status)
+        recorder.pause()
+        recorder.resume()
+        recorder.feed(30L..32)
+        assertEquals(listOf(10, 3), recorder.rawTrack().map { it.size })
+        assertEquals(emptySet<Int>(), recorder.segmentsAfterAutoPause())
+        assertTrue(logOf(dir).none { it.startsWith("a,") })
+        assertEquals(60.0, recorder.state.value!!.distanceMetres, 0.5)
     }
 
     @Test

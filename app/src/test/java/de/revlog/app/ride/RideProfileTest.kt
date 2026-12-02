@@ -86,7 +86,7 @@ class RideProfileTest {
     }
 
     @Test
-    fun `elevation is smoothed within a segment and unknown values stay unknown`() {
+    fun `elevation is shown as stored and unknown values stay unknown`() {
         val profile =
             rideProfile(
                 listOf(
@@ -95,24 +95,21 @@ class RideProfileTest {
                         point(5, 50.0, elevation = 110.0),
                         point(10, 100.0),
                         point(15, 150.0, elevation = 130.0),
-                        point(20, 200.0, elevation = 140.0),
                     ),
                     listOf(point(30, 250.0, elevation = 500.0), point(35, 300.0, elevation = 510.0)),
                 ),
             )!!
         val elevation = profile.elevation!!.values
-        // Window of two on either side, known values only, never across the pause
-        assertEquals(105.0, elevation[0], 1e-9)
-        assertEquals((100.0 + 110.0 + 130.0) / 3, elevation[1], 1e-9)
+        assertEquals(100.0, elevation[0], 0.0)
+        assertEquals(110.0, elevation[1], 0.0)
         assertTrue(elevation[2].isNaN())
-        assertEquals((110.0 + 130.0 + 140.0) / 3, elevation[3], 1e-9)
-        assertEquals(135.0, elevation[4], 1e-9)
-        assertEquals(505.0, elevation[5], 1e-9)
-        assertEquals(505.0, elevation[6], 1e-9)
-        assertEquals(105.0, profile.elevation!!.range.low, 1e-9)
-        assertEquals(505.0, profile.elevation!!.range.high, 1e-9)
-        assertEquals(105.0, profile.elevation!!.lowest, 1e-9)
-        assertEquals(505.0, profile.elevation!!.highest, 1e-9)
+        assertEquals(130.0, elevation[3], 0.0)
+        assertEquals(500.0, elevation[4], 0.0)
+        assertEquals(510.0, elevation[5], 0.0)
+        assertEquals(100.0, profile.elevation!!.range.low, 1e-9)
+        assertEquals(510.0, profile.elevation!!.range.high, 1e-9)
+        assertEquals(100.0, profile.elevation!!.lowest, 0.0)
+        assertEquals(510.0, profile.elevation!!.highest, 0.0)
     }
 
     @Test

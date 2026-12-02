@@ -7,6 +7,7 @@ import de.revlog.app.ride.MAX_ACCURACY_METRES
 import de.revlog.app.ride.Track
 import de.revlog.app.ride.haversineMetres
 import de.revlog.app.ride.parseRecording
+import de.revlog.app.ride.recordingAutoPauseLine
 import de.revlog.app.ride.recordingHeader
 import de.revlog.app.ride.recordingLine
 import de.revlog.app.ride.recordingStopLine
@@ -92,8 +93,15 @@ class RideRecorder(
     private var status = RideStatus.Paused
     private var stoppedAt: Instant? = null
     private val raw = ArrayList<MutableList<GpsPoint>>()
+
+    /** The indices in [raw] of the segments that began after an auto-pause. */
+    private val afterAutoPause = HashSet<Int>()
     private var segment = 0
     private var segmentPoints: MutableList<GpsPoint>? = null
+
+    /** Whether the next recorded fix opens a segment after an auto-pause (and no manual pause came in between). */
+    private var autoPauseGap = false
+    private var segmentAfterAutoPause = false
     private var stats = LiveStats()
     private var autoPause = AutoPause()
     private val preview = ArrayList<MutableList<GpsPoint>>()
@@ -121,10 +129,11 @@ class RideRecorder(
         startedAt = recovered.startedAt
         stoppedAt = recovered.stoppedAt
         status = if (recovered.stoppedAt != null) RideStatus.Stopped else RideStatus.Paused
+        afterAutoPause += recovered.afterAutoPause
         recovered.track.forEachIndexed { index, points ->
             raw += points.toMutableList()
             points.forEach { point ->
-                stats.add(index, point)
+                stats.add(index, point, index in afterAutoPause)
                 addPreview(index, point)
             }
         }
@@ -171,10 +180,12 @@ class RideRecorder(
             status = RideStatus.Recording
             stoppedAt = null
             raw.clear()
+            afterAutoPause.clear()
             preview.clear()
             previewSegment = -1
             segment = 0
             segmentPoints = null
+            autoPauseGap = false
             stats = LiveStats()
             autoPause = AutoPause()
             lastFixAt = null
@@ -197,6 +208,7 @@ class RideRecorder(
                     paused && status == RideStatus.Recording -> {
                         status = RideStatus.AutoPaused
                         newSegment()
+                        autoPauseGap = true
                     }
 
                     !paused && status == RideStatus.AutoPaused -> {
@@ -214,17 +226,24 @@ class RideRecorder(
             segmentPoints ?: ArrayList<GpsPoint>().also {
                 segmentPoints = it
                 raw += it
+                segmentAfterAutoPause = autoPauseGap
+                autoPauseGap = false
+                if (segmentAfterAutoPause) {
+                    afterAutoPause += raw.lastIndex
+                    append(recordingAutoPauseLine(segment))
+                }
             }
         points += point
         append(recordingLine(segment, point))
-        stats.add(segment, point)
+        stats.add(segment, point, segmentAfterAutoPause)
         addPreview(segment, point)
     }
 
-    /** Ends the current segment; the next recorded fix starts a new one. */
+    /** Ends the current segment; the next recorded fix starts a new one, after a manual pause unless said otherwise. */
     private fun newSegment() {
         if (segmentPoints != null) segment++
         segmentPoints = null
+        autoPauseGap = false
     }
 
     private var previewSegment = -1
@@ -279,6 +298,9 @@ class RideRecorder(
     /** The raw fixes so far, by segment. */
     fun rawTrack(): Track = synchronized(lock) { raw.map { it.toList() } }
 
+    /** The indices in [rawTrack] of the segments that began after an auto-pause. */
+    fun segmentsAfterAutoPause(): Set<Int> = synchronized(lock) { afterAutoPause.toSet() }
+
     /** Ends the recording for good (saved or discarded) and deletes its log. */
     fun clear() =
         synchronized(lock) {
@@ -291,6 +313,7 @@ class RideRecorder(
             writer = null
             log.delete()
             raw.clear()
+            afterAutoPause.clear()
             preview.clear()
             previewSegment = -1
             segmentPoints = null
