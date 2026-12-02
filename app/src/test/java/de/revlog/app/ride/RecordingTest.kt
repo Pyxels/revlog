@@ -71,6 +71,14 @@ class RecordingTest {
     }
 
     @Test
+    fun `a resumed recording continues above an auto-pause line without fixes`() {
+        val recovered =
+            log(recordingHeader(1, t0), recordingLine(0, point(0, 0.0, 0.0)), recordingAutoPauseLine(1))!!
+        assertEquals(1, recovered.lastSegment)
+        assertEquals(emptySet<Int>(), recovered.afterAutoPause)
+    }
+
+    @Test
     fun `a version 1 log from before an update is still read`() {
         val recovered =
             log(

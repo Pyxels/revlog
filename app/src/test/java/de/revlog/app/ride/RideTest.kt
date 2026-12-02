@@ -280,6 +280,15 @@ class RideTest {
         assertNull(smoothElevations(climb(List(40) { 0.0 }).map { it.copy(elevation = null) })[20])
     }
 
+    @Test(timeout = 5_000)
+    fun `fixes with a repeated time keep the elevation windows small`() {
+        // A receiver repeating one time stamp for hours of fixes
+        val stuck = List(50_000) { i -> point(0, 0.0, i * 5.0, speed = 5.0, elevation = 500.0 + i % 3) }
+        val smoothed = smoothElevations(stuck)
+        assertEquals(501.0, smoothed[25_000]!!, 0.5)
+        assertEquals(0.0, rideStats(listOf(stuck)).elevationGainMetres, 1e-9)
+    }
+
     @Test
     fun `the stored track carries the smoothed elevations the gain counts`() {
         val points = climb(noisy(List(60) { 500.0 } + ramp(500.0, 530.0, 120) + List(60) { 530.0 }, seed = 3))
