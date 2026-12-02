@@ -180,7 +180,6 @@ private fun RevlogNavGraph(
                 viewModel = appViewModel { ReportViewModel(it, route.id) },
                 onBack = dropUnlessResumed { navController.popBackStack() },
                 onDone = { navController.popBackStack() },
-                onOpenSettings = dropUnlessResumed { navController.openSettings() },
             )
         }
         composable<AboutRoute> {
@@ -516,9 +515,9 @@ private fun NavController.openLive() {
     navigate(RideLiveRoute) { launchSingleTop = true }
 }
 
-/** Settings, once: back to it when it is already open below, otherwise on top of the current screen. */
+/** Settings on top of the current screen, so back returns to it; never twice in a row. */
 private fun NavController.openSettings() {
-    if (!popBackStack<SettingsRoute>(inclusive = false)) navigate(SettingsRoute) { launchSingleTop = true }
+    navigate(SettingsRoute) { launchSingleTop = true }
 }
 
 /** Back to the vehicle tabs, dropping everything opened on top of them. */
