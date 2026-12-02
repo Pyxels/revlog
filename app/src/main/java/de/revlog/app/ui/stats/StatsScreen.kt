@@ -431,7 +431,16 @@ private fun KmSection(
         if (headline != null) {
             Text(headline, style = RevlogTheme.typography.numberSmall, color = RevlogTheme.colors.text)
         }
-        KmChart(line, lastYear, year, description)
+        KmChart(
+            line,
+            lastYear,
+            year,
+            history.startDate,
+            stringResource(
+                if (history.startIsPurchase) R.string.stats_km_start_purchase else R.string.stats_km_start_tracking,
+            ),
+            description,
+        )
         SectionNote(stringResource(R.string.stats_km_estimate))
     }
 }

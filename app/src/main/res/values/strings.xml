@@ -417,6 +417,8 @@
     <string name="stats_km_fewer">−%1$s</string>
     <string name="stats_km_none_year">No odometer reading in this year.</string>
     <string name="stats_km_none_all">No odometer reading yet.</string>
+    <string name="stats_km_start_purchase">Bought</string>
+    <string name="stats_km_start_tracking">Tracking start</string>
     <string name="stats_km_estimate">Dots are odometer readings; between them the line is an estimate from your rides.</string>
     <string name="stats_km_year_value">%1$d: %2$s km</string>
     <string name="stats_km_description_year">Km over the year %1$d: %2$s km by %3$s.</string>

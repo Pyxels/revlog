@@ -116,6 +116,7 @@ class StatsViewModel(
                 rides = rides.map { RideKm(it.ride.date, it.ride.distanceMetres / 1000.0) },
                 startKm = vehicle.startOdometerKm,
                 startDate = vehicle.purchaseDate ?: vehicle.trackingStartDate,
+                startIsPurchase = vehicle.purchaseDate != null,
             )
         }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 

@@ -56,13 +56,17 @@ private const val MIN_KM_SPAN = 100.0
  * Km over time: [line] in the accent colour with a dot per reading. With a [year] it is that year from 1 January
  * (the axis runs to 31 December) and [lastYear] is drawn muted behind it at the same days; each line is labelled at
  * its end with its year and km. Without a [year] it is the odometer over the line's whole span, labelled with its
- * newest value. Scrubbing marks a day with a tooltip: date, then the km of each line on that day.
+ * newest value. A line starts where the vehicle does, so it may begin right of the axis start. When the axis reaches
+ * before [start] (the purchase or tracking start), a thin vertical line labelled [startLabel] marks it. Scrubbing
+ * marks a day with a tooltip: date, then the km of each line on that day.
  */
 @Composable
 internal fun KmChart(
     line: KmLine,
     lastYear: KmLine?,
     year: Int?,
+    start: LocalDate,
+    startLabel: String,
     description: String,
     modifier: Modifier = Modifier,
 ) {
@@ -79,14 +83,26 @@ internal fun KmChart(
     // The days the x axis spans: a whole year, or the line's own span
     val axisStart = if (year != null) LocalDate.of(year, 1, 1) else line.start
     val axisDays = if (year != null) axisStart.lengthOfYear() else line.values.size
-    // The days a scrub can mark: as far as either line goes
     // Last year by date on this year's days, so its 31 December lands on this year's
-    val previousValues =
-        remember(previous, year) { previous?.let { alignToYear(it, year!!) }?.takeIf { it.isNotEmpty() } }
-    val scrubDays = minOf(axisDays, maxOf(line.values.size, previousValues?.size ?: 0))
+    val previousLine = remember(previous, year) { previous?.let { alignToYear(it, year!!) } }
+    val lineOffset = (line.start.toEpochDay() - axisStart.toEpochDay()).toInt()
+    val previousOffset = previousLine?.let { (it.start.toEpochDay() - axisStart.toEpochDay()).toInt() } ?: 0
+    // The days a scrub can mark: as far as either line goes
+    val scrubDays =
+        minOf(
+            axisDays,
+            maxOf(lineOffset + line.values.size, previousLine?.let { previousOffset + it.values.size } ?: 0),
+        )
+    // The first day either line has a value
+    val firstScrubDay = minOf(lineOffset, previousLine?.let { previousOffset } ?: lineOffset)
+    // The start marked only where the axis reaches before it
+    val startDay = (start.toEpochDay() - axisStart.toEpochDay()).toInt().takeIf { it in 1 until axisDays }
+    val startText = startDay?.let { AnnotatedString(startLabel, captionStyle) }
     val lineLabel = endLabel(year?.toString(), kmText(line.values.last()), captionStyle, valueStyle)
     val previousLabel =
-        previousValues?.last()?.let { endLabel((year!! - 1).toString(), kmText(it), captionStyle, mutedValueStyle) }
+        previousLine?.values?.last()?.let {
+            endLabel((year!! - 1).toString(), kmText(it), captionStyle, mutedValueStyle)
+        }
     val axisLeft: String
     val axisRight: String
     if (year != null || line.start.year == line.end.year) {
@@ -97,9 +113,9 @@ internal fun KmChart(
         axisRight = line.end.year.toString()
     }
     val range =
-        remember(line, previousValues) {
+        remember(line, previousLine) {
             if (year != null) {
-                valueRange(line.values + (previousValues ?: DoubleArray(0)), MIN_KM_SPAN, fromZero = true)
+                valueRange(line.values + (previousLine?.values ?: DoubleArray(0)), MIN_KM_SPAN, fromZero = true)
             } else {
                 valueRange(line.values, MIN_KM_SPAN)
             }
@@ -132,24 +148,29 @@ internal fun KmChart(
 
                 fun y(km: Double): Float = plotBottom - (plotBottom - plotTop) * range.fraction(km).toFloat()
 
-                fun path(values: DoubleArray): Path =
+                fun path(
+                    values: DoubleArray,
+                    offset: Int,
+                ): Path =
                     Path().apply {
-                        val days = minOf(values.size, axisDays)
-                        moveTo(x(0), y(values[0]))
-                        for (i in 1 until days) lineTo(x(i), y(values[i]))
+                        val days = minOf(values.size, axisDays - offset)
+                        moveTo(x(offset), y(values[0]))
+                        for (i in 1 until days) lineTo(x(offset + i), y(values[i]))
                     }
 
                 fun dayOf(date: LocalDate): Int = (date.toEpochDay() - axisStart.toEpochDay()).toInt()
 
                 drawn.xs = DoubleArray(scrubDays) { x(it).toDouble() }
-                drawn.ys = FloatArray(scrubDays) { if (it < line.values.size) y(line.values[it]) else Float.NaN }
+                drawn.ys =
+                    FloatArray(scrubDays) { day -> line.values.getOrNull(day - lineOffset)?.let { y(it) } ?: Float.NaN }
                 drawn.top = 0f
                 drawn.bottom = axisTop
-                val linePath = path(line.values)
-                val previousPath = previousValues?.let { path(it) }
+                val linePath = path(line.values, lineOffset)
+                val previousPath = previousLine?.let { path(it.values, previousOffset) }
                 val dots = line.dots.map { Offset(x(dayOf(it.date)), y(it.km)) }
-                val lineEnd = Offset(x(line.values.lastIndex), y(line.values.last()))
-                val previousEnd = previousValues?.let { Offset(x(it.lastIndex), y(it.last())) }
+                val lineEnd = Offset(x(lineOffset + line.values.lastIndex), y(line.values.last()))
+                val previousEnd =
+                    previousLine?.let { Offset(x(previousOffset + it.values.lastIndex), y(it.values.last())) }
                 val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 val thin = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 val lineLayout = measurer.measure(lineLabel)
@@ -157,16 +178,17 @@ internal fun KmChart(
                 val gap = dot + 4.dp.toPx()
                 val pad = 2.dp.toPx()
 
-                // Whether a line passes through [rect]
+                // Whether a line, its values from day [offset] on, passes through [rect]
                 fun crosses(
                     rect: Rect,
                     values: DoubleArray?,
+                    offset: Int,
                 ): Boolean {
                     if (values == null) return false
-                    val days = minOf(values.size, axisDays)
+                    val days = minOf(values.size, axisDays - offset)
                     for (i in 0 until days) {
-                        val x0 = x(i)
-                        val x1 = if (i + 1 < days) x(i + 1) else x0
+                        val x0 = x(offset + i)
+                        val x1 = if (i + 1 < days) x(offset + i + 1) else x0
                         if (x1 < rect.left || x0 > rect.right) continue
                         val y0 = y(values[i])
                         val y1 = if (i + 1 < days) y(values[i + 1]) else y0
@@ -175,11 +197,23 @@ internal fun KmChart(
                     return false
                 }
 
+                // The start marker and its label at the top, right of the marker unless that runs off the chart
+                val startX = startDay?.let { x(it) }
+                val startLayout = startText?.let { measurer.measure(it) }
+                val startSpot =
+                    if (startX != null && startLayout != null) {
+                        val w = startLayout.size.width
+                        Offset(if (startX + gap + w <= size.width) startX + gap / 2 else startX - gap / 2 - w, 0f)
+                    } else {
+                        null
+                    }
+                val startRect = startSpot?.let { Rect(it, startLayout!!.size.toSize()) }
+
                 // Where a line's end label goes: the first spot around [at] clear of both lines and [taken]
                 fun place(
                     layout: TextLayoutResult,
                     at: Offset,
-                    taken: Rect?,
+                    taken: List<Rect>,
                 ): Offset {
                     val w = layout.size.width.toFloat()
                     val h = layout.size.height.toFloat()
@@ -197,21 +231,29 @@ internal fun KmChart(
                         }
                     return candidates.firstOrNull { spot ->
                         val rect = Rect(spot, Size(w, h)).inflate(pad)
-                        !crosses(rect, line.values) &&
-                            !crosses(rect, previousValues) &&
-                            taken?.overlaps(rect) != true
+                        !crosses(rect, line.values, lineOffset) &&
+                            !crosses(rect, previousLine?.values, previousOffset) &&
+                            taken.none { it.overlaps(rect) }
                     } ?: candidates.first()
                 }
 
-                val lineSpot = place(lineLayout, lineEnd, null)
+                val lineSpot = place(lineLayout, lineEnd, listOfNotNull(startRect))
                 val previousSpot =
                     if (previousLayout != null && previousEnd != null) {
-                        place(previousLayout, previousEnd, Rect(lineSpot, lineLayout.size.toSize()))
+                        place(
+                            previousLayout,
+                            previousEnd,
+                            listOfNotNull(startRect, Rect(lineSpot, lineLayout.size.toSize())),
+                        )
                     } else {
                         null
                     }
                 onDrawBehind {
                     drawLine(colors.line, Offset(0f, plotBottom), Offset(size.width, plotBottom), 1.dp.toPx())
+                    if (startX != null && startLayout != null && startSpot != null) {
+                        drawLine(colors.line, Offset(startX, 0f), Offset(startX, plotBottom), 1.dp.toPx())
+                        drawText(startLayout, topLeft = startSpot)
+                    }
                     if (previousPath != null) drawPath(previousPath, colors.muted, style = thin)
                     if (line.values.size > 1) drawPath(linePath, colors.accent, style = stroke)
                     dots.forEach {
@@ -234,8 +276,10 @@ internal fun KmChart(
         Spacer(
             Modifier
                 .matchParentSize()
-                .scrubbable(scrub) { at -> nearestIndex(drawn.xs, at.x.toDouble()).takeIf { it >= 0 } }
-                .drawBehind {
+                .scrubbable(scrub) { at ->
+                    // Before the lines start there is nothing to mark: snap to their first day
+                    nearestIndex(drawn.xs, at.x.toDouble()).takeIf { it >= 0 }?.coerceAtLeast(firstScrubDay)
+                }.drawBehind {
                     val i = scrub.index?.takeIf { it in 0 until scrubDays } ?: return@drawBehind
                     val date = axisStart.plusDays(i.toLong())
                     val values =
@@ -244,7 +288,7 @@ internal fun KmChart(
                                 line.valueAt(date)?.let {
                                     resources.getString(R.string.stats_km_year_value, year, formatKm(it.roundToInt()))
                                 },
-                                previousValues?.getOrNull(i)?.let {
+                                previousLine?.valueAt(date)?.let {
                                     resources.getString(
                                         R.string.stats_km_year_value,
                                         year - 1,

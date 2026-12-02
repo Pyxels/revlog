@@ -49,21 +49,24 @@ data class YearComparison(
  * readings. The line never goes past the newest reading.
  *
  * Before the first reading the odometer stands at [startKm] from the start of [startDate] (the purchase or tracking
- * start date), or from the first reading's date when that is earlier. Readings on the same date count in [KmReading.id]
- * order.
+ * start date), or from the first reading's date when that is earlier; no line exists before that. Readings on the
+ * same date count in [KmReading.id] order. The chart marks [startDate] when it reaches further back; [startIsPurchase]
+ * says which of the two dates it is.
  */
 class KmHistory(
     readings: List<KmReading>,
     rides: List<RideKm>,
     private val startKm: Int,
-    startDate: LocalDate,
+    val startDate: LocalDate,
+    val startIsPurchase: Boolean = false,
 ) {
     private val readings = readings.sortedWith(compareBy({ it.date }, { it.id }))
     private val rides = rides.sortedBy { it.date }
     private val origin = minOf(startDate, this.readings.firstOrNull()?.date ?: startDate)
 
     /**
-     * The km of [year], cumulative from 0 on 1 January, following the distance per year of the cost overview: the
+     * The km of [year], cumulative from 0 on 1 January (or from the start, when the vehicle starts within the year;
+     * the line begins there), following the distance per year of the cost overview: the
      * km from the previous year's last reading (else the starting odometer) to the year's first reading are spread
      * over 1 January up to that reading, so the line ends at the year's distance. After the year's last reading it
      * stays flat to 31 December when a later reading exists (those km count to the next year), else it ends there.
@@ -76,13 +79,14 @@ class KmHistory(
         val base = before?.km ?: startKm
         val firstDay = LocalDate.of(year, 1, 1)
         val anchors = mutableListOf(Anchor(firstDay.toEpochDay() - 1, base.toDouble()))
-        // A vehicle that starts within the year stands still until it does
-        if (before == null && origin > firstDay) anchors += Anchor(origin.toEpochDay() - 1, startKm.toDouble())
+        // A vehicle that starts within the year has no line before it does
+        val lineStart = if (before == null && origin > firstDay) origin else firstDay
+        if (lineStart > firstDay) anchors += Anchor(origin.toEpochDay() - 1, startKm.toDouble())
         inYear.forEach { anchors += Anchor(it.date.toEpochDay(), it.km.toDouble()) }
         val end = if (readings.last().date.year > year) LocalDate.of(year, 12, 31) else inYear.last().date
-        val values = estimate(anchors, firstDay.toEpochDay(), end.toEpochDay())
+        val values = estimate(anchors, lineStart.toEpochDay(), end.toEpochDay())
         for (i in values.indices) values[i] -= base
-        return KmLine(firstDay, values, inYear.map { KmDot(it.date, (it.km - base).toDouble()) })
+        return KmLine(lineStart, values, inYear.map { KmDot(it.date, (it.km - base).toDouble()) })
     }
 
     /** The odometer from the start (see [KmHistory]) to the newest reading; null without a reading. */
@@ -170,18 +174,25 @@ fun compareYears(
 }
 
 /**
- * [lastYear]'s values on the days of [year], matched by date: each day takes last year's value on the same date a
- * year earlier (29 February takes 28 February, and a leap year's 29 February is left out), so last year's 31
- * December lands on this year's. Ends where [lastYear] ends.
+ * [lastYear] on the days of [year], matched by date: each day takes last year's value on the same date a year
+ * earlier (29 February takes 28 February, and a leap year's 29 February is left out), so last year's 31 December
+ * lands on this year's. Starts and ends where [lastYear] does, without dots; null when nothing lands in [year].
  */
 fun alignToYear(
     lastYear: KmLine,
     year: Int,
-): DoubleArray {
+): KmLine? {
     val first = LocalDate.of(year, 1, 1)
+    var start: LocalDate? = null
     val values = ArrayList<Double>(first.lengthOfYear())
     for (i in 0 until first.lengthOfYear()) {
-        values += lastYear.valueAt(first.plusDays(i.toLong()).minusYears(1)) ?: break
+        val date = first.plusDays(i.toLong())
+        val value = lastYear.valueAt(date.minusYears(1))
+        if (value == null) {
+            if (start == null) continue else break
+        }
+        if (start == null) start = date
+        values += value
     }
-    return values.toDoubleArray()
+    return start?.let { KmLine(it, values.toDoubleArray(), emptyList()) }
 }

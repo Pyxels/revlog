@@ -132,10 +132,11 @@ class KmOverTimeTest {
     }
 
     @Test
-    fun `a vehicle starting within the year stands still until then`() {
+    fun `a vehicle starting within the year has no line before then`() {
         val h = history(listOf(reading("2025-03-10", 1_100)), startDate = "2025-03-01")
         val year = h.year(2025)!!
-        assertEquals(0.0, year.valueAt(date("2025-02-28"))!!, delta)
+        assertEquals(date("2025-03-01"), year.start)
+        assertNull(year.valueAt(date("2025-02-28")))
         assertEquals(10.0, year.valueAt(date("2025-03-01"))!!, delta)
         assertEquals(100.0, year.valueAt(date("2025-03-10"))!!, delta)
         val all = h.allTime()!!
@@ -234,14 +235,24 @@ class KmOverTimeTest {
     fun `a leap year maps onto the next year by date`() {
         val h =
             history(listOf(reading("2024-01-01", 1_000), reading("2024-12-31", 1_366), reading("2025-03-01", 1_400)))
-        val aligned = alignToYear(h.year(2024)!!, 2025)
+        val aligned = alignToYear(h.year(2024)!!, 2025)!!.values
         assertEquals(365, aligned.size)
         // 28 Feb, then 1 Mar: last year's 29 Feb is left out
         assertEquals(h.year(2024)!!.valueAt(date("2024-02-28"))!!, aligned[58], delta)
         assertEquals(h.year(2024)!!.valueAt(date("2024-03-01"))!!, aligned[59], delta)
         assertEquals(366.0, aligned.last(), delta)
         // It ends where last year ends
-        val back = alignToYear(h.year(2025)!!, 2026)
-        assertEquals(h.year(2025)!!.values.size, back.size)
+        val back = alignToYear(h.year(2025)!!, 2026)!!
+        assertEquals(h.year(2025)!!.values.size, back.values.size)
+    }
+
+    @Test
+    fun `last year starting within the year starts there on this year's days`() {
+        val h = history(listOf(reading("2024-06-30", 1_100), reading("2025-03-01", 1_400)), startDate = "2024-06-01")
+        val aligned = alignToYear(h.year(2024)!!, 2025)!!
+        assertEquals(date("2025-06-01"), aligned.start)
+        assertEquals(100.0, aligned.valueAt(date("2025-12-31"))!!, delta)
+        // No comparison where last year had no line yet
+        assertNull(compareYears(h.year(2025)!!, h.year(2024)))
     }
 }

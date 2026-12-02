@@ -8,6 +8,8 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+- The km charts begin when you bought the vehicle or started tracking it, and mark that day when they reach further back.
+
 ## 0.4.0
 
 - Share where your vehicle is parked with friends or family, as a maps link they can tap.
