@@ -6,7 +6,7 @@
 - `just` lists the recipes; `just check` is the commit gate.
 - Commits are Conventional Commits, with a scope (`type(scope): ...`) where one applies; release-please turns them into versions and `CHANGELOG.md`.
 - History stays linear: master has no merge commits. Bring master into a branch with `git rebase origin/master`, never `git merge`; master only takes fast-forwards.
-- Commit messages carry no `Claude-Session:` trailer.
+- Commit messages carry no `Claude-Session:` trailer. A short body is fine when the subject alone does not explain the change.
 - A change a user sees or does adds one line under `## Unreleased` in `WHATS-NEW.md`, in the user's words. The commit-msg hook refuses a `feat` or `fix` commit that changes `app/src/main` without it; when nothing changes for a user, put `[no-whats-new]` in the commit body, never the subject (or use a non-user-facing type such as `perf` or `refactor` if applicable).
 - Pre-commit hooks (prek via git-hooks.nix) live in `nix/git-hooks.nix` and also run in `nix flake check`. Run all: `prek run --all-files`.
 
