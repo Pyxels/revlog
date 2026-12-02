@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.0](https://github.com/Pyxels/revlog/compare/v0.2.0...v0.3.0) (2026-12-02)
+
+
+### Features
+
+* **navigation:** open settings from every more menu ([292b370](https://github.com/Pyxels/revlog/commit/292b370a25c23a4b1782a710c0999aa8366f9552))
+* **rides:** remember where a vehicle is parked ([f18c1a6](https://github.com/Pyxels/revlog/commit/f18c1a61f84afc588d561f3a96e38465758efa57))
+* **rides:** show each recorded ride's track outline in the ride list ([1a59b20](https://github.com/Pyxels/revlog/commit/1a59b20de6cb89f11199b1e66718324f6805891e))
+* **timeline:** show a recorded ride's track outline on its timeline row ([51bc05a](https://github.com/Pyxels/revlog/commit/51bc05abaed058a3f3446817974e44afdf9a1a4e))
+* **vehicles:** add tyre sizes and a tracking start for cost per km and consumption ([62d8704](https://github.com/Pyxels/revlog/commit/62d87047f5c867cd7f79866ebc82f9925daa8a76))
+
+
+### Bug Fixes
+
+* **navigation:** keep back returning to the opening screen after settings ([13327db](https://github.com/Pyxels/revlog/commit/13327db8b0b1d99e90f3d4a09dd96a7c982d2473))
+* **rides:** grey out a running parked fix and stop it when GPS is switched off ([1012822](https://github.com/Pyxels/revlog/commit/101282248cbb1229323c53615fdcf881db693ec2))
+* **rides:** keep stale auto-pause lines and repeated fix times from skewing ride stats ([0957dcf](https://github.com/Pyxels/revlog/commit/0957dcfd435bd05731234b6f116d9568df7e1d3b))
+* **rides:** reset a ride tile when its row gets another ride, and match the dot to the line ([10e0b93](https://github.com/Pyxels/revlog/commit/10e0b93e4ff94ceb4adeea5be4e5f209fcb149af))
+* **rides:** smooth elevation gain and count distance across auto-pauses ([9ed72cd](https://github.com/Pyxels/revlog/commit/9ed72cd42377e239addf868eb02e9011020aba0f))
+
 ## [0.2.0](https://github.com/Pyxels/revlog/compare/v0.1.0...v0.2.0) (2026-12-01)
 
 
