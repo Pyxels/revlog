@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/Pyxels/revlog/compare/v0.4.1...v0.4.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **stats:** keep the km chart start label clear of the end labels ([b774215](https://github.com/Pyxels/revlog/commit/b77421547fb07f42e2ac8f4d62882160f761f28d))
+
 ## [0.4.1](https://github.com/Pyxels/revlog/compare/v0.4.0...v0.4.1) (2026-12-02)
 
 
