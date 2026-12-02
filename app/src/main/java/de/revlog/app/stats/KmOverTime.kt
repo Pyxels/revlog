@@ -68,7 +68,8 @@ class KmHistory(
      * The km of [year], cumulative from 0 on 1 January (or from the start, when the vehicle starts within the year;
      * the line begins there), following the distance per year of the cost overview: the
      * km from the previous year's last reading (else the starting odometer) to the year's first reading are spread
-     * over 1 January up to that reading, so the line ends at the year's distance. After the year's last reading it
+     * over 1 January up to that reading, so the line ends at the year's distance. When the first reading is below the
+     * starting odometer (a reading that warns), the first year counts from that reading instead. After the year's last reading it
      * stays flat to 31 December when a later reading exists (those km count to the next year), else it ends there.
      * Null for a year without a reading.
      */
@@ -76,7 +77,8 @@ class KmHistory(
         val inYear = readings.filter { it.date.year == year }
         if (inYear.isEmpty()) return null
         val before = readings.lastOrNull { it.date.year < year }
-        val base = before?.km ?: startKm
+        // A first reading below the starting odometer counts from there, so the line starts at 0
+        val base = before?.km ?: minOf(startKm, readings.first().km)
         val firstDay = LocalDate.of(year, 1, 1)
         val anchors = mutableListOf(Anchor(firstDay.toEpochDay() - 1, base.toDouble()))
         // A vehicle that starts within the year has no line before it does

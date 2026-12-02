@@ -5,6 +5,7 @@ import de.revlog.app.costs.Ownership
 import de.revlog.app.costs.costOverview
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -142,6 +143,39 @@ class KmOverTimeTest {
         val all = h.allTime()!!
         assertEquals(date("2025-03-01"), all.start)
         assertEquals(1_010.0, all.values.first(), delta)
+    }
+
+    @Test
+    fun `a reading before a later start below the starting odometer begins the year at 0`() {
+        // Tracking from 1 Jun at 10,000 km, an earlier reading on 1 Mar at 9,000 km
+        val h =
+            history(
+                listOf(reading("2025-03-01", 9_000), reading("2025-12-31", 12_000)),
+                startKm = 10_000,
+                startDate = "2025-06-01",
+            )
+        val year = h.year(2025)!!
+        assertEquals(date("2025-03-01"), year.start)
+        assertEquals(0.0, year.values.first(), delta)
+        assertEquals(3_000.0, year.values.last(), delta)
+        assertTrue(year.values.all { it >= 0 })
+        assertEquals(9_000.0, h.allTime()!!.values.first(), delta)
+    }
+
+    @Test
+    fun `a reading before a later start above the starting odometer keeps the year's distance`() {
+        val readings = listOf(reading("2025-03-01", 10_500), reading("2025-12-31", 12_000))
+        val year = history(readings, startKm = 10_000, startDate = "2025-06-01").year(2025)!!
+        assertEquals(500.0, year.values.first(), delta)
+        val overview = costOverview(emptyList(), emptyList(), emptyList(), readings, Ownership(startKm = 10_000))
+        assertEquals(
+            overview.years
+                .single()
+                .summary.distanceKm
+                .toDouble(),
+            year.values.last(),
+            delta,
+        )
     }
 
     @Test

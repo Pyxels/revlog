@@ -9,6 +9,7 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 ## Unreleased
 
 - The km charts begin when you bought the vehicle or started tracking it, and mark that day when they reach further back.
+- The km over the year chart no longer dips below zero when your first reading is below the starting odometer.
 
 ## 0.4.0
 
