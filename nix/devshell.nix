@@ -11,6 +11,7 @@ pkgs.mkShell {
     ++ (with pkgs; [
       just # the JUSTFILE at the repo root
       jdk21 # runs Gradle through ./gradlew
+      unzip # just fetch-reports
     ]);
 
   ANDROID_HOME = "${android-sdk}/libexec/android-sdk";
