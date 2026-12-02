@@ -43,6 +43,5 @@ class RidesViewModel(
             .map { list -> rideMonths(list.map { it.ride }) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-
     val outlines = RideOutlines(container.rides)
 }
