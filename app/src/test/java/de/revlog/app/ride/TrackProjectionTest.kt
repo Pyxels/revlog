@@ -2,6 +2,7 @@ package de.revlog.app.ride
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import kotlin.math.cos
@@ -57,5 +58,26 @@ class TrackProjectionTest {
         assertEquals(ScaleBar(2_000.0, 40f), scaleBar(metresPerUnit = 50.0, maxLength = 60f))
         assertEquals(ScaleBar(1.0, 1f), scaleBar(metresPerUnit = 1.0, maxLength = 1.5f))
         assertNull(scaleBar(metresPerUnit = 0.01, maxLength = 60f))
+    }
+
+    @Test
+    fun `an outline fills the unit square, thinned, with the ends kept`() {
+        // 1 km east in 1 m steps: about every 20th point survives at a 0.02 step, plus the last
+        val line = (0..1000).map { point(it.toDouble(), 0.0) }
+        val xy = trackOutline(listOf(line))!!.single()
+        assertEquals(0f, xy[0], 0.001f)
+        assertEquals(0.5f, xy[1], 0.001f)
+        assertEquals(1f, xy[xy.size - 2], 0.001f)
+        assertTrue(xy.size / 2 in 40..52)
+        for (i in 2 until xy.size - 2 step 2) assertTrue(xy[i] - xy[i - 2] >= 0.02f)
+        assertTrue(xy.all { it in -0.001f..1.001f })
+    }
+
+    @Test
+    fun `an outline keeps a single point and both ends of a standing still segment`() {
+        val still = List(5) { point(0.0, 0.0) }
+        val outline = trackOutline(listOf(listOf(point(0.0, 0.0)), still))!!
+        assertEquals(listOf(2, 4), outline.map { it.size })
+        assertNull(trackOutline(emptyList()))
     }
 }

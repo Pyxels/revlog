@@ -1,7 +1,11 @@
 package de.revlog.app.ui.ride
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -10,6 +14,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import de.revlog.app.data.Ride
+import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 
 /**
@@ -44,4 +50,30 @@ fun TrackOutline(
             }
         },
     )
+}
+
+/**
+ * A ride's tile: a recorded ride's track outline (blank while it loads), else, for a manual ride or one without a
+ * stored track, the ride icon.
+ */
+@Composable
+fun RideTile(
+    ride: Ride,
+    outlines: RideOutlines,
+) {
+    val initial = if (ride.manual) emptyList() else outlines.cached(ride)
+    val outline by produceState(initial, ride.id, ride.startedAt) {
+        if (value == null) value = outlines.of(ride)
+    }
+    val loaded = outline ?: return
+    if (loaded.isEmpty()) {
+        Icon(
+            RevlogIcons.Rides,
+            contentDescription = null,
+            tint = RevlogTheme.colors.text,
+            modifier = Modifier.size(20.dp),
+        )
+    } else {
+        TrackOutline(loaded, Modifier.size(28.dp))
+    }
 }
