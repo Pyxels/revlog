@@ -8,6 +8,7 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+- "I parked here" now waits for a better GPS fix while you watch the accuracy improve, and saves when you tap Save spot.
 - "I parked here" now asks before replacing the spot you saved, so a stray tap cannot lose it.
 - A tracking start you set with its own odometer now updates the odometer and your service tasks.
 

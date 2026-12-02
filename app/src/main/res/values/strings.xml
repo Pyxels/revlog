@@ -575,7 +575,10 @@
     <string name="parking_title">Parked</string>
     <string name="parking_park_here">I parked here</string>
     <string name="parking_locating">Locating…</string>
-    <string name="parking_locating_text">Waiting for an accurate GPS fix, up to %1$d s.</string>
+    <string name="parking_locating_text">Waiting for a GPS fix…</string>
+    <string name="parking_fix_best">Best fix so far ±%1$d m, still improving. Save when it is good enough.</string>
+    <string name="parking_fix_stopped">Stopped waiting after %1$d min. Best fix ±%2$d m.</string>
+    <string name="parking_save_fix">Save spot</string>
     <string name="parking_open_maps">Open in maps</string>
     <string name="parking_clear">Clear parked spot</string>
     <string name="parking_clear_text">The saved spot is removed.</string>
@@ -593,7 +596,7 @@
     <string name="parking_location_text">Saving where you parked needs precise location while revlog is open. Allow it in the app settings.</string>
     <string name="parking_not_allowed">Precise location is not allowed. Allow it in the app settings.</string>
     <string name="parking_location_off">Location is off. Turn it on and try again.</string>
-    <string name="parking_timed_out">No accurate GPS fix within a minute. Try again under open sky.</string>
+    <string name="parking_timed_out">No GPS fix within %1$d min. Try again under open sky.</string>
     <string name="parking_share">Share parked spot</string>
     <string name="parking_share_text">My %1$s is parked here (since %2$s):\n%3$s\n%4$s</string>
     <string name="parking_share_text_accuracy">My %1$s is parked here (since %2$s, ±%3$d m):\n%4$s\n%5$s</string>

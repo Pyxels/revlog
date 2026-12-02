@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -22,13 +24,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
 import de.revlog.app.data.ParkedSpot
 import de.revlog.app.format.formatDate
 import de.revlog.app.format.formatTimeOfDay
 import de.revlog.app.format.formatWeekday
-import de.revlog.app.parking.FIX_TIMEOUT
+import de.revlog.app.parking.FIX_LISTEN_LIMIT
 import de.revlog.app.parking.ParkedAge
 import de.revlog.app.parking.ShareDay
 import de.revlog.app.parking.formatCoordinates
@@ -57,7 +61,8 @@ private const val AGE_TICK_MILLIS = 60_000L
  * Where the vehicle is parked: without a spot an "I parked here" button; with one a panel with its age, the
  * coordinates, "Open in maps" (a geo: link for another app), "I parked here" to replace it after a confirmation, a
  * share button that hands a message with a maps link to the share sheet and a trash button to clear it. Progress
- * and failures show as a line below, never as a toast.
+ * and failures show as a line below, never as a toast; while locating, the best accuracy so far with cancel and save.
+ * Leaving the overview or the app stops locating.
  */
 @Composable
 fun ParkingSection(
@@ -66,10 +71,15 @@ fun ParkingSection(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.spot.collectAsStateWithLifecycle()
+    // Leaving stops locating; a rotation (the activity recreated) keeps it, as the view model survives
+    val activity = LocalActivity.current
+    val leave = { if (activity?.isChangingConfigurations != true) viewModel.cancelFix() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leave() }
+    DisposableEffect(viewModel) { onDispose { leave() } }
     val loaded = state ?: return
     val context = LocalContext.current
     val gate = rememberLocationGate(R.string.parking_location_text, withNotifications = false)
-    val locating = viewModel.status == ParkingStatus.Locating
+    val locating = (viewModel.status as? ParkingStatus.Locating)?.listening == true
     val parkHere = { gate.withLocation(viewModel::parkHere) }
     val parkLabel = stringResource(if (locating) R.string.parking_locating else R.string.parking_park_here)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,7 +103,12 @@ fun ParkingSection(
                 onClear = { viewModel.confirmClear = true },
             )
         }
-        StatusLine(viewModel.status)
+        val status = viewModel.status
+        if (status is ParkingStatus.Locating) {
+            LocatingControls(status, onCancel = viewModel::cancelFix, onSave = viewModel::saveFix)
+        } else {
+            StatusLine(status)
+        }
     }
     if (viewModel.confirmClear) {
         ConfirmDeleteDialog(
@@ -181,16 +196,59 @@ private fun SpotPanel(
     }
 }
 
+/** The best accuracy so far while locating, with cancel and save (once there is a fix). */
+@Composable
+private fun LocatingControls(
+    status: ParkingStatus.Locating,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val best = status.best
+    val text =
+        when {
+            best == null -> {
+                stringResource(R.string.parking_locating_text)
+            }
+
+            status.listening -> {
+                stringResource(R.string.parking_fix_best, best.accuracyMetres.roundToInt())
+            }
+
+            else -> {
+                stringResource(
+                    R.string.parking_fix_stopped,
+                    FIX_LISTEN_LIMIT.toMinutes(),
+                    best.accuracyMetres.roundToInt(),
+                )
+            }
+        }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(text = text, style = RevlogTheme.typography.bodySmall, color = RevlogTheme.colors.muted)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PanelButton(
+                text = stringResource(R.string.cancel),
+                icon = RevlogIcons.Close,
+                onClick = onCancel,
+                modifier = Modifier.weight(1f),
+            )
+            OutlineButton(
+                text = stringResource(R.string.parking_save_fix),
+                icon = RevlogIcons.Check,
+                onClick = onSave,
+                modifier = Modifier.weight(1f),
+                enabled = best != null,
+            )
+        }
+    }
+}
+
 @Composable
 private fun StatusLine(status: ParkingStatus) {
     val (text, failed) =
         when (status) {
-            ParkingStatus.Idle -> {
+            ParkingStatus.Idle, is ParkingStatus.Locating -> {
                 return
-            }
-
-            ParkingStatus.Locating -> {
-                stringResource(R.string.parking_locating_text, FIX_TIMEOUT.seconds) to false
             }
 
             ParkingStatus.NoMapsApp -> {
@@ -198,13 +256,11 @@ private fun StatusLine(status: ParkingStatus) {
             }
 
             is ParkingStatus.Failed -> {
-                stringResource(
-                    when (status.reason) {
-                        FixFailure.NotAllowed -> R.string.parking_not_allowed
-                        FixFailure.Off -> R.string.parking_location_off
-                        FixFailure.TimedOut -> R.string.parking_timed_out
-                    },
-                ) to true
+                when (status.reason) {
+                    FixFailure.NotAllowed -> stringResource(R.string.parking_not_allowed)
+                    FixFailure.Off -> stringResource(R.string.parking_location_off)
+                    FixFailure.TimedOut -> stringResource(R.string.parking_timed_out, FIX_LISTEN_LIMIT.toMinutes())
+                } to true
             }
         }
     Text(

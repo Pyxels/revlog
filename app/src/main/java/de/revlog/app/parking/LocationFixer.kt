@@ -8,13 +8,13 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
 import android.os.SystemClock
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import java.time.Duration
 import java.time.Instant
-import kotlin.coroutines.resume
 
-/** A fix that is good enough for a parked spot. [at] is when it was taken. */
+/** A location fix with its accuracy. [at] is when it was taken. */
 data class LocationFix(
     val lat: Double,
     val lon: Double,
@@ -22,35 +22,32 @@ data class LocationFix(
     val at: Instant,
 )
 
-/** How asking for one fix ended. */
-sealed interface FixResult {
+/** What watching the location tells. */
+sealed interface FixEvent {
     data class Found(
         val fix: LocationFix,
-    ) : FixResult
+    ) : FixEvent
 
     /** Precise location is not allowed (any more). */
-    data object NotAllowed : FixResult
+    data object NotAllowed : FixEvent
 
     /** Location is switched off, or the device has no GPS. */
-    data object Off : FixResult
-
-    /** No fix within [FIX_ACCURACY_METRES] came within [FIX_TIMEOUT]. */
-    data object TimedOut : FixResult
+    data object Off : FixEvent
 }
 
-/** A fix must be at least this accurate, the limit ride tracks use too. */
-const val FIX_ACCURACY_METRES = 30f
-
-/** How long to wait for an accurate fix. */
-val FIX_TIMEOUT: Duration = Duration.ofSeconds(60)
-
-/** A recent fix the device already has is taken when it is at most this old. */
-private val RECENT_FIX: Duration = Duration.ofSeconds(30)
+/** How long "I parked here" keeps improving its fix at most. */
+val FIX_LISTEN_LIMIT: Duration = Duration.ofMinutes(5)
 
 private const val FIX_INTERVAL_MILLIS = 1_000L
 
+/** The more accurate of the [best] fix so far and a [new] one; the newer one on a tie. */
+fun betterFix(
+    best: LocationFix?,
+    new: LocationFix,
+): LocationFix = if (best == null || new.accuracyMetres <= best.accuracyMetres) new else best
+
 /**
- * One location fix from the platform [LocationManager] (no Google Play Services): GPS, plus the platform's fused
+ * Location fixes from the platform [LocationManager] (no Google Play Services): GPS, plus the platform's fused
  * provider where the device has one. Only while the app is in use; there is no background location.
  */
 class LocationFixer(
@@ -59,65 +56,53 @@ class LocationFixer(
     private val manager = context.getSystemService(LocationManager::class.java)
 
     /**
-     * The first fix within [FIX_ACCURACY_METRES]: a recent one the device already has, else the first fresh one
-     * within [FIX_TIMEOUT]. Cancelling stops listening.
+     * Every fresh fix with an accuracy (none the device had before, which may be from up the road) until collecting
+     * stops. [FixEvent.NotAllowed] or [FixEvent.Off] end it.
      */
-    suspend fun fix(): FixResult {
-        val granted =
-            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!granted) return FixResult.NotAllowed
-        val providers =
-            listOf(LocationManager.GPS_PROVIDER, LocationManager.FUSED_PROVIDER).filter {
-                manager.hasProvider(it) && manager.isProviderEnabled(it)
-            }
-        if (!manager.isLocationEnabled || LocationManager.GPS_PROVIDER !in providers) return FixResult.Off
-        return try {
-            providers
-                .mapNotNull { manager.getLastKnownLocation(it) }
-                .filter { it.isAccurate() && it.age() <= RECENT_FIX }
-                .minByOrNull { it.age() }
-                ?.let { FixResult.Found(it.toFix()) }
-                ?: withTimeoutOrNull(FIX_TIMEOUT.toMillis()) {
-                    listen(providers)?.let { FixResult.Found(it.toFix()) } ?: FixResult.Off
+    fun watch(): Flow<FixEvent> =
+        callbackFlow {
+            val granted =
+                context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+            val providers =
+                listOf(LocationManager.GPS_PROVIDER, LocationManager.FUSED_PROVIDER).filter {
+                    manager.hasProvider(it) && manager.isProviderEnabled(it)
                 }
-                ?: FixResult.TimedOut
-        } catch (_: SecurityException) {
-            FixResult.NotAllowed
-        }
-    }
-
-    /** The first accurate fix, or null once GPS is switched off while waiting. */
-    private suspend fun listen(providers: List<String>): Location? =
-        suspendCancellableCoroutine { continuation ->
+            val failure =
+                when {
+                    !granted -> FixEvent.NotAllowed
+                    !manager.isLocationEnabled || LocationManager.GPS_PROVIDER !in providers -> FixEvent.Off
+                    else -> null
+                }
+            if (failure != null) {
+                trySend(failure)
+                close()
+                return@callbackFlow
+            }
             val listener =
                 object : LocationListener {
                     override fun onLocationChanged(location: Location) {
-                        if (location.isAccurate()) finish(location)
+                        if (location.hasAccuracy()) trySend(FixEvent.Found(location.toFix()))
                     }
 
                     override fun onProviderDisabled(provider: String) {
-                        if (provider == LocationManager.GPS_PROVIDER) finish(null)
-                    }
-
-                    private fun finish(location: Location?) {
-                        if (!continuation.isActive) return
-                        manager.removeUpdates(this)
-                        continuation.resume(location)
+                        if (provider == LocationManager.GPS_PROVIDER) {
+                            trySend(FixEvent.Off)
+                            close()
+                        }
                     }
                 }
-            continuation.invokeOnCancellation { manager.removeUpdates(listener) }
             try {
                 providers.forEach {
                     manager.requestLocationUpdates(it, FIX_INTERVAL_MILLIS, 0f, listener, Looper.getMainLooper())
                 }
-            } catch (e: SecurityException) {
-                manager.removeUpdates(listener)
-                throw e
+            } catch (_: SecurityException) {
+                trySend(FixEvent.NotAllowed)
+                close()
             }
+            awaitClose { manager.removeUpdates(listener) }
         }
 }
-
-private fun Location.isAccurate() = hasAccuracy() && accuracy <= FIX_ACCURACY_METRES
 
 /** Measured on the monotonic clock, so a wrong fix time cannot make an old fix look new. */
 private fun Location.age(): Duration =
