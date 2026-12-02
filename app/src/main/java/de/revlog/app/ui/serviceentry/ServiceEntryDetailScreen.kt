@@ -46,6 +46,7 @@ fun ServiceEntryDetailScreen(
     onEdit: (vehicleId: Long, entryId: Long) -> Unit,
     onDone: () -> Unit,
     onOpenPhoto: (file: String) -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val currentOnDone by rememberUpdatedState(onDone)
@@ -86,6 +87,7 @@ fun ServiceEntryDetailScreen(
                         },
                     )
                 },
+            onOpenSettings = onOpenSettings,
         )
         Column(
             modifier =

@@ -49,6 +49,7 @@ class VehicleActions(
     val onOpenGarage: () -> Unit,
     val onEdit: () -> Unit,
     val onArchive: () -> Unit,
+    val onOpenSettings: () -> Unit,
     val onUpdateReading: () -> Unit,
     val onEditReading: (readingId: Long) -> Unit,
     val onAddService: () -> Unit,
@@ -114,6 +115,7 @@ fun VehicleScaffold(
             onOpenGarage = actions.onOpenGarage,
             onEdit = actions.onEdit,
             onArchive = actions.onArchive,
+            onOpenSettings = actions.onOpenSettings,
         )
         Box(modifier = Modifier.weight(1f)) {
             NavHost(navController = tabController, startDestination = OverviewRoute) {

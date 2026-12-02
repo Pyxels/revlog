@@ -149,7 +149,7 @@ private fun RevlogNavGraph(
                     if (navController.currentDestination?.hasRoute<GarageRoute>() == true) navController.popBackStack()
                 },
                 onAddVehicle = dropUnlessResumed { navController.navigate(AddVehicleRoute) },
-                onOpenSettings = dropUnlessResumed { navController.navigate(SettingsRoute) },
+                onOpenSettings = dropUnlessResumed { navController.openSettings() },
                 onOpenArchive = dropUnlessResumed { navController.navigate(ArchivedVehiclesRoute) },
             )
         }
@@ -180,6 +180,7 @@ private fun RevlogNavGraph(
                 viewModel = appViewModel { ReportViewModel(it, route.id) },
                 onBack = dropUnlessResumed { navController.popBackStack() },
                 onDone = { navController.popBackStack() },
+                onOpenSettings = dropUnlessResumed { navController.openSettings() },
             )
         }
         composable<AboutRoute> {
@@ -270,6 +271,7 @@ private fun RevlogNavGraph(
                 onEdit = { vehicleId, entryId -> onEdit(vehicleId to entryId) },
                 onDone = { navController.popBackStack() },
                 onOpenPhoto = dropUnlessResumedWith { navController.navigate(PhotoViewerRoute(it)) },
+                onOpenSettings = dropUnlessResumed { navController.openSettings() },
             )
         }
         composable<FuelFormRoute> { entry ->
@@ -296,6 +298,7 @@ private fun RevlogNavGraph(
                 onEdit = { vehicleId, entryId -> onEdit(vehicleId to entryId) },
                 onDone = { navController.popBackStack() },
                 onOpenPhoto = dropUnlessResumedWith { navController.navigate(PhotoViewerRoute(it)) },
+                onOpenSettings = dropUnlessResumed { navController.openSettings() },
             )
         }
         composable<ExpenseFormRoute> { entry ->
@@ -336,6 +339,7 @@ private fun RevlogNavGraph(
                 onDuplicate = { vehicleId, entryId -> onDuplicate(vehicleId to entryId) },
                 onDone = { navController.popBackStack() },
                 onOpenPhoto = dropUnlessResumedWith { navController.navigate(PhotoViewerRoute(it)) },
+                onOpenSettings = dropUnlessResumed { navController.openSettings() },
             )
         }
         composable<RideLiveRoute> {
@@ -388,6 +392,7 @@ private fun RevlogNavGraph(
                 onBack = dropUnlessResumed { navController.popBackStack() },
                 onEdit = onEdit,
                 onDone = { navController.popBackStack() },
+                onOpenSettings = dropUnlessResumed { navController.openSettings() },
             )
         }
         composable<ArchivedHistoryRoute> { entry ->
@@ -439,7 +444,7 @@ private fun VehicleDestination(
                 onClose = null,
                 onSelect = {},
                 onAddVehicle = dropUnlessResumed { navController.navigate(AddVehicleRoute) },
-                onOpenSettings = dropUnlessResumed { navController.navigate(SettingsRoute) },
+                onOpenSettings = dropUnlessResumed { navController.openSettings() },
                 onOpenArchive = dropUnlessResumed { navController.navigate(ArchivedVehiclesRoute) },
             )
         }
@@ -459,6 +464,7 @@ private fun VehicleDestination(
                         onOpenGarage = dropUnlessResumed { navController.navigate(GarageRoute) },
                         onEdit = dropUnlessResumed { navController.navigate(EditVehicleRoute(id)) },
                         onArchive = dropUnlessResumed { navController.navigate(ArchiveVehicleRoute(id)) },
+                        onOpenSettings = dropUnlessResumed { navController.openSettings() },
                         onUpdateReading = dropUnlessResumed { navController.navigate(OdometerRoute(id)) },
                         onEditReading = dropUnlessResumedWith { navController.navigate(OdometerRoute(id, it)) },
                         onAddService = dropUnlessResumed { navController.navigate(ServiceEntryFormRoute(id)) },
@@ -508,6 +514,11 @@ private fun <T> dropUnlessResumedWith(block: (T) -> Unit): (T) -> Unit {
 /** The live ride screen, once; it may already be open. */
 private fun NavController.openLive() {
     navigate(RideLiveRoute) { launchSingleTop = true }
+}
+
+/** Settings, once: back to it when it is already open below, otherwise on top of the current screen. */
+private fun NavController.openSettings() {
+    if (!popBackStack<SettingsRoute>(inclusive = false)) navigate(SettingsRoute) { launchSingleTop = true }
 }
 
 /** Back to the vehicle tabs, dropping everything opened on top of them. */

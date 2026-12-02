@@ -23,11 +23,12 @@ import androidx.compose.ui.unit.dp
 import de.revlog.app.R
 import de.revlog.app.ui.components.MenuAction
 import de.revlog.app.ui.components.MoreMenu
+import de.revlog.app.ui.components.settingsAction
 import de.revlog.app.ui.feedback.FeedbackButton
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 
-/** Vehicle header: the name opens the garage, the "more" button the vehicle actions. */
+/** Vehicle header: the name opens the garage, the "more" button the vehicle actions and Settings. */
 @Composable
 fun VehicleHeader(
     name: String,
@@ -35,6 +36,7 @@ fun VehicleHeader(
     onOpenGarage: () -> Unit,
     onEdit: () -> Unit,
     onArchive: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -88,6 +90,7 @@ fun VehicleHeader(
             listOf(
                 MenuAction(RevlogIcons.Edit, stringResource(R.string.vehicle_edit), onEdit),
                 MenuAction(RevlogIcons.Archive, stringResource(R.string.vehicle_archive), onArchive),
+                settingsAction(onOpenSettings),
             ),
         )
         FeedbackButton()
