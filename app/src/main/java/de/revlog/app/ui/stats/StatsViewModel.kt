@@ -9,6 +9,7 @@ import de.revlog.app.costs.FuelCost
 import de.revlog.app.costs.KmReading
 import de.revlog.app.costs.Ownership
 import de.revlog.app.costs.ServiceCost
+import de.revlog.app.costs.TrackingStart
 import de.revlog.app.costs.costOverview
 import de.revlog.app.data.Vehicle
 import de.revlog.app.data.toFillUp
@@ -17,6 +18,7 @@ import de.revlog.app.fuel.FuelStats
 import de.revlog.app.fuel.Segment
 import de.revlog.app.fuel.averageConsumption
 import de.revlog.app.fuel.fuelStats
+import de.revlog.app.fuel.trackedFillUps
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,12 +28,16 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 
-/** Cost and fuel figures of one vehicle. */
+/**
+ * Cost and fuel figures of one vehicle. [fuel] and [fillUps] hold only what counts from the tracking start on;
+ * [dataBeforeStart] tells whether anything was logged before it, so the Stats tab says where the figures start.
+ */
 data class VehicleFigures(
     val vehicle: Vehicle,
     val costs: CostOverview,
     val fuel: FuelStats,
     val fillUps: List<FillUp>,
+    val dataBeforeStart: Boolean = false,
 ) {
     /** The years the stats can show: from the first year with data (or this year) to this year. */
     fun years(today: LocalDate): IntRange {
@@ -65,6 +71,7 @@ fun Vehicle.ownership() =
         startKm = startOdometerKm,
         purchasePriceCents = purchasePriceCents,
         salePriceCents = salePriceCents?.takeIf { archivedAt != null },
+        trackingStart = TrackingStart(trackingStartDate, trackingStartKm),
     )
 
 /** The figures of one vehicle for the overview and the Stats tab; one instance per vehicle (keyed). */
@@ -89,8 +96,10 @@ class StatsViewModel(
                     readings = readings.map { KmReading(it.id, it.date, it.km) },
                     ownership = vehicle.ownership(),
                 )
-            val all = fillUps.map { it.toFillUp() }
-            VehicleFigures(vehicle, costs, fuelStats(all), all)
+            val start = vehicle.trackingStartDate
+            val tracked = trackedFillUps(fillUps.map { it.toFillUp() }, start)
+            val dates = expenses.map { it.date } + readings.map { it.date }
+            VehicleFigures(vehicle, costs, fuelStats(tracked), tracked, dates.any { it < start })
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val selectedYear = MutableStateFlow<Int?>(null)

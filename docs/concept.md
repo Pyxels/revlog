@@ -12,7 +12,8 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 ## Features (v1)
 
 ### Vehicles
-- Name, type (motorcycle, car), make/model, year, plate, VIN, purchase date and price, starting odometer, optional photo.
+- Name, type (motorcycle, car), make/model, year, plate, VIN, purchase date and price, starting odometer, optional photo, optional front and rear tyre size (free text, "120/70 ZR17"), shown on the garage card.
+- **Tracking start**: the date and odometer from which revlog tracks the vehicle (default: the day it is added, at the starting odometer). Cost per km and consumption figures count from there; totals and total cost of ownership count everything. Earlier entries can still be added and stay in the timeline. An odometer below the starting odometer warns, like any reading.
 - The photo (camera or picker, one per vehicle) shows as a thumbnail on the garage card; the vehicle form sets, replaces or removes it. It is stored and exported like attachments.
 - Both vehicles are assumed to be petrol/diesel. EVs are out of scope.
 - A sold or replaced vehicle is archived, not deleted: it leaves the garage and stops all reminders, keeps its full history, stays in exports, and can be viewed or restored from the archived vehicles in the garage. Optional sale date and price.
@@ -38,13 +39,13 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 ### Fuel log
 - Fill-up: date, odometer, litres, total price, full tank yes/no, optional station and note.
 - Consumption is computed full-to-full, so partial fill-ups are handled correctly. A "missed a fill-up" flag excludes a gap from the stats.
-- Stats tab: average and last consumption and the average price per litre per year, plus a consumption chart. A fill-up's detail shows its price per litre.
+- Stats tab: average and last consumption and the average price per litre per year, plus a consumption chart. These count only fill-ups from the tracking start, so the stretch across it is left out; a fill-up's own consumption (timeline, detail) still shows. A fill-up's detail shows its price per litre.
 
 ### Costs
 - Standalone expenses for everything that is not a service or a fill-up: date, category (insurance, tax, parts, gear, parking, other), amount and an optional note. Expenses carry no odometer reading.
 - Service and fuel costs flow into the totals automatically.
 - Recurring costs (insurance, tax) are entered by hand. Any expense can be duplicated with a new date in one tap; there is no automatic recurrence.
-- Overview per vehicle: totals by year and category, cost per km, total cost of ownership. The dashboard shows all costs per km over the whole distance logged.
+- Overview per vehicle: totals by year and category, cost per km, total cost of ownership. Cost per km = costs dated from the tracking start over the distance from its odometer to the current one (per year likewise, none for a year before it); the dashboard shows it over all years.
 - Total cost of ownership = purchase price + all costs - sale price; the sale price counts only for an archived vehicle, and without a purchase price the total is all costs. An archived vehicle's history shows its total cost of ownership above its entries.
 
 ### Rides
@@ -90,14 +91,14 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 
 ## Screens
 
-The app opens directly on the dashboard of the vehicle used last; with an empty garage it opens on the garage. Tapping the vehicle name in the header opens the vehicle switcher (the garage): a card per vehicle with odometer and most urgent reminder, plus adding a vehicle and settings.
+The app opens directly on the dashboard of the vehicle used last; with an empty garage it opens on the garage. Tapping the vehicle name in the header opens the vehicle switcher (the garage): a card per vehicle with odometer, tyre sizes and most urgent reminder, plus adding a vehicle and settings.
 
 Each vehicle has five bottom tabs:
 
 1. **Overview**: the dashboard. Odometer with quick update, due and upcoming tasks, key figures, quick actions (add fuel, add service, add expense, start ride).
 2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride). Manual odometer readings appear under "all" only and open for edit or delete.
 3. **Service**: task list with status and intervals, most urgent first.
-4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category. Below the year, the total cost of ownership over all years.
+4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (from the tracking start), and two simple charts: consumption per fill-up with the average marked, and costs by category. When entries exist before the tracking start, a note under the consumption chart says where the figures start, in that year and the years before. Below the year, the total cost of ownership over all years (with the tracking start when entries exist before it).
 5. **Rides**: ride list by month with the distance per month, ride detail with track and stats, live recording screen; "add ride" records one or enters one by hand.
 
 **Settings** (reminder notifications on or off and a link to their system settings, whether battery optimization applies to rides, with a way to turn it off, export, import, feedback mode and its reports, About with the version and what's new) is reached from the vehicle switcher and as the last item of every "more" menu outside Settings itself (back returns to where it was opened); the **archived vehicles** are reached from the vehicle switcher.
@@ -127,7 +128,7 @@ Each vehicle has five bottom tabs:
 
 | Entity | Key fields |
 | --- | --- |
-| `Vehicle` | name, type, make, model, year, plate, vin, purchaseDate, purchasePrice?, startOdometer, archivedAt?, saleDate?, salePrice?, photo? |
+| `Vehicle` | name, type, make, model, year, plate, vin, purchaseDate, purchasePrice?, startOdometer, archivedAt?, saleDate?, salePrice?, photo?, tyreFront?, tyreRear?, trackingStartDate, trackingStartKm |
 | `OdometerReading` | vehicle, date, km, source (manual, fuel, service, ride) |
 | `ServiceTask` | vehicle, name, intervalKm?, intervalMonths?, warnKm?, warnDays?, notes |
 | `ServiceEntry` | vehicle, reading (its date and km), cost?, diy, workshop?, notes, tasks (n:m to `ServiceTask`) |

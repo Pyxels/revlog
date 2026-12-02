@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.revlog.app.R
 import de.revlog.app.data.VehicleType
+import de.revlog.app.export.MAX_TYRE_SIZE_LENGTH
+import de.revlog.app.format.formatKm
 import de.revlog.app.ui.components.ChoiceField
 import de.revlog.app.ui.components.DateWell
 import de.revlog.app.ui.components.FieldNote
@@ -36,7 +39,10 @@ import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.vehicle.vehicleFormSubtitle
 import de.revlog.app.ui.vehicle.vehicleTypeLabel
 
-/** Add or edit a vehicle. Optional VIN, purchase date and purchase price start collapsed. */
+/**
+ * Add or edit a vehicle. Optional VIN, purchase date, purchase price, photo, tyre sizes and the tracking start
+ * start collapsed.
+ */
 @Composable
 fun VehicleFormScreen(
     viewModel: VehicleFormViewModel,
@@ -64,7 +70,10 @@ fun VehicleFormScreen(
         },
         action = {
             PrimaryButton(
-                text = stringResource(R.string.form_save),
+                text =
+                    stringResource(
+                        if (viewModel.trackingKmBelowStart) R.string.form_save_anyway else R.string.form_save,
+                    ),
                 icon = RevlogIcons.Check,
                 onClick = { viewModel.save()?.let { focus.getValue(it).requestFocus() } },
             )
@@ -174,6 +183,36 @@ fun VehicleFormScreen(
             }
         }
         if (viewModel.showPhoto) PhotoField(viewModel.photo)
+        if (viewModel.showTyres) TyreFields(viewModel.tyreFront, viewModel.tyreRear)
+        if (viewModel.showTracking) {
+            // When tracking in revlog started; an empty odometer is the starting odometer
+            DateWell(
+                label = stringResource(R.string.vehicle_tracking_date),
+                date = viewModel.trackingDate,
+                today = viewModel.today,
+                pickerOpen = viewModel.trackingPickerOpen,
+                onOpenPicker = { viewModel.trackingPickerOpen = it },
+                onPick = { viewModel.trackingDate = it },
+            )
+            val start =
+                viewModel.startOdometer.text
+                    .toString()
+                    .toIntOrNull()
+            TextWell(
+                label = stringResource(R.string.vehicle_tracking_km),
+                state = viewModel.trackingKm,
+                input = WellInput.Digits,
+                maxLength = 7,
+                unit = stringResource(R.string.unit_km),
+                note =
+                    if (viewModel.trackingKmBelowStart && start != null) {
+                        FieldNote.Warning(stringResource(R.string.odometer_warning_below_start, formatKm(start)))
+                    } else {
+                        FieldNote.Hint(stringResource(R.string.vehicle_tracking_hint))
+                    },
+                focusRequester = focus.getValue(VehicleField.TrackingKm),
+            )
+        }
         // The optional fields still collapsed, two buttons per row
         val collapsed =
             listOfNotNull(
@@ -182,6 +221,8 @@ fun VehicleFormScreen(
                 (R.string.vehicle_purchase_price to { viewModel.showPurchasePrice = true })
                     .takeIf { !viewModel.showPurchasePrice },
                 (R.string.vehicle_photo to { viewModel.showPhoto = true }).takeIf { !viewModel.showPhoto },
+                (R.string.vehicle_tyres to { viewModel.showTyres = true }).takeIf { !viewModel.showTyres },
+                (R.string.vehicle_tracking to { viewModel.showTracking = true }).takeIf { !viewModel.showTracking },
             )
         collapsed.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -207,6 +248,36 @@ fun VehicleFormScreen(
                 },
             )
         }
+    }
+}
+
+/** Front and rear tyre size side by side, free text; the front is focused when the fields open empty. */
+@Composable
+private fun TyreFields(
+    front: TextFieldState,
+    rear: TextFieldState,
+) {
+    val frontFocus = remember { FocusRequester() }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextWell(
+            label = stringResource(R.string.vehicle_tyre_front),
+            state = front,
+            modifier = Modifier.weight(1f),
+            input = WellInput.Code,
+            maxLength = MAX_TYRE_SIZE_LENGTH,
+            note = FieldNote.Hint(stringResource(R.string.vehicle_tyre_hint)),
+            focusRequester = frontFocus,
+        )
+        TextWell(
+            label = stringResource(R.string.vehicle_tyre_rear),
+            state = rear,
+            modifier = Modifier.weight(1f),
+            input = WellInput.Code,
+            maxLength = MAX_TYRE_SIZE_LENGTH,
+        )
+    }
+    LaunchedEffect(Unit) {
+        if (front.text.isEmpty() && rear.text.isEmpty()) frontFocus.requestFocus()
     }
 }
 

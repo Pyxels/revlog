@@ -37,6 +37,17 @@
     <string name="vehicle_start_odometer">Starting odometer</string>
     <string name="vehicle_start_odometer_hint">The reading when you got the vehicle or started tracking it</string>
     <string name="vehicle_start_odometer_error">Enter the starting odometer</string>
+    <string name="vehicle_tyres">Tyre sizes</string>
+    <string name="vehicle_tyre_front">Front tyre</string>
+    <string name="vehicle_tyre_rear">Rear tyre</string>
+    <string name="vehicle_tyre_hint">As on the tyre, like 120/70 ZR17</string>
+    <string name="vehicle_tyres_one">Tyres %1$s</string>
+    <string name="vehicle_tyres_both">Tyres %1$s front · %2$s rear</string>
+    <string name="vehicle_tyres_rear_only">Tyres %1$s rear</string>
+    <string name="vehicle_tracking">Tracking start</string>
+    <string name="vehicle_tracking_date">Tracking since</string>
+    <string name="vehicle_tracking_km">Odometer at tracking start</string>
+    <string name="vehicle_tracking_hint">Cost per km and consumption count from here. Empty for the starting odometer.</string>
 
     <string name="odometer_title">Odometer</string>
     <string name="odometer_description">%1$s kilometres</string>
@@ -411,6 +422,10 @@
     <string name="stats_ownership_sale">Sale price</string>
     <string name="stats_ownership_total">Total cost of ownership</string>
     <string name="stats_ownership_cost_per_km">Cost per km</string>
+    <string name="stats_ownership_tracking">Tracking since</string>
+    <string name="stats_ownership_tracking_value">%1$s · %2$s km</string>
+    <string name="stats_tracking_from">Cost per km and consumption count from the tracking start, %1$s.</string>
+    <string name="stats_tracking_later">Tracking starts %1$s. Cost per km and consumption count from then.</string>
     <string name="stats_ownership_note">Add the purchase price under edit vehicle to include it.</string>
     <string name="stats_ownership_note_archived">Without a purchase price the sale price is left out. Restore the vehicle and add it under edit vehicle to include both.</string>
     <string name="money_eur_negative">−%1$s EUR</string>

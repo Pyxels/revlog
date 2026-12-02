@@ -52,6 +52,16 @@ val FillUpOrder: Comparator<FillUp> = compareBy({ it.date }, { it.km }, { it.id 
 fun fuelStats(fillUps: List<FillUp>): FuelStats = FuelStats(fuelSegments(fillUps))
 
 /**
+ * The fill-ups that count toward averages and charts: those dated on or after the tracking start [since]. The first
+ * full tank from then on opens the first segment, so a stretch opened before the start never counts, even if it
+ * closes after it. Each fill-up's own consumption (timeline, detail) still uses all fill-ups.
+ */
+fun trackedFillUps(
+    fillUps: List<FillUp>,
+    since: LocalDate,
+): List<FillUp> = fillUps.filter { it.date >= since }
+
+/**
  * The valid full-to-full segments of [fillUps] (any order), oldest first. Fill-ups before the first full tank are
  * ignored, since the tank level there is unknown. A segment is left out when a fill-up after its opening one
  * (including the closing one) has [FillUp.missedPrevious] set, or when its distance or litres are not positive.

@@ -29,3 +29,16 @@ fun pickCurrentVehicle(
     active: List<Vehicle>,
     lastVehicleId: Long?,
 ): Vehicle? = active.firstOrNull { it.id == lastVehicleId } ?: active.firstOrNull()
+
+/** "Tyres 120/70 ZR17 · 180/55 ZR17" (front, rear), one size when both are the same; null without any. */
+@Composable
+fun vehicleTyres(vehicle: Vehicle): String? {
+    val front = vehicle.tyreFront
+    val rear = vehicle.tyreRear
+    return when {
+        front == null && rear == null -> null
+        front == rear || rear == null -> stringResource(R.string.vehicle_tyres_one, front ?: rear.orEmpty())
+        front == null -> stringResource(R.string.vehicle_tyres_rear_only, rear)
+        else -> stringResource(R.string.vehicle_tyres_both, front, rear)
+    }
+}

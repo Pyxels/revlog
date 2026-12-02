@@ -21,7 +21,7 @@ import androidx.room.TypeConverters
         Ride::class,
         TrackPoint::class,
     ],
-    version = 7,
+    version = 8,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = StarterTasksMigration::class),
         // Adds task_reminder; empty, so the first check seeds every task silently
@@ -61,6 +61,7 @@ abstract class RevlogDatabase : RoomDatabase() {
             Room
                 .databaseBuilder(context, RevlogDatabase::class.java, "revlog.db")
                 .addAutoMigrationSpec(StarterTasksMigration(context::getString))
+                .addMigrations(TrackingStartMigration())
                 .build()
     }
 }

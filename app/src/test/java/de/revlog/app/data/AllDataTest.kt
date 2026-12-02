@@ -3,23 +3,32 @@ package de.revlog.app.data
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 
 class AllDataTest {
     private val at = Instant.parse("2026-12-01T09:30:00Z")
+
+    private fun vehicle(
+        id: Long,
+        name: String,
+        photoFile: String?,
+    ) = Vehicle(
+        id = id,
+        name = name,
+        type = VehicleType.Motorcycle,
+        startOdometerKm = 0,
+        photoFile = photoFile,
+        trackingStartDate = LocalDate.parse("2026-01-01"),
+        trackingStartKm = 0,
+    )
 
     private val data =
         AllData(
             vehicles =
                 listOf(
-                    Vehicle(
-                        id = 1,
-                        name = "Tracer",
-                        type = VehicleType.Motorcycle,
-                        startOdometerKm = 0,
-                        photoFile = "p1.jpg",
-                    ),
-                    Vehicle(id = 2, name = "Golf", type = VehicleType.Car, startOdometerKm = 0, photoFile = "p2.jpg"),
-                    Vehicle(id = 3, name = "Vespa", type = VehicleType.Motorcycle, startOdometerKm = 0),
+                    vehicle(1, "Tracer", "p1.jpg"),
+                    vehicle(2, "Golf", "p2.jpg"),
+                    vehicle(3, "Vespa", null),
                 ),
             odometerReadings = emptyList(),
             serviceTasks = emptyList(),
