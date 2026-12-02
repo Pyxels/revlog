@@ -168,7 +168,11 @@ fun smoothElevations(segment: List<GpsPoint>): List<Double?> {
     return segment.indices.map { i -> around(segment, i, ELEVATION_MEAN_HALF_WINDOW, medians)?.average() }
 }
 
-/** The known [values] of the points of [segment] within [half] of point [i]'s time; null when there are none. */
+/**
+ * The known [values] of the points of [segment] within [half] of point [i]'s time; null when there are none. Also
+ * capped at twice the points one fix per second gives on either side, so fixes with repeated times cannot make the
+ * windows grow with the whole segment.
+ */
 private fun around(
     segment: List<GpsPoint>,
     i: Int,
@@ -178,10 +182,11 @@ private fun around(
     val time = segment[i].time
     val from = time.minus(half)
     val to = time.plus(half)
+    val maxSteps = 2 * half.seconds.toInt()
     var first = i
-    while (first > 0 && segment[first - 1].time >= from) first--
+    while (first > 0 && i - first < maxSteps && segment[first - 1].time >= from) first--
     var last = i
-    while (last < segment.lastIndex && segment[last + 1].time <= to) last++
+    while (last < segment.lastIndex && last - i < maxSteps && segment[last + 1].time <= to) last++
     return (first..last).mapNotNull { values[it] }.takeIf { it.isNotEmpty() }
 }
 

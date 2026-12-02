@@ -55,7 +55,10 @@ data class RecoveredRecording(
     val track: Track,
     /** When it was stopped; null while it was still running when the log ended. */
     val stoppedAt: Instant?,
-    /** The highest segment index in the log, -1 without fixes; a resumed recording continues above it. */
+    /**
+     * The highest segment index in the log, of fixes and auto-pause lines, -1 without either; a resumed recording
+     * continues above it, so an auto-pause line whose fix was cut off never pairs with a later segment.
+     */
     val lastSegment: Int = -1,
     /** The indices in [track] of the segments that began after an auto-pause. */
     val afterAutoPause: Set<Int> = emptySet(),
@@ -99,7 +102,7 @@ fun parseRecording(lines: Sequence<String>): RecoveredRecording? {
         startedAt,
         segments.values.toList(),
         stoppedAt,
-        segments.keys.lastOrNull() ?: -1,
+        maxOf(segments.keys.lastOrNull() ?: -1, autoPaused.maxOrNull() ?: -1),
         segments.keys
             .withIndex()
             .filter { it.value in autoPaused }

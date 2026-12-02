@@ -106,6 +106,27 @@ class RideRecorderTest {
     }
 
     @Test
+    fun `an auto-pause line whose fix was cut off never marks a later segment`() {
+        val dir = temp.newFolder()
+        val first = recorder(dir)
+        first.start(1)
+        first.feed(0L..2)
+        // The process dies right after the auto-pause line of segment 1, before its fix
+        File(dir, "ride.log").appendText("a,1,e\n")
+        val second = recorder(dir)
+        second.restore()
+        second.resume()
+        second.feed(30L..32)
+        second.pause()
+        assertTrue(logOf(dir).last().startsWith("p,2,"))
+        val third = recorder(dir)
+        third.restore()
+        assertEquals(listOf(3, 3), third.rawTrack().map { it.size })
+        assertEquals(emptySet<Int>(), third.segmentsAfterAutoPause())
+        assertEquals(40.0, third.state.value!!.distanceMetres, 0.5)
+    }
+
+    @Test
     fun `a manual pause during an auto-pause makes the gap a manual one`() {
         val dir = temp.newFolder()
         val recorder = recorder(dir)
