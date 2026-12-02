@@ -19,6 +19,19 @@ fun ConfirmDeleteDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    ConfirmDialog(title, text, stringResource(R.string.delete), onConfirm, onDismiss, modifier)
+}
+
+/** Asks before something saved is lost, e.g. replaced; [confirmLabel] names what confirming does. */
+@Composable
+fun ConfirmDialog(
+    title: String,
+    text: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier,
@@ -30,7 +43,7 @@ fun ConfirmDeleteDialog(
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(
-                    stringResource(R.string.delete).uppercase(),
+                    confirmLabel.uppercase(),
                     style = RevlogTheme.typography.button,
                     color = RevlogTheme.colors.overdue,
                 )

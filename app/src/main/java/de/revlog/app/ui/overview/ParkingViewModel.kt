@@ -54,6 +54,9 @@ class ParkingViewModel(
 
     var confirmClear by mutableStateOf(false)
 
+    /** "I parked here" with a spot saved asks before replacing it. */
+    var confirmReplace by mutableStateOf(false)
+
     private var fix: Job? = null
 
     /** Takes one fix and saves it as the spot; needs precise location, which the caller has checked. */

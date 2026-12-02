@@ -66,7 +66,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 
 ### Parked spot
 - One spot per vehicle, where it was parked last: position, accuracy and time of the fix. Every save replaces it.
-- Saved by finishing a ride ("Save as parked here": its last accurate fix) or with "I parked here" on the overview, which takes one fix from the platform `LocationManager` (within 30 m, waiting up to a minute). Precise location only while in use, asked and refused as for rides. Progress and failures show in place, no toasts.
+- Saved by finishing a ride ("Save as parked here": its last accurate fix) or with "I parked here" on the overview (with a spot saved, after a confirmation), which takes one fix from the platform `LocationManager` (within 30 m, waiting up to a minute). Precise location only while in use, asked and refused as for rides. Progress and failures show in place, no toasts.
 - The overview shows its age ("2 h ago"), the coordinates with their accuracy, "Open in maps" (hands a `geo:` link to another app; says so in place when none takes it), a share button and a trash button that clears it after a confirmation.
 - Share hands a message to the system share sheet: "My <vehicle> is parked here (since 14:32)", the day added when not from today (weekday within a week, else the date with its year), the accuracy added when worse than 15 m, then a Google Maps link anyone can tap and the coordinates. The app itself opens no link.
 - Archiving the vehicle clears it. It is in the export.

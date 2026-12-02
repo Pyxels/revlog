@@ -37,6 +37,7 @@ import de.revlog.app.parking.shareAccuracy
 import de.revlog.app.parking.shareDay
 import de.revlog.app.parking.shareMapsLink
 import de.revlog.app.ui.components.ConfirmDeleteDialog
+import de.revlog.app.ui.components.ConfirmDialog
 import de.revlog.app.ui.components.OutlineButton
 import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.components.PanelButton
@@ -54,9 +55,9 @@ private const val AGE_TICK_MILLIS = 60_000L
 
 /**
  * Where the vehicle is parked: without a spot an "I parked here" button; with one a panel with its age, the
- * coordinates, "Open in maps" (a geo: link for another app), "I parked here" to replace it, a share button that
- * hands a message with a maps link to the share sheet and a trash button to clear it. Progress and failures show
- * as a line below, never as a toast.
+ * coordinates, "Open in maps" (a geo: link for another app), "I parked here" to replace it after a confirmation, a
+ * share button that hands a message with a maps link to the share sheet and a trash button to clear it. Progress
+ * and failures show as a line below, never as a toast.
  */
 @Composable
 fun ParkingSection(
@@ -87,7 +88,7 @@ fun ParkingSection(
                 parkLabel = parkLabel,
                 locating = locating,
                 onOpenMaps = { if (!context.openInMaps(spot, vehicleName)) viewModel.noMapsApp() },
-                onParkHere = parkHere,
+                onParkHere = { viewModel.confirmReplace = true },
                 onShare = { context.shareSpot(spot, vehicleName) },
                 onClear = { viewModel.confirmClear = true },
             )
@@ -100,6 +101,18 @@ fun ParkingSection(
             text = stringResource(R.string.parking_clear_text),
             onConfirm = viewModel::clear,
             onDismiss = { viewModel.confirmClear = false },
+        )
+    }
+    if (viewModel.confirmReplace) {
+        ConfirmDialog(
+            title = stringResource(R.string.parking_replace),
+            text = stringResource(R.string.parking_replace_text),
+            confirmLabel = stringResource(R.string.parking_replace_confirm),
+            onConfirm = {
+                viewModel.confirmReplace = false
+                parkHere()
+            },
+            onDismiss = { viewModel.confirmReplace = false },
         )
     }
 }

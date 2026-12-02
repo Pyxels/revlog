@@ -579,6 +579,9 @@
     <string name="parking_open_maps">Open in maps</string>
     <string name="parking_clear">Clear parked spot</string>
     <string name="parking_clear_text">The saved spot is removed.</string>
+    <string name="parking_replace">Replace parked spot</string>
+    <string name="parking_replace_text">The saved spot is replaced with where you are now.</string>
+    <string name="parking_replace_confirm">Replace</string>
     <string name="parking_just_now">Just now</string>
     <string name="parking_minutes_ago">%1$d min ago</string>
     <string name="parking_hours_ago">%1$d h ago</string>
