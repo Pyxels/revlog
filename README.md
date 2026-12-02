@@ -86,3 +86,7 @@ Colours, type and shapes come from the theme tokens in `ui/theme`; screens never
 Commits follow Conventional Commits with a scope (`feat(fuel): ...`). release-please reads them on every push to `master` and keeps a release PR open with the next version and the changelog. Merging that PR tags the release, and CI builds the signed release APK and attaches it to the GitHub release.
 
 `WHATS-NEW.md` holds the notes the app shows after an update, in the user's words: every change a user sees or does adds one line (`- ` and one sentence) under `## Unreleased`. The release PR gets the version's section from those lines by itself (`.github/whats-new-release.sh`, also `just whats-new-release <version>`), and the GitHub release's text is that section. `just test` checks the file's format and that `version.txt` has a section. The commit-msg hook refuses a `feat` or `fix` commit that changes `app/src/main` without touching `WHATS-NEW.md`; put `[no-whats-new]` in the message when nothing changes for a user.
+
+## License
+
+revlog is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE).
