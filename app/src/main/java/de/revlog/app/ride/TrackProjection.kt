@@ -2,6 +2,7 @@ package de.revlog.app.ride
 
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.min
 import kotlin.math.pow
@@ -80,3 +81,27 @@ fun scaleBar(
     val metres = listOf(5.0, 2.0, 1.0).map { it * power }.first { it <= maxMetres }
     return ScaleBar(metres, (metres / metresPerUnit).toFloat())
 }
+
+/**
+ * The shape of [track] for a small preview: projected into a unit square like [projectTrack] (north up,
+ * aspect-correct, centred), each segment thinned to points at least [minStep] apart, its ends kept. Null for a
+ * track without points.
+ */
+fun trackOutline(
+    track: Track,
+    minStep: Float = 0.02f,
+): List<FloatArray>? =
+    projectTrack(track, 1f, 1f, 0f)?.segments?.map { xy ->
+        val kept = ArrayList<Float>(xy.size)
+        val last = xy.size - 2
+        for (i in 0..last step 2) {
+            val keep =
+                kept.isEmpty() || i == last ||
+                    hypot(xy[i] - kept[kept.size - 2], xy[i + 1] - kept[kept.size - 1]) >= minStep
+            if (keep) {
+                kept += xy[i]
+                kept += xy[i + 1]
+            }
+        }
+        kept.toFloatArray()
+    }
