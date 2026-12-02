@@ -48,7 +48,6 @@ fun ReportScreen(
     viewModel: ReportViewModel,
     onBack: () -> Unit,
     onDone: () -> Unit,
-    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val report by viewModel.report.collectAsStateWithLifecycle()
@@ -74,7 +73,8 @@ fun ReportScreen(
                         confirmDelete = true
                     },
                 ),
-            onOpenSettings = onOpenSettings,
+            // A Settings sub-page itself, so its menu has no Settings entry
+            onOpenSettings = null,
         )
         if (current == null) return@Column
         Column(
