@@ -103,6 +103,9 @@ class MapCamera {
     var centreY by mutableFloatStateOf(0f)
         private set
     var selectedRideId by mutableStateOf<Long?>(null)
+
+    /** The rides the last tap hit, newest first: the selection steps through them on taps at the same spot. */
+    var hitRideIds by mutableStateOf<List<Long>>(emptyList())
     private var bounds = MetreBounds(0f, 0f, 0f, 0f)
     private var width = 0f
     private var height = 0f
@@ -113,6 +116,7 @@ class MapCamera {
     fun reset() {
         scale = 0f
         selectedRideId = null
+        hitRideIds = emptyList()
     }
 
     /**

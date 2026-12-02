@@ -57,7 +57,8 @@ import de.revlog.app.format.formatRideKmWhole
 import de.revlog.app.format.formatWhole
 import de.revlog.app.ride.RideMap
 import de.revlog.app.ride.mapLevel
-import de.revlog.app.ride.rideHit
+import de.revlog.app.ride.nextHitRide
+import de.revlog.app.ride.ridesHit
 import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.components.PeriodSwitcher
 import de.revlog.app.ui.components.Placeholder
@@ -209,8 +210,8 @@ private fun totalDurationText(seconds: Long): String {
 
 /**
  * The tracks of [map] on a blank canvas, north up, fitted on open: each a thin accent line at low alpha, added up so
- * roads ridden often glow brighter. Pinch zooms, a drag pans (both bounded); a tap selects the ride whose line is
- * nearest within [HitTolerance], drawn at full strength on top of the dimmed others with a chip that opens it; a tap elsewhere clears it.
+ * roads ridden often glow brighter. Pinch zooms, a drag pans (both bounded); a tap selects the newest ride whose line passes
+ * within [HitTolerance], and a tap there again the next one, drawn at full strength on top of the dimmed others with a chip that opens it; a tap elsewhere clears it.
  */
 @Composable
 private fun RideMapCanvas(
@@ -257,8 +258,11 @@ private fun RideMapCanvas(
                     detectTapGestures { at ->
                         if (camera.scale <= 0f) return@detectTapGestures
                         val point = camera.toMap(at)
-                        val hit = rideHit(map.rides, point.x, point.y, HitTolerance.toPx() / camera.scale)
-                        camera.selectedRideId = map.rides.getOrNull(hit)?.rideId
+                        val hit =
+                            ridesHit(map.rides, point.x, point.y, HitTolerance.toPx() / camera.scale)
+                                .map { map.rides[it].rideId }
+                        camera.selectedRideId = nextHitRide(hit, camera.selectedRideId)
+                        camera.hitRideIds = hit
                     }
                 }
                 // Its own layer, so the added-up lines blend with the ground drawn inside it, not with the screen
@@ -321,8 +325,12 @@ private fun RideMapCanvas(
         )
         val row = map.rides.getOrNull(selected)?.let { rides[it.rideId] }
         if (row != null) {
+            // Of several rides on the tapped road: which one this is, so a tap there again steps to the next
+            val hits = camera.hitRideIds.filter { id -> map.rides.any { it.rideId == id } }
+            val position = hits.indexOf(row.ride.id).takeIf { hits.size > 1 && it >= 0 }
             SelectedRideChip(
                 row = row,
+                position = position?.let { it + 1 to hits.size },
                 onOpen = { onOpenRide(row) },
                 modifier = Modifier.align(Alignment.TopStart).padding(start = 44.dp, top = 8.dp, end = 8.dp),
             )
@@ -334,6 +342,7 @@ private fun RideMapCanvas(
 @Composable
 private fun SelectedRideChip(
     row: MapRideRow,
+    position: Pair<Int, Int>?,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -365,6 +374,14 @@ private fun SelectedRideChip(
                     formatDate(ride.date),
                     stringResource(R.string.km_value, formatRideKmWhole(ride.distanceMetres.toDouble())),
                 ),
+                style = RevlogTheme.typography.bodySmall,
+                color = RevlogTheme.colors.muted,
+                maxLines = 1,
+            )
+        }
+        if (position != null) {
+            Text(
+                stringResource(R.string.rides_map_hit_position, position.first, position.second),
                 style = RevlogTheme.typography.bodySmall,
                 color = RevlogTheme.colors.muted,
                 maxLines = 1,

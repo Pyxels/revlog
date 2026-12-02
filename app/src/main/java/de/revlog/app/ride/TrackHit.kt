@@ -97,46 +97,65 @@ fun trackHit(
 }
 
 /**
- * The index in [rides] of the ride whose line passes nearest to [x], [y] (map metres), at most [tolerance] away; -1
- * when none does. Measured to the lines between the stored points (level 0), a lone point to itself; a ride's box
- * rules it out cheaply. Of equally near rides (the same road ridden twice) the first in the list wins.
+ * The indices in [rides] of every ride whose line passes at most [tolerance] from [x], [y] (map metres), in list
+ * order; empty when none does. Measured to the lines between the stored points (level 0), a lone point to itself; a
+ * ride's box rules it out cheaply.
  */
-fun rideHit(
+fun ridesHit(
     rides: List<MapRide>,
     x: Float,
     y: Float,
     tolerance: Float,
-): Int {
-    var best = -1
-    var bestDistance = tolerance.toDouble()
+): List<Int> {
     val px = x.toDouble()
     val py = y.toDouble()
-    rides.forEachIndexed { index, ride ->
+    val limit = tolerance.toDouble()
+    return rides.indices.filter { index ->
+        val ride = rides[index]
         val box = ride.bounds
         val outside =
-            px < box.left - bestDistance || px > box.right + bestDistance ||
-                py < box.top - bestDistance || py > box.bottom + bestDistance
-        if (outside) return@forEachIndexed
-        ride.levels.first().forEach { xy ->
-            val count = xy.size / 2
-            for (i in 0 until count) {
-                val ax = xy[2 * i].toDouble()
-                val ay = xy[2 * i + 1].toDouble()
-                val d =
-                    if (count == 1) {
-                        distanceToSegment(px, py, ax, ay, ax, ay)
-                    } else if (i + 1 < count) {
-                        distanceToSegment(px, py, ax, ay, xy[2 * i + 2].toDouble(), xy[2 * i + 3].toDouble())
-                    } else {
-                        continue
-                    }
-                // Strictly nearer, so the first of equally near rides keeps the hit
-                if (d < bestDistance || (best < 0 && d <= bestDistance)) {
-                    best = index
-                    bestDistance = d
-                }
-            }
-        }
+            px < box.left - limit || px > box.right + limit || py < box.top - limit || py > box.bottom + limit
+        !outside && ride.levels.first().any { xy -> passesWithin(xy, px, py, limit) }
     }
-    return best
+}
+
+private fun passesWithin(
+    xy: FloatArray,
+    px: Double,
+    py: Double,
+    limit: Double,
+): Boolean {
+    val count = xy.size / 2
+    if (count == 1) {
+        val ax = xy[0].toDouble()
+        val ay = xy[1].toDouble()
+        return distanceToSegment(px, py, ax, ay, ax, ay) <= limit
+    }
+    for (i in 0 until count - 1) {
+        val d =
+            distanceToSegment(
+                px,
+                py,
+                xy[2 * i].toDouble(),
+                xy[2 * i + 1].toDouble(),
+                xy[2 * i + 2].toDouble(),
+                xy[2 * i + 3].toDouble(),
+            )
+        if (d <= limit) return true
+    }
+    return false
+}
+
+/**
+ * The ride a tap selects among the rides it [hit] (ids, in map order: newest first): the one after [current] when
+ * that is among them, wrapping around, so tapping the same road again steps through every ride on it; else the first.
+ * Null when the tap hit nothing.
+ */
+fun nextHitRide(
+    hit: List<Long>,
+    current: Long?,
+): Long? {
+    if (hit.isEmpty()) return null
+    val at = hit.indexOf(current)
+    return if (at < 0) hit.first() else hit[(at + 1) % hit.size]
 }
