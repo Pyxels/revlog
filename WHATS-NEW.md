@@ -8,6 +8,8 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+## 0.4.2
+
 - The labels on the km over the year chart no longer overlap when you bought or started tracking the vehicle this year.
 
 ## 0.4.1
