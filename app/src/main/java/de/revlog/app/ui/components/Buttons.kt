@@ -53,21 +53,23 @@ fun OutlineButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = 48.dp,
+    enabled: Boolean = true,
 ) {
     val shape = RevlogTheme.shapes.button
+    val color = if (enabled) RevlogTheme.colors.accent else RevlogTheme.colors.muted
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(height)
                 .clip(shape)
-                .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.accent, shape)
-                .clickable(role = Role.Button, onClick = onClick),
+                .border(RevlogTheme.shapes.hairline, if (enabled) color else RevlogTheme.colors.line, shape)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = RevlogTheme.colors.accent, modifier = Modifier.size(18.dp))
-        Text(text.uppercase(), style = RevlogTheme.typography.button, color = RevlogTheme.colors.accent)
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Text(text.uppercase(), style = RevlogTheme.typography.button, color = color)
     }
 }
 

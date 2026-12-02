@@ -77,20 +77,31 @@ class LocationFixer(
                 .filter { it.isAccurate() && it.age() <= RECENT_FIX }
                 .minByOrNull { it.age() }
                 ?.let { FixResult.Found(it.toFix()) }
-                ?: withTimeoutOrNull(FIX_TIMEOUT.toMillis()) { FixResult.Found(listen(providers).toFix()) }
+                ?: withTimeoutOrNull(FIX_TIMEOUT.toMillis()) {
+                    listen(providers)?.let { FixResult.Found(it.toFix()) } ?: FixResult.Off
+                }
                 ?: FixResult.TimedOut
         } catch (_: SecurityException) {
             FixResult.NotAllowed
         }
     }
 
-    private suspend fun listen(providers: List<String>): Location =
+    /** The first accurate fix, or null once GPS is switched off while waiting. */
+    private suspend fun listen(providers: List<String>): Location? =
         suspendCancellableCoroutine { continuation ->
-            lateinit var listener: LocationListener
-            listener =
-                LocationListener { location ->
-                    if (location.isAccurate() && continuation.isActive) {
-                        manager.removeUpdates(listener)
+            val listener =
+                object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        if (location.isAccurate()) finish(location)
+                    }
+
+                    override fun onProviderDisabled(provider: String) {
+                        if (provider == LocationManager.GPS_PROVIDER) finish(null)
+                    }
+
+                    private fun finish(location: Location?) {
+                        if (!continuation.isActive) return
+                        manager.removeUpdates(this)
                         continuation.resume(location)
                     }
                 }
