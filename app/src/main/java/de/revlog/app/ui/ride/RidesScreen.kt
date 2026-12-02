@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -19,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
+import de.revlog.app.data.Ride
 import de.revlog.app.format.formatDayMonth
 import de.revlog.app.format.formatMonthYear
 import de.revlog.app.format.formatRideKmWhole
@@ -28,6 +32,7 @@ import de.revlog.app.ui.components.MenuAction
 import de.revlog.app.ui.components.PanelMenu
 import de.revlog.app.ui.components.Placeholder
 import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.timeline.EntryRow
 
 /** Where the Rides tab leads. */
@@ -89,11 +94,37 @@ fun RidesScreen(
                         facts = rideFacts(ride),
                         date = formatDayMonth(ride.date),
                         onClick = { actions.onOpenRide(ride.id) },
+                        tile = { RideTile(viewModel, ride) },
                     )
                 }
             }
         }
         AddRideButton(actions, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+    }
+}
+
+/**
+ * A ride's tile: a recorded ride's track outline (blank while it loads), else, for a manual ride or one without a
+ * stored track, the ride icon.
+ */
+@Composable
+private fun RideTile(
+    viewModel: RidesViewModel,
+    ride: Ride,
+) {
+    val outline by produceState<List<FloatArray>?>(if (ride.manual) emptyList() else null, ride.id, ride.startedAt) {
+        if (!ride.manual) value = viewModel.outline(ride)
+    }
+    val loaded = outline ?: return
+    if (loaded.isEmpty()) {
+        Icon(
+            RevlogIcons.Rides,
+            contentDescription = null,
+            tint = RevlogTheme.colors.text,
+            modifier = Modifier.size(20.dp),
+        )
+    } else {
+        TrackOutline(loaded, Modifier.size(28.dp))
     }
 }
 

@@ -343,7 +343,7 @@ private val TimelineItem.key: String
             is TimelineItem.Ride -> "ride-${ride.id}"
         }
 
-/** A 72 dp list row: kind icon, title and amount, then kind label, facts and date. */
+/** A 72 dp list row: kind icon (or a [tile] drawn in its place), title and amount, then kind label, facts and date. */
 @Composable
 fun EntryRow(
     icon: ImageVector,
@@ -354,6 +354,7 @@ fun EntryRow(
     date: String,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    tile: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier =
@@ -375,7 +376,11 @@ fun EntryRow(
                     .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.line, RevlogTheme.shapes.tile),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = RevlogTheme.colors.text, modifier = Modifier.size(20.dp))
+            if (tile != null) {
+                tile()
+            } else {
+                Icon(icon, contentDescription = null, tint = RevlogTheme.colors.text, modifier = Modifier.size(20.dp))
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
