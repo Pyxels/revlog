@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/Pyxels/revlog/compare/v0.4.2...v0.5.0) (2026-12-02)
+
+
+### Features
+
+* **parking:** wait for a better GPS fix and save it by hand ([b55c0b0](https://github.com/Pyxels/revlog/commit/b55c0b059b1ea7e000ab4ddac4adb10ec3eff867))
+
+
+### Bug Fixes
+
+* **odometer:** count a tracking start with its own odometer as a reading ([6ec3403](https://github.com/Pyxels/revlog/commit/6ec340381ad8909c9469bed72df5c9382eefc3e1))
+* **parking:** ask before "I parked here" replaces the saved spot ([31bbaf6](https://github.com/Pyxels/revlog/commit/31bbaf6926fb407dc6c378ec6461ae8967694d6f))
+
 ## [0.4.2](https://github.com/Pyxels/revlog/compare/v0.4.1...v0.4.2) (2026-12-02)
 
 
