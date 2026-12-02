@@ -25,9 +25,17 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
 import de.revlog.app.data.ParkedSpot
+import de.revlog.app.format.formatDate
+import de.revlog.app.format.formatTimeOfDay
+import de.revlog.app.format.formatWeekday
 import de.revlog.app.parking.FIX_TIMEOUT
 import de.revlog.app.parking.ParkedAge
+import de.revlog.app.parking.ShareDay
+import de.revlog.app.parking.formatCoordinates
 import de.revlog.app.parking.parkedAge
+import de.revlog.app.parking.shareAccuracy
+import de.revlog.app.parking.shareDay
+import de.revlog.app.parking.shareMapsLink
 import de.revlog.app.ui.components.ConfirmDeleteDialog
 import de.revlog.app.ui.components.OutlineButton
 import de.revlog.app.ui.components.Panel
@@ -38,6 +46,7 @@ import de.revlog.app.ui.ride.rememberLocationGate
 import de.revlog.app.ui.theme.RevlogTheme
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -45,8 +54,9 @@ private const val AGE_TICK_MILLIS = 60_000L
 
 /**
  * Where the vehicle is parked: without a spot an "I parked here" button; with one a panel with its age, the
- * coordinates, "Open in maps" (a geo: link for another app), "I parked here" to replace it and a trash button to
- * clear it. Progress and failures show as a line below, never as a toast.
+ * coordinates, "Open in maps" (a geo: link for another app), "I parked here" to replace it, a share button that
+ * hands a message with a maps link to the share sheet and a trash button to clear it. Progress and failures show
+ * as a line below, never as a toast.
  */
 @Composable
 fun ParkingSection(
@@ -78,6 +88,7 @@ fun ParkingSection(
                 locating = locating,
                 onOpenMaps = { if (!context.openInMaps(spot, vehicleName)) viewModel.noMapsApp() },
                 onParkHere = parkHere,
+                onShare = { context.shareSpot(spot, vehicleName) },
                 onClear = { viewModel.confirmClear = true },
             )
         }
@@ -100,6 +111,7 @@ private fun SpotPanel(
     locating: Boolean,
     onOpenMaps: () -> Unit,
     onParkHere: () -> Unit,
+    onShare: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -117,6 +129,11 @@ private fun SpotPanel(
                     style = RevlogTheme.typography.section,
                     color = RevlogTheme.colors.text,
                     modifier = Modifier.weight(1f).padding(start = 8.dp),
+                )
+                RevlogIconButton(
+                    icon = RevlogIcons.Share,
+                    contentDescription = stringResource(R.string.parking_share),
+                    onClick = onShare,
                 )
                 RevlogIconButton(
                     icon = RevlogIcons.Trash,
@@ -204,7 +221,7 @@ private fun parkedAgeText(at: Instant): String {
 /** "51.80035, 10.61574 · ±8 m": coordinates always with a point, so they read the same in every locale. */
 @Composable
 private fun coordinatesText(spot: ParkedSpot): String {
-    val coordinates = String.format(Locale.ROOT, "%.5f, %.5f", spot.lat, spot.lon)
+    val coordinates = formatCoordinates(spot.lat, spot.lon)
     val accuracy = spot.accuracyMetres ?: return coordinates
     return stringResource(R.string.parking_coordinates_accuracy, coordinates, accuracy.roundToInt())
 }
@@ -225,4 +242,38 @@ private fun Context.openInMaps(
     } catch (_: ActivityNotFoundException) {
         false
     }
+}
+
+/**
+ * Hands the spot to the share sheet as a message for people: "My <vehicle> is parked here (since 14:32)", a maps
+ * link anyone can tap and the coordinates. The day joins the time when the spot is not from today; a poor accuracy
+ * is named as a hint to look around.
+ */
+private fun Context.shareSpot(
+    spot: ParkedSpot,
+    vehicleName: String,
+) {
+    val zone = ZoneId.systemDefault()
+    val time = formatTimeOfDay(spot.parkedAt)
+    val date = spot.parkedAt.atZone(zone).toLocalDate()
+    val since =
+        when (shareDay(spot.parkedAt, Instant.now(), zone)) {
+            ShareDay.Today -> time
+            ShareDay.Weekday -> getString(R.string.parking_share_since, formatWeekday(date), time)
+            ShareDay.Date -> getString(R.string.parking_share_since, formatDate(date), time)
+        }
+    val link = shareMapsLink(spot.lat, spot.lon)
+    val coordinates = formatCoordinates(spot.lat, spot.lon)
+    val accuracy = shareAccuracy(spot.accuracyMetres)
+    val text =
+        if (accuracy == null) {
+            getString(R.string.parking_share_text, vehicleName, since, link, coordinates)
+        } else {
+            getString(R.string.parking_share_text_accuracy, vehicleName, since, accuracy, link, coordinates)
+        }
+    val send =
+        Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, text)
+    startActivity(Intent.createChooser(send, getString(R.string.parking_share)))
 }

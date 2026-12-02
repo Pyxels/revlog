@@ -20,6 +20,7 @@ private class DateFormats(
     val date = formatter("dMMMy")
     val dayMonth = formatter("dMMM")
     val weekdayDate = formatter("EEEdMMMy")
+    val weekday = formatter("EEE")
     val monthYear = formatter("MMMMy")
     val monthShort = formatter("MMM")
 
@@ -46,6 +47,9 @@ fun formatDayMonth(date: LocalDate): String = dateFormats().dayMonth.format(date
 
 /** "Tue 1 Dec 2026" */
 fun formatWeekdayDate(date: LocalDate): String = dateFormats().weekdayDate.format(date)
+
+/** "Tue" */
+fun formatWeekday(date: LocalDate): String = dateFormats().weekday.format(date)
 
 /** "December 2026" */
 fun formatMonthYear(month: YearMonth): String = dateFormats().monthYear.format(month)

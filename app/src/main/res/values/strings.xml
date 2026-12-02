@@ -589,6 +589,10 @@
     <string name="parking_not_allowed">Precise location is not allowed. Allow it in the app settings.</string>
     <string name="parking_location_off">Location is off. Turn it on and try again.</string>
     <string name="parking_timed_out">No accurate GPS fix within a minute. Try again under open sky.</string>
+    <string name="parking_share">Share parked spot</string>
+    <string name="parking_share_text">My %1$s is parked here (since %2$s):\n%3$s\n%4$s</string>
+    <string name="parking_share_text_accuracy">My %1$s is parked here (since %2$s, ±%3$d m):\n%4$s\n%5$s</string>
+    <string name="parking_share_since">%1$s %2$s</string>
     <string name="parking_no_maps_app">No app on this phone opens map locations.</string>
     <string name="import_error_recording">A ride is being recorded. Save or discard it first.</string>
 

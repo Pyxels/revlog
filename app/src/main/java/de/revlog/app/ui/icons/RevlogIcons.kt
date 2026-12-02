@@ -147,6 +147,16 @@ object RevlogIcons {
             "M15 3h6v6",
             "M10 14L21 3",
         )
+
+    /** Three linked dots: send something to people through another app, such as the parked spot. */
+    val Share =
+        strokeIcon(
+            "Share",
+            "M21 5a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
+            "M9 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
+            "M21 19a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
+            "M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98",
+        )
 }
 
 private val Placeholder = SolidColor(Color.Black)
