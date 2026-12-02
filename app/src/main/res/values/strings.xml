@@ -444,6 +444,7 @@
     <string name="unit_min">min</string>
     <string name="duration_h_min">%1$d h %2$d min</string>
     <string name="duration_min">%1$d min</string>
+    <string name="duration_h">%1$d h</string>
     <string name="ride_status_recording">Recording</string>
     <string name="ride_status_paused">Paused</string>
     <string name="ride_status_auto_paused">Auto-paused</string>
@@ -511,6 +512,27 @@
     <string name="ride_delete_text">The ride, its track and its odometer reading are removed for good.</string>
     <string name="rides_empty_title">No rides yet</string>
     <string name="rides_empty_body">Record a ride, or enter one by hand.</string>
+    <string name="rides_view_list">List</string>
+    <string name="rides_view_map">Map</string>
+    <string name="rides_map_all_vehicles">All vehicles</string>
+    <string name="rides_map_all_time">All time</string>
+    <string name="rides_map_previous">Previous period, %1$s</string>
+    <string name="rides_map_next">Next period, %1$s</string>
+    <string name="rides_map_no_period">none</string>
+    <string name="rides_map_rides">Rides</string>
+    <string name="rides_map_distance">Distance</string>
+    <string name="rides_map_moving">Moving</string>
+    <string name="rides_map_climbed">Climbed</string>
+    <plurals name="rides_map_without_track">
+        <item quantity="one">%1$d without a track</item>
+        <item quantity="other">%1$d without a track</item>
+    </plurals>
+    <string name="rides_map_empty_title">No tracks</string>
+    <string name="rides_map_empty_body">Rides recorded with GPS show up here.</string>
+    <plurals name="rides_map_description">
+        <item quantity="one">Map of %1$d recorded ride. Tap a line to pick its ride.</item>
+        <item quantity="other">Map of %1$d recorded rides. Tap a line to pick its ride.</item>
+    </plurals>
     <string name="ride_banner_open">%1$s, %2$s, %3$s km, open the live ride</string>
     <string name="ride_location_title">Location needed</string>
     <string name="ride_location_text">Recording a ride needs precise location while revlog is open or recording. Allow it in the app settings.</string>

@@ -17,10 +17,51 @@ data class ProjectedTrack(
 /** Drawing units per metre when the whole track is a single spot. */
 private const val SPOT_UNITS_PER_METRE = 1.0
 
+/** Metres per degree of latitude (and of longitude at the equator). */
+private val METRES_PER_DEGREE = Math.toRadians(1.0) * EARTH_RADIUS_METRES
+
 /**
- * Projects [track] onto a [width] by [height] area: equirectangular around the centre of the track's bounding box,
- * scaled so the track fits inside [padding] on every side, with the same scale along both axes (aspect-correct)
- * and centred. Null for a track without points. Good for the span of a ride, not across the 180th meridian.
+ * Equirectangular projection to metres around the centre of the box [minLat]..[maxLat], [minLon]..[maxLon]: x
+ * east, y south, so north is up where y grows downwards. Good for the span of a region, not across the 180th
+ * meridian.
+ */
+internal class LocalProjection(
+    minLat: Double,
+    maxLat: Double,
+    minLon: Double,
+    maxLon: Double,
+) {
+    private val centreLat = (minLat + maxLat) / 2
+    private val centreLon = (minLon + maxLon) / 2
+    private val lonMetres = METRES_PER_DEGREE * cos(Math.toRadians(centreLat))
+
+    fun x(lon: Double): Double = (lon - centreLon) * lonMetres
+
+    fun y(lat: Double): Double = -(lat - centreLat) * METRES_PER_DEGREE
+}
+
+/**
+ * Drawing units per metre that fit [spanX] by [spanY] metres into [innerWidth] by [innerHeight] units, the same
+ * along both axes; a line along one axis fits that axis, a single spot gets 1 unit per metre.
+ */
+fun fitUnitsPerMetre(
+    innerWidth: Float,
+    innerHeight: Float,
+    spanX: Double,
+    spanY: Double,
+): Double =
+    when {
+        spanX <= 0 && spanY <= 0 -> SPOT_UNITS_PER_METRE
+        spanX <= 0 -> innerHeight / spanY
+        spanY <= 0 -> innerWidth / spanX
+        else -> min(innerWidth / spanX, innerHeight / spanY)
+    }
+
+/**
+ * Projects [track] onto a [width] by [height] area: equirectangular around the centre of the track's bounding box
+ * (see [LocalProjection]), scaled so the track fits inside [padding] on every side, with the same scale along both
+ * axes (aspect-correct) and centred. Null for a track without points. Good for the span of a ride, not across the
+ * 180th meridian.
  */
 fun projectTrack(
     track: Track,
@@ -34,27 +75,18 @@ fun projectTrack(
     val maxLat = points.maxOf { it.lat }
     val minLon = points.minOf { it.lon }
     val maxLon = points.maxOf { it.lon }
-    val centreLat = (minLat + maxLat) / 2
-    val centreLon = (minLon + maxLon) / 2
-    val metresPerDegree = Math.toRadians(1.0) * EARTH_RADIUS_METRES
-    val lonMetres = metresPerDegree * cos(Math.toRadians(centreLat))
-    val spanX = (maxLon - minLon) * lonMetres
-    val spanY = (maxLat - minLat) * metresPerDegree
+    val projection = LocalProjection(minLat, maxLat, minLon, maxLon)
+    val spanX = projection.x(maxLon) - projection.x(minLon)
+    val spanY = projection.y(minLat) - projection.y(maxLat)
     val innerWidth = (width - 2 * padding).coerceAtLeast(1f)
     val innerHeight = (height - 2 * padding).coerceAtLeast(1f)
-    val unitsPerMetre =
-        when {
-            spanX <= 0 && spanY <= 0 -> SPOT_UNITS_PER_METRE
-            spanX <= 0 -> innerHeight / spanY
-            spanY <= 0 -> innerWidth / spanX
-            else -> min(innerWidth / spanX, innerHeight / spanY)
-        }
+    val unitsPerMetre = fitUnitsPerMetre(innerWidth, innerHeight, spanX, spanY)
     val segments =
         track.filter { it.isNotEmpty() }.map { segment ->
             FloatArray(segment.size * 2).also { xy ->
                 segment.forEachIndexed { i, point ->
-                    xy[2 * i] = (width / 2 + (point.lon - centreLon) * lonMetres * unitsPerMetre).toFloat()
-                    xy[2 * i + 1] = (height / 2 - (point.lat - centreLat) * metresPerDegree * unitsPerMetre).toFloat()
+                    xy[2 * i] = (width / 2 + projection.x(point.lon) * unitsPerMetre).toFloat()
+                    xy[2 * i + 1] = (height / 2 + projection.y(point.lat) * unitsPerMetre).toFloat()
                 }
             }
         }

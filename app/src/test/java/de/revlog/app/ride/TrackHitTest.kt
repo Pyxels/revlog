@@ -78,3 +78,59 @@ class TrackHitTest {
         assertEquals(18, trackHit(outAndBack, 31f, 3.5f, tolerance = 24f, previous = 99))
     }
 }
+
+class RideHitTest {
+    /** A ride along the line from [x0], [y0] to [x1], [y1] (map metres), two points. */
+    private fun ride(
+        id: Long,
+        x0: Float,
+        y0: Float,
+        x1: Float,
+        y1: Float,
+    ) = MapRide(
+        id,
+        listOf(listOf(floatArrayOf(x0, y0, x1, y1))),
+        MetreBounds(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1)),
+    )
+
+    private val east = ride(1, 0f, 0f, 1000f, 0f)
+    private val north = ride(2, 500f, -1000f, 500f, -50f)
+
+    @Test
+    fun `the nearest line wins, measured between the points`() {
+        // Halfway along the east ride, far from both of its points
+        assertEquals(0, rideHit(listOf(east, north), 300f, 8f, tolerance = 20f))
+        assertEquals(1, rideHit(listOf(east, north), 505f, -60f, tolerance = 20f))
+        // Near both: the nearer one
+        assertEquals(1, rideHit(listOf(east, north), 502f, -40f, tolerance = 20f))
+    }
+
+    @Test
+    fun `nothing within the tolerance hits nothing`() {
+        assertEquals(-1, rideHit(listOf(east, north), 300f, 25f, tolerance = 20f))
+        assertEquals(-1, rideHit(emptyList(), 0f, 0f, tolerance = 20f))
+    }
+
+    @Test
+    fun `of equally near rides the first wins`() {
+        val again = ride(3, 0f, 0f, 1000f, 0f)
+        assertEquals(0, rideHit(listOf(east, again), 300f, 5f, tolerance = 20f))
+        assertEquals(0, rideHit(listOf(again, east), 300f, 5f, tolerance = 20f))
+    }
+
+    @Test
+    fun `a lone point and a pause gap`() {
+        // Two segments with a pause between x 100 and x 900: no line across the gap
+        val paused =
+            MapRide(
+                4,
+                listOf(
+                    listOf(floatArrayOf(0f, 0f, 100f, 0f), floatArrayOf(900f, 0f, 1000f, 0f), floatArrayOf(500f, 300f)),
+                ),
+                MetreBounds(0f, 0f, 1000f, 300f),
+            )
+        assertEquals(-1, rideHit(listOf(paused), 500f, 0f, tolerance = 20f))
+        assertEquals(0, rideHit(listOf(paused), 950f, 10f, tolerance = 20f))
+        assertEquals(0, rideHit(listOf(paused), 505f, 295f, tolerance = 20f))
+    }
+}

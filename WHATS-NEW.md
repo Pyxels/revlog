@@ -8,6 +8,8 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+- The Rides tab has a map of all your rides, where the roads you ride most glow brightest.
+
 ## 0.3.0
 
 - Recorded rides show their track outline in the ride list and the timeline instead of the ride icon.

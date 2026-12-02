@@ -477,6 +477,8 @@ private fun VehicleDestination(
                         onStartRide = dropUnlessResumed { startRide(id) },
                         onAddRide = dropUnlessResumed { navController.navigate(RideFormRoute(id)) },
                         onOpenRide = dropUnlessResumedWith { navController.navigate(RideDetailRoute(it)) },
+                        onOpenArchivedRide =
+                            dropUnlessResumedWith { navController.navigate(RideDetailRoute(it, readOnly = true)) },
                         onOpenLive = dropUnlessResumed { navController.openLive() },
                         onOpenFinish =
                             dropUnlessResumed {

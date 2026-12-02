@@ -25,6 +25,28 @@ class RideRepository(
     /** The stored track of the ride; empty for a manual ride. */
     suspend fun track(rideId: Long): Track = dao.trackPoints(rideId).toTrack()
 
+    /** The rides of the vehicle [vehicleId], or of every vehicle (archived ones too) when null. */
+    fun observeForMap(vehicleId: Long?): Flow<List<MapRideRow>> = dao.observeForMap(vehicleId)
+
+    /**
+     * The stored track of the ride as latitude, longitude pairs per segment, in segment order; empty for a manual
+     * ride. Lighter than [track] for drawing many rides.
+     */
+    suspend fun trackCoordinates(rideId: Long): List<DoubleArray> =
+        dao
+            .trackCoordinates(rideId)
+            .groupBy { it.segment }
+            .toSortedMap()
+            .values
+            .map { points ->
+                DoubleArray(points.size * 2).also { latLon ->
+                    points.forEachIndexed { i, point ->
+                        latLon[2 * i] = point.lat
+                        latLon[2 * i + 1] = point.lon
+                    }
+                }
+            }
+
     /** Inserts a new ride ([Ride.id] 0) with its [track] and [reading] (none: null); returns its id. */
     suspend fun add(
         ride: Ride,

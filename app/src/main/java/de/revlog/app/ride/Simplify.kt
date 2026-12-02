@@ -51,20 +51,53 @@ private fun rdpKeep(
     points: List<GpsPoint>,
     tolerance: Double,
 ): BooleanArray {
-    val keep = BooleanArray(points.size)
-    if (points.size <= 2) return keep.also { it.fill(true) }
+    if (points.size <= 2) return BooleanArray(points.size) { true }
     // Equirectangular projection around the first point, in metres; exact enough over a ride
     val origin = points.first()
     val metresPerDegree = Math.toRadians(1.0) * EARTH_RADIUS_METRES
     val lonScale = cos(Math.toRadians(origin.lat))
     val xs = DoubleArray(points.size) { (points[it].lon - origin.lon) * metresPerDegree * lonScale }
     val ys = DoubleArray(points.size) { (points[it].lat - origin.lat) * metresPerDegree }
+    return rdpKeep(xs, ys, tolerance)
+}
 
+/**
+ * A line of x and y pairs ([xy]) simplified by Ramer-Douglas-Peucker at [tolerance], in the units of the line; its
+ * first and last point always kept. For coarser drawings of an already stored track, e.g. a zoomed-out ride map.
+ */
+fun simplifyLine(
+    xy: FloatArray,
+    tolerance: Double,
+): FloatArray {
+    val count = xy.size / 2
+    if (count <= 2 || tolerance <= 0) return xy
+    val xs = DoubleArray(count) { xy[2 * it].toDouble() }
+    val ys = DoubleArray(count) { xy[2 * it + 1].toDouble() }
+    val keep = rdpKeep(xs, ys, tolerance)
+    val kept = FloatArray(2 * keep.count { it })
+    var at = 0
+    for (i in 0 until count) {
+        if (!keep[i]) continue
+        kept[at++] = xy[2 * i]
+        kept[at++] = xy[2 * i + 1]
+    }
+    return kept
+}
+
+/** Which points of the line [xs], [ys] Ramer-Douglas-Peucker keeps at [tolerance]; always the first and the last. */
+private fun rdpKeep(
+    xs: DoubleArray,
+    ys: DoubleArray,
+    tolerance: Double,
+): BooleanArray {
+    val size = xs.size
+    val keep = BooleanArray(size)
+    if (size <= 2) return keep.also { it.fill(true) }
     keep[0] = true
-    keep[points.lastIndex] = true
+    keep[size - 1] = true
     // Explicit stack instead of recursion: an hour of 1 Hz points could otherwise go thousands of calls deep
     val ranges = ArrayDeque<Pair<Int, Int>>()
-    ranges.addLast(0 to points.lastIndex)
+    ranges.addLast(0 to size - 1)
     while (ranges.isNotEmpty()) {
         val (first, last) = ranges.removeLast()
         var farthest = -1
@@ -86,7 +119,7 @@ private fun rdpKeep(
 }
 
 /** Distance of point p to the segment a-b, so a track that doubles back on itself keeps its turning point. */
-private fun distanceToSegment(
+internal fun distanceToSegment(
     px: Double,
     py: Double,
     ax: Double,

@@ -26,6 +26,17 @@ abstract class RideDao {
     @Query("SELECT * FROM track_point WHERE rideId = :rideId ORDER BY id")
     abstract suspend fun trackPoints(rideId: Long): List<TrackPoint>
 
+    /** The rides of the vehicle [vehicleId], or of every vehicle (archived ones too) when null, for the ride map. */
+    @Query(
+        "SELECT ride.*, vehicle.archivedAt IS NOT NULL AS archived FROM ride " +
+            "JOIN vehicle ON vehicle.id = ride.vehicleId WHERE :vehicleId IS NULL OR ride.vehicleId = :vehicleId",
+    )
+    abstract fun observeForMap(vehicleId: Long?): Flow<List<MapRideRow>>
+
+    /** Only the position of each track point of the ride, in order, for the ride map. */
+    @Query("SELECT segment, lat, lon FROM track_point WHERE rideId = :rideId ORDER BY id")
+    abstract suspend fun trackCoordinates(rideId: Long): List<TrackCoordinate>
+
     @Insert
     protected abstract suspend fun insertRide(ride: Ride): Long
 

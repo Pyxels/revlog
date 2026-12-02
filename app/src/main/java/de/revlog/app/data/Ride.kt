@@ -91,6 +91,19 @@ data class RideDetails(
     val reading: OdometerReading?,
 )
 
+/** A ride for the ride map, with whether its vehicle is archived. */
+data class MapRideRow(
+    @Embedded val ride: Ride,
+    val archived: Boolean,
+)
+
+/** The position of a track point, without the rest of it. */
+data class TrackCoordinate(
+    val segment: Int,
+    val lat: Double,
+    val lon: Double,
+)
+
 /** The points of one ride as a track, segment by segment. */
 fun List<TrackPoint>.toTrack(): Track =
     groupBy { it.segment }

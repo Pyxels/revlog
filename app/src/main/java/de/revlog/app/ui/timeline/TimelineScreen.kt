@@ -47,6 +47,7 @@ import de.revlog.app.format.formatKm
 import de.revlog.app.format.formatLitres
 import de.revlog.app.format.formatMonthYear
 import de.revlog.app.ui.components.FloatingAddButton
+import de.revlog.app.ui.components.LabelChip
 import de.revlog.app.ui.components.ListHeading
 import de.revlog.app.ui.components.MenuAction
 import de.revlog.app.ui.components.PanelMenu
@@ -165,36 +166,11 @@ private fun FilterChips(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         TimelineFilter.entries.forEach { filter ->
-            val isSelected = filter == selected
-            val shape = RevlogTheme.shapes.button
-            Row(
-                modifier =
-                    Modifier
-                        .widthIn(min = 64.dp)
-                        .height(48.dp)
-                        .clip(shape)
-                        .background(if (isSelected) RevlogTheme.colors.accent else RevlogTheme.colors.panel)
-                        .border(
-                            RevlogTheme.shapes.hairline,
-                            if (isSelected) RevlogTheme.colors.accent else RevlogTheme.colors.line,
-                            shape,
-                        ).selectable(selected = isSelected, role = Role.Tab) { onSelect(filter) }
-                        .padding(horizontal = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val color = if (isSelected) RevlogTheme.colors.onAccent else RevlogTheme.colors.text
-                if (isSelected) {
-                    Icon(RevlogIcons.Check, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
-                }
-                Text(
-                    text = stringResource(filter.label).uppercase(),
-                    style = RevlogTheme.typography.label,
-                    color = color,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
+            LabelChip(
+                text = stringResource(filter.label),
+                selected = filter == selected,
+                onClick = { onSelect(filter) },
+            )
         }
     }
 }

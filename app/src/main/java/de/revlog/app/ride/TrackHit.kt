@@ -95,3 +95,48 @@ fun trackHit(
     }
     return best
 }
+
+/**
+ * The index in [rides] of the ride whose line passes nearest to [x], [y] (map metres), at most [tolerance] away; -1
+ * when none does. Measured to the lines between the stored points (level 0), a lone point to itself; a ride's box
+ * rules it out cheaply. Of equally near rides (the same road ridden twice) the first in the list wins.
+ */
+fun rideHit(
+    rides: List<MapRide>,
+    x: Float,
+    y: Float,
+    tolerance: Float,
+): Int {
+    var best = -1
+    var bestDistance = tolerance.toDouble()
+    val px = x.toDouble()
+    val py = y.toDouble()
+    rides.forEachIndexed { index, ride ->
+        val box = ride.bounds
+        val outside =
+            px < box.left - bestDistance || px > box.right + bestDistance ||
+                py < box.top - bestDistance || py > box.bottom + bestDistance
+        if (outside) return@forEachIndexed
+        ride.levels.first().forEach { xy ->
+            val count = xy.size / 2
+            for (i in 0 until count) {
+                val ax = xy[2 * i].toDouble()
+                val ay = xy[2 * i + 1].toDouble()
+                val d =
+                    if (count == 1) {
+                        distanceToSegment(px, py, ax, ay, ax, ay)
+                    } else if (i + 1 < count) {
+                        distanceToSegment(px, py, ax, ay, xy[2 * i + 2].toDouble(), xy[2 * i + 3].toDouble())
+                    } else {
+                        continue
+                    }
+                // Strictly nearer, so the first of equally near rides keeps the hit
+                if (d < bestDistance || (best < 0 && d <= bestDistance)) {
+                    best = index
+                    bestDistance = d
+                }
+            }
+        }
+    }
+    return best
+}

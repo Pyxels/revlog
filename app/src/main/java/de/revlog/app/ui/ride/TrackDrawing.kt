@@ -28,7 +28,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import de.revlog.app.R
 import de.revlog.app.format.formatWhole
-import de.revlog.app.ride.ProjectedTrack
 import de.revlog.app.ride.Track
 import de.revlog.app.ride.projectTrack
 import de.revlog.app.ride.scaleBar
@@ -128,7 +127,7 @@ fun TrackDrawing(
                     } else {
                         drawNorthArrow(north, measurer, labelStyle.copy(color = colors.muted), colors.muted)
                         drawScaleBar(
-                            projected,
+                            projected.metresPerUnit,
                             measurer,
                             labelStyle.copy(color = colors.muted),
                             colors.muted,
@@ -208,7 +207,7 @@ private fun DrawScope.drawGrid(
 }
 
 /** An arrow pointing up with an "N" below it, top left. */
-private fun DrawScope.drawNorthArrow(
+internal fun DrawScope.drawNorthArrow(
     label: String,
     measurer: TextMeasurer,
     style: TextStyle,
@@ -231,16 +230,16 @@ private fun DrawScope.drawNorthArrow(
     drawText(text, topLeft = Offset(x - text.size.width / 2f, bottom + 2.dp.toPx()))
 }
 
-/** A round-length scale bar bottom right, its length written to its left ("10 KM", "500 M"). */
-private fun DrawScope.drawScaleBar(
-    projected: ProjectedTrack,
+/** A round-length scale bar bottom right for [metresPerUnit], its length written to its left ("10 KM", "500 M"). */
+internal fun DrawScope.drawScaleBar(
+    metresPerUnit: Double,
     measurer: TextMeasurer,
     style: TextStyle,
     color: androidx.compose.ui.graphics.Color,
     kmUnit: String,
     mUnit: String,
 ) {
-    val bar = scaleBar(projected.metresPerUnit, size.width / 5) ?: return
+    val bar = scaleBar(metresPerUnit, size.width / 5) ?: return
     val right = size.width - 20.dp.toPx()
     val baseline = size.height - 12.dp.toPx()
     val tick = 6.dp.toPx()

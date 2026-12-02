@@ -73,6 +73,7 @@ import de.revlog.app.fuel.Segment
 import de.revlog.app.stats.consumptionChart
 import de.revlog.app.ui.components.DrawnPoints
 import de.revlog.app.ui.components.Panel
+import de.revlog.app.ui.components.PeriodSwitcher
 import de.revlog.app.ui.components.Placeholder
 import de.revlog.app.ui.components.ScrubPosition
 import de.revlog.app.ui.components.drawScrub
@@ -315,70 +316,17 @@ private fun YearSwitcher(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().height(48.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        YearButton(
-            icon = RevlogIcons.ChevronLeft,
-            target = (year - 1).takeIf { it in years },
-            label = R.string.stats_previous_year,
-            onSelect = onSelect,
-        )
-        Text(
-            text = year.toString(),
-            style = RevlogTheme.typography.numberMedium,
-            color = RevlogTheme.colors.text,
-            modifier = Modifier.semantics { heading() },
-        )
-        YearButton(
-            icon = RevlogIcons.ChevronRight,
-            target = (year + 1).takeIf { it in years },
-            label = R.string.stats_next_year,
-            onSelect = onSelect,
-        )
-    }
-}
-
-@Composable
-private fun YearButton(
-    icon: ImageVector,
-    target: Int?,
-    label: Int,
-    onSelect: (Int) -> Unit,
-) {
-    val shape = RevlogTheme.shapes.button
-    val description =
-        stringResource(label, target?.toString() ?: stringResource(R.string.stats_no_year))
-    Box(
-        modifier =
-            Modifier
-                .size(48.dp)
-                .clip(shape)
-                .then(
-                    if (target != null) {
-                        Modifier
-                            .background(RevlogTheme.colors.panel)
-                            .border(RevlogTheme.shapes.hairline, RevlogTheme.colors.line, shape)
-                            .clickable(role = Role.Button) { onSelect(target) }
-                    } else {
-                        Modifier
-                    },
-                ).clearAndSetSemantics {
-                    contentDescription = description
-                    role = Role.Button
-                    if (target == null) disabled()
-                },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = if (target != null) RevlogTheme.colors.text else RevlogTheme.colors.dim,
-            modifier = Modifier.size(20.dp),
-        )
-    }
+    val previous = (year - 1).takeIf { it in years }
+    val next = (year + 1).takeIf { it in years }
+    val none = stringResource(R.string.stats_no_year)
+    PeriodSwitcher(
+        text = year.toString(),
+        previousDescription = stringResource(R.string.stats_previous_year, previous?.toString() ?: none),
+        nextDescription = stringResource(R.string.stats_next_year, next?.toString() ?: none),
+        onPrevious = previous?.let { { onSelect(it) } },
+        onNext = next?.let { { onSelect(it) } },
+        modifier = modifier,
+    )
 }
 
 /** Total cost and average consumption large; cost per km, distance, last consumption and price per litre below. */

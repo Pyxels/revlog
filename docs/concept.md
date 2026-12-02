@@ -58,6 +58,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Distance counts the moving stretches plus the straight line across each auto-pause, so crawling in a jam counts; a manual pause adds nothing (the vehicle may have been carried). The live distance follows the same rule.
 - Elevation gain is counted from smoothed elevations, leaving out fixes with poor vertical accuracy. The stored track keeps these smoothed elevations, so the elevation profile matches the gain.
 - Display is **track only**: the route shape drawn on a blank canvas, no basemap, so no network is needed.
+- Ride map: a List and Map switch on the Rides tab, kept per vehicle while the app runs. The map draws every recorded track of the vehicle (or, with "All vehicles", of every vehicle, archived ones included) for all time or one year, stepped with previous and next as in Stats. Each track is a thin accent line at low alpha, added up so the roads ridden most glow brightest; north up, scale bar, fitted on open, pinch zoom and drag. Tapping a line selects the nearest ride, drawn at full strength with a chip (title, date, km) that opens it; tapping elsewhere clears it. Above the map: rides, distance, moving time and elevation gain of the filter, and how many rides have no track.
 - GPX export per ride for viewing in other apps.
 - Rides can also be entered manually (date, distance, note) when nothing was recorded.
 - Ride detail: date and times, the track (north up, start and end marked, scale bar), below it an elevation profile and a speed graph against distance (each only with data; pauses are gaps), distance and moving time, duration, average and max speed, elevation gain, the odometer at the finish and the note. Track and graphs share one scrub position: dragging any of them marks the same point on all three, the graphs with a tooltip. Edit (title, note, odometer; a manual ride's date, distance and note) and delete sit behind "more".
@@ -105,7 +106,7 @@ Each vehicle has five bottom tabs:
 2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride). Manual odometer readings appear under "all" only and open for edit or delete.
 3. **Service**: task list with status and intervals, most urgent first.
 4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (from the tracking start), and two simple charts: consumption per fill-up with the average marked, and costs by category. When entries exist before the tracking start, a note under the consumption chart says where the figures start, in that year and the years before. Below the year, the total cost of ownership over all years (with the tracking start when entries exist before it).
-5. **Rides**: ride list by month with the distance per month, ride detail with track and stats, live recording screen; "add ride" records one or enters one by hand.
+5. **Rides**: ride list by month with the distance per month, or the ride map of all recorded tracks; ride detail with track and stats, live recording screen; "add ride" records one or enters one by hand.
 
 **Settings** (reminder notifications on or off and a link to their system settings, whether battery optimization applies to rides, with a way to turn it off, export, import, feedback mode and its reports, About with the version and what's new) is reached from the vehicle switcher and as the last item of every "more" menu outside Settings itself (back returns to where it was opened); the **archived vehicles** are reached from the vehicle switcher.
 
@@ -176,6 +177,7 @@ All of the above is v1 scope. Suggested order so the app is usable early:
 ## Future ideas
 
 - **Basemap for rides** (very likely): show tracks on a real map, either online OSM tiles (needs `INTERNET`) or offline map files.
+- New road counting: km on roads never ridden before, per ride and on the map.
 - Automatic export to a user-chosen folder, to pair with Syncthing or similar.
 - Home screen widget for quick odometer update or starting a ride.
 - Further charts: trends across years, comparing vehicles.

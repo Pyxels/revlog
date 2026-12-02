@@ -65,6 +65,7 @@ class VehicleActions(
     val onStartRide: () -> Unit,
     val onAddRide: () -> Unit,
     val onOpenRide: (rideId: Long) -> Unit,
+    val onOpenArchivedRide: (rideId: Long) -> Unit,
     val onOpenLive: () -> Unit,
     val onOpenFinish: () -> Unit,
 )
@@ -180,6 +181,7 @@ fun VehicleScaffold(
                                 onRecord = actions.onStartRide,
                                 onAddManual = actions.onAddRide,
                                 onOpenRide = actions.onOpenRide,
+                                onOpenArchivedRide = actions.onOpenArchivedRide,
                                 onOpenLive = actions.onOpenLive,
                                 onOpenFinish = actions.onOpenFinish,
                             ),
