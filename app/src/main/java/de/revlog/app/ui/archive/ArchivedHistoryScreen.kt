@@ -67,6 +67,7 @@ fun ArchivedHistoryScreen(
                     onAddReading = null,
                     onAddRide = null,
                 ),
+            rideOutlines = timelineViewModel.rideOutlines,
             header = figures?.let { { OwnershipPanel(it) } },
         )
     }

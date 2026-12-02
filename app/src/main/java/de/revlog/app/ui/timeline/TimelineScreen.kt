@@ -54,6 +54,8 @@ import de.revlog.app.ui.components.Placeholder
 import de.revlog.app.ui.components.bottomHairline
 import de.revlog.app.ui.expense.label
 import de.revlog.app.ui.icons.RevlogIcons
+import de.revlog.app.ui.ride.RideOutlines
+import de.revlog.app.ui.ride.RideTile
 import de.revlog.app.ui.ride.rideFacts
 import de.revlog.app.ui.ride.rideTitle
 import de.revlog.app.ui.serviceentry.doneByText
@@ -82,7 +84,13 @@ fun TimelineScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TimelineContent(state = state, onSelectFilter = viewModel::select, actions = actions, modifier = modifier)
+    TimelineContent(
+        state = state,
+        onSelectFilter = viewModel::select,
+        actions = actions,
+        rideOutlines = viewModel.rideOutlines,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -94,6 +102,7 @@ fun TimelineContent(
     state: TimelineState,
     onSelectFilter: (TimelineFilter) -> Unit,
     actions: TimelineActions,
+    rideOutlines: RideOutlines,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
 ) {
@@ -123,6 +132,7 @@ fun TimelineContent(
                 TimelineList(
                     months = months,
                     actions = actions,
+                    rideOutlines = rideOutlines,
                     bottomPadding = if (actions.onAddService != null) 80.dp else 16.dp,
                     header = header,
                 )
@@ -203,6 +213,7 @@ private val TimelineFilter.label: Int
 private fun TimelineList(
     months: List<TimelineMonth>,
     actions: TimelineActions,
+    rideOutlines: RideOutlines,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
@@ -312,6 +323,7 @@ private fun TimelineList(
                             facts = rideFacts(ride),
                             date = formatDayMonth(item.date),
                             onClick = { actions.onOpenRide(ride.id) },
+                            tile = { RideTile(ride, rideOutlines) },
                         )
                     }
 

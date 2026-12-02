@@ -9,6 +9,7 @@ import de.revlog.app.data.OdometerSource
 import de.revlog.app.data.ServiceEntryDetails
 import de.revlog.app.data.toFillUp
 import de.revlog.app.fuel.fuelStats
+import de.revlog.app.ui.ride.RideOutlines
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -125,6 +126,8 @@ class TimelineViewModel(
     vehicleId: Long,
 ) : ViewModel() {
     private val filter = MutableStateFlow(TimelineFilter.All)
+
+    val rideOutlines = RideOutlines(container.rides)
 
     val state: StateFlow<TimelineState> =
         combine(
