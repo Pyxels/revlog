@@ -75,6 +75,7 @@ fun ParkingSection(
             SpotPanel(
                 spot = spot,
                 parkLabel = parkLabel,
+                locating = locating,
                 onOpenMaps = { if (!context.openInMaps(spot, vehicleName)) viewModel.noMapsApp() },
                 onParkHere = parkHere,
                 onClear = { viewModel.confirmClear = true },
@@ -96,6 +97,7 @@ fun ParkingSection(
 private fun SpotPanel(
     spot: ParkedSpot,
     parkLabel: String,
+    locating: Boolean,
     onOpenMaps: () -> Unit,
     onParkHere: () -> Unit,
     onClear: () -> Unit,
@@ -142,6 +144,7 @@ private fun SpotPanel(
                     icon = RevlogIcons.Pin,
                     onClick = onParkHere,
                     modifier = Modifier.weight(1f),
+                    enabled = !locating,
                 )
             }
         }
