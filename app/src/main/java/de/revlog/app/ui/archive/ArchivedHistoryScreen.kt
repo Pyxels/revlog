@@ -38,6 +38,7 @@ fun ArchivedHistoryScreen(
     val vehicle by vehicleViewModel.vehicle.collectAsStateWithLifecycle()
     val timeline by timelineViewModel.state.collectAsStateWithLifecycle()
     val figures by statsViewModel.figures.collectAsStateWithLifecycle()
+    val newRoad by timelineViewModel.newRoad.collectAsStateWithLifecycle()
     Column(
         modifier =
             modifier
@@ -68,6 +69,7 @@ fun ArchivedHistoryScreen(
                     onAddRide = null,
                 ),
             rideOutlines = timelineViewModel.rideOutlines,
+            newRoad = newRoad,
             header = figures?.let { { OwnershipPanel(it) } },
         )
     }

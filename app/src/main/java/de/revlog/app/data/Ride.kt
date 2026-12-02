@@ -97,6 +97,13 @@ data class MapRideRow(
     val archived: Boolean,
 )
 
+/** A recorded ride for new road counting: its start and the type of its vehicle. */
+data class RoadRideRow(
+    val rideId: Long,
+    val startedAt: Instant,
+    val type: VehicleType,
+)
+
 /** The position of a track point, without the rest of it. */
 data class TrackCoordinate(
     val segment: Int,

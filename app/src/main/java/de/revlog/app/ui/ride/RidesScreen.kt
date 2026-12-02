@@ -26,6 +26,7 @@ import de.revlog.app.R
 import de.revlog.app.format.formatDayMonth
 import de.revlog.app.format.formatMonthYear
 import de.revlog.app.format.formatRideKmWhole
+import de.revlog.app.ride.NewRoad
 import de.revlog.app.ui.components.FloatingAddButton
 import de.revlog.app.ui.components.LabelChip
 import de.revlog.app.ui.components.ListHeading
@@ -58,13 +59,14 @@ fun RidesScreen(
     modifier: Modifier = Modifier,
 ) {
     val view by viewModel.view.collectAsStateWithLifecycle()
+    val newRoad by viewModel.newRoad.collectAsStateWithLifecycle()
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             when (view) {
                 RidesView.List -> {
                     val months by viewModel.months.collectAsStateWithLifecycle()
                     ViewSwitch(view, viewModel::showView, Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp))
-                    months?.let { RideList(it, viewModel.outlines, actions, Modifier.weight(1f)) }
+                    months?.let { RideList(it, viewModel.outlines, newRoad, actions, Modifier.weight(1f)) }
                 }
 
                 RidesView.Map -> {
@@ -85,6 +87,7 @@ fun RidesScreen(
                     RideMapContent(
                         state = map,
                         filter = filter,
+                        newRoad = newRoad,
                         camera = viewModel.camera,
                         onStepPeriod = viewModel::stepPeriod,
                         onOpenRide = { row ->
@@ -150,6 +153,7 @@ private fun ViewSwitch(
 private fun RideList(
     list: List<RideMonth>,
     outlines: RideOutlines,
+    newRoad: Map<Long, NewRoad>?,
     actions: RidesActions,
     modifier: Modifier = Modifier,
 ) {
@@ -188,6 +192,7 @@ private fun RideList(
                     amount = null,
                     kind = stringResource(R.string.entry_kind_ride),
                     facts = rideFacts(ride),
+                    titleNote = newRoadNote(newRoad?.get(ride.id)?.newMetres),
                     date = formatDayMonth(ride.date),
                     onClick = { actions.onOpenRide(ride.id) },
                     tile = { RideTile(ride, outlines) },

@@ -46,6 +46,7 @@ import de.revlog.app.format.formatDayMonth
 import de.revlog.app.format.formatKm
 import de.revlog.app.format.formatLitres
 import de.revlog.app.format.formatMonthYear
+import de.revlog.app.ride.NewRoad
 import de.revlog.app.ui.components.FloatingAddButton
 import de.revlog.app.ui.components.LabelChip
 import de.revlog.app.ui.components.ListHeading
@@ -57,6 +58,7 @@ import de.revlog.app.ui.expense.label
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.ride.RideOutlines
 import de.revlog.app.ui.ride.RideTile
+import de.revlog.app.ui.ride.newRoadNote
 import de.revlog.app.ui.ride.rideFacts
 import de.revlog.app.ui.ride.rideTitle
 import de.revlog.app.ui.serviceentry.doneByText
@@ -85,11 +87,13 @@ fun TimelineScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val newRoad by viewModel.newRoad.collectAsStateWithLifecycle()
     TimelineContent(
         state = state,
         onSelectFilter = viewModel::select,
         actions = actions,
         rideOutlines = viewModel.rideOutlines,
+        newRoad = newRoad,
         modifier = modifier,
     )
 }
@@ -104,6 +108,7 @@ fun TimelineContent(
     onSelectFilter: (TimelineFilter) -> Unit,
     actions: TimelineActions,
     rideOutlines: RideOutlines,
+    newRoad: Map<Long, NewRoad>?,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
 ) {
@@ -134,6 +139,7 @@ fun TimelineContent(
                     months = months,
                     actions = actions,
                     rideOutlines = rideOutlines,
+                    newRoad = newRoad,
                     bottomPadding = if (actions.onAddService != null) 80.dp else 16.dp,
                     header = header,
                 )
@@ -190,6 +196,7 @@ private fun TimelineList(
     months: List<TimelineMonth>,
     actions: TimelineActions,
     rideOutlines: RideOutlines,
+    newRoad: Map<Long, NewRoad>?,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
@@ -297,6 +304,7 @@ private fun TimelineList(
                             amount = null,
                             kind = stringResource(R.string.entry_kind_ride),
                             facts = rideFacts(ride),
+                            titleNote = newRoadNote(newRoad?.get(ride.id)?.newMetres),
                             date = formatDayMonth(item.date),
                             onClick = { actions.onOpenRide(ride.id) },
                             tile = { RideTile(ride, rideOutlines) },
@@ -331,7 +339,10 @@ private val TimelineItem.key: String
             is TimelineItem.Ride -> "ride-${ride.id}"
         }
 
-/** A 72 dp list row: kind icon (or a [tile] drawn in its place), title and amount, then kind label, facts and date. */
+/**
+ * A 72 dp list row: kind icon (or a [tile] drawn in its place), title, an optional muted [titleNote] and amount, then
+ * kind label, facts and date. The title shortens first.
+ */
 @Composable
 fun EntryRow(
     icon: ImageVector,
@@ -343,6 +354,7 @@ fun EntryRow(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     tile: (@Composable () -> Unit)? = null,
+    titleNote: String? = null,
 ) {
     Row(
         modifier =
@@ -380,6 +392,14 @@ fun EntryRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (titleNote != null) {
+                    Text(
+                        titleNote,
+                        style = RevlogTheme.typography.numberSmall,
+                        color = RevlogTheme.colors.muted,
+                        maxLines = 1,
+                    )
+                }
                 if (amount != null) {
                     Text(amount, style = RevlogTheme.typography.numberSmall, color = RevlogTheme.colors.text)
                 }

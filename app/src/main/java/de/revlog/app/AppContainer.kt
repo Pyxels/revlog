@@ -9,6 +9,7 @@ import de.revlog.app.data.AppPreferences
 import de.revlog.app.data.AttachmentRepository
 import de.revlog.app.data.ExpenseRepository
 import de.revlog.app.data.FuelRepository
+import de.revlog.app.data.NewRoads
 import de.revlog.app.data.OdometerRepository
 import de.revlog.app.data.ParkingRepository
 import de.revlog.app.data.RevlogDatabase
@@ -50,6 +51,9 @@ class AppContainer(
     val expenses = ExpenseRepository(database.expenseDao(), attachments)
     val rides = RideRepository(database.rideDao(), appContext.contentResolver)
     val parking = ParkingRepository(database.parkedSpotDao())
+
+    /** New road per recorded ride, derived from the tracks while a screen shows it. */
+    val newRoads by lazy { NewRoads(rides, appScope) }
 
     /** One location fix at a time, for "I parked here". */
     val locationFixer = LocationFixer(appContext)

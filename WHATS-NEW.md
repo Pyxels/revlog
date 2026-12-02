@@ -8,6 +8,7 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+- Rides show how many kilometres were on roads you had never ridden before.
 - The Rides tab has a map of all your rides, where the roads you ride most glow brightest.
 
 ## 0.3.0

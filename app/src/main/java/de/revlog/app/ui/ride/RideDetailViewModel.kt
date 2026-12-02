@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
 import de.revlog.app.data.RideDetails
 import de.revlog.app.data.Vehicle
+import de.revlog.app.ride.NewRoad
 import de.revlog.app.ride.RideProfile
 import de.revlog.app.ride.Track
 import de.revlog.app.ride.rideProfile
@@ -47,6 +48,15 @@ class RideDetailViewModel(
                     .filterNotNull()
                     .map { RideDetailState(details, it) }
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * The ride's new road; null while it is counted and for a ride without a line (manual, no track). Kept current
+     * when other rides change it (an earlier one added or deleted).
+     */
+    val newRoad: StateFlow<NewRoad?> =
+        container.newRoads.byRide
+            .map { it[rideId] }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
 
     /** The stored track; it never changes after the ride was saved. Null while loading. */
     var track by mutableStateOf<Track?>(null)
@@ -110,3 +120,6 @@ class RideDetailViewModel(
         gpxFailed = true
     }
 }
+
+/** How long the new road stays watched after the screen stops showing, e.g. across a rotation. */
+private const val STOP_MILLIS = 5_000L

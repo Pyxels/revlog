@@ -33,6 +33,13 @@ abstract class RideDao {
     )
     abstract fun observeForMap(vehicleId: Long?): Flow<List<MapRideRow>>
 
+    /** Every recorded ride with its start and its vehicle's type, archived vehicles included, for new road counting. */
+    @Query(
+        "SELECT ride.id AS rideId, ride.startedAt AS startedAt, vehicle.type AS type FROM ride " +
+            "JOIN vehicle ON vehicle.id = ride.vehicleId WHERE ride.manual = 0 AND ride.startedAt IS NOT NULL",
+    )
+    abstract fun observeRoadRides(): Flow<List<RoadRideRow>>
+
     /** Only the position of each track point of the ride, in order, for the ride map. */
     @Query("SELECT segment, lat, lon FROM track_point WHERE rideId = :rideId ORDER BY id")
     abstract suspend fun trackCoordinates(rideId: Long): List<TrackCoordinate>

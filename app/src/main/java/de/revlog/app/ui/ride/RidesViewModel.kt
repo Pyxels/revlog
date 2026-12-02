@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
 import de.revlog.app.data.MapRideRow
 import de.revlog.app.data.Ride
+import de.revlog.app.ride.NewRoad
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +60,10 @@ class RidesViewModel(
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val outlines = RideOutlines(container.rides)
+
+    /** New road by ride id for the ride rows and the map; null while it is counted. */
+    val newRoad: StateFlow<Map<Long, NewRoad>?> =
+        container.newRoads.byRide.stateIn(viewModelScope, SharingStarted.WhileSubscribed(NEW_ROAD_STOP_MILLIS), null)
 
     private val shownView = MutableStateFlow(RidesView.List)
 
@@ -125,6 +130,9 @@ class RidesViewModel(
         if (requested.value != before) camera.reset()
     }
 }
+
+/** How long the new road stays watched after the tab stops showing, e.g. across a rotation. */
+private const val NEW_ROAD_STOP_MILLIS = 5_000L
 
 /** How long the map stays subscribed after it is left; coming back later reuses the last state if nothing changed. */
 private const val KEEP_MAP_MILLIS = 5_000L

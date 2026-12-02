@@ -29,8 +29,10 @@ import androidx.compose.ui.unit.dp
 import de.revlog.app.R
 import de.revlog.app.format.formatWhole
 import de.revlog.app.ride.Track
+import de.revlog.app.ride.TrackStretch
 import de.revlog.app.ride.projectTrack
 import de.revlog.app.ride.scaleBar
+import de.revlog.app.ride.stretchOf
 import de.revlog.app.ride.trackHit
 import de.revlog.app.ui.components.ScrubPosition
 import de.revlog.app.ui.components.drawScrubPoint
@@ -51,13 +53,17 @@ private val ScrubTolerance = 24.dp
 /** Points this close to the nearest one under the finger count as equally near; the one along the ride wins. */
 private val ScrubTie = 3.dp
 
+/** Alpha of the track where it ran on roads ridden before, while its [TrackDrawing] knows the new stretches. */
+private const val KNOWN_ROAD_ALPHA = 0.4f
+
 /**
  * The track on a blank canvas, north up, aspect-correct (see [projectTrack]). The live version marks the start
  * with a ring and the current position with a ring and dot; the detail version adds a grid, a north arrow, a scale
  * bar and labelled start and end markers. [description] is what a screen reader says. With a [scrub] the drawing
  * is scrubbable (see [scrubbable] and [trackHit]: the finger snaps to a point, staying on the stretch it is on) and
  * marks the scrubbed point; indices count the points of the non-empty segments in order. The projection is
- * computed once per size and track, not per frame.
+ * computed once per size and track, not per frame. With [newStretches] (along the non-empty segments, see
+ * [TrackStretch]) the track is dimmed on known roads and drawn in full on the new ones.
  */
 @Composable
 fun TrackDrawing(
@@ -66,6 +72,7 @@ fun TrackDrawing(
     description: String,
     modifier: Modifier = Modifier,
     scrub: ScrubPosition? = null,
+    newStretches: List<TrackStretch>? = null,
 ) {
     val colors = RevlogTheme.colors
     val labelStyle = RevlogTheme.typography.label
@@ -93,28 +100,34 @@ fun TrackDrawing(
                 drawn.tolerance = ScrubTolerance.toPx()
                 drawn.tie = ScrubTie.toPx()
                 val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                val paths =
-                    projected?.segments?.map { xy ->
-                        if (xy.size >= 4) {
-                            Path().apply {
-                                moveTo(xy[0], xy[1])
-                                for (i in 2 until xy.size step 2) lineTo(xy[i], xy[i + 1])
-                            }
-                        } else {
-                            null
-                        }
+                val paths = projected?.segments?.map { xy -> if (xy.size >= 4) linePath(xy) else null }
+                val newPaths =
+                    newStretches?.mapNotNull { stretch ->
+                        projected
+                            ?.segments
+                            ?.getOrNull(
+                                stretch.segment,
+                            )?.let { linePath(stretchOf(it, stretch.from, stretch.to)) }
                     }
+                // Dimmed where the road was known, once the new stretches are known
+                val lineAlpha = if (newPaths != null) KNOWN_ROAD_ALPHA else 1f
                 onDrawBehind {
                     if (!live) drawGrid(GridStep.toPx(), colors.line)
                     if (projected == null || paths == null) return@onDrawBehind
                     projected.segments.forEachIndexed { i, xy ->
                         val path = paths[i]
                         if (path != null) {
-                            drawPath(path, colors.accent, style = stroke)
+                            drawPath(path, colors.accent, alpha = lineAlpha, style = stroke)
                         } else {
-                            drawCircle(colors.accent, radius = 1.5.dp.toPx(), center = Offset(xy[0], xy[1]))
+                            drawCircle(
+                                colors.accent,
+                                radius = 1.5.dp.toPx(),
+                                center = Offset(xy[0], xy[1]),
+                                alpha = lineAlpha,
+                            )
                         }
                     }
+                    newPaths?.forEach { drawPath(it, colors.accent, style = stroke) }
                     val first = projected.segments.first()
                     val last = projected.segments.last()
                     val start = Offset(first[0], first[1])
@@ -167,6 +180,14 @@ fun TrackDrawing(
         }
     }
 }
+
+/** A path through the x and y pairs [xy]. */
+private fun linePath(xy: FloatArray): Path =
+    Path().apply {
+        if (xy.size < 2) return@apply
+        moveTo(xy[0], xy[1])
+        for (i in 2 until xy.size step 2) lineTo(xy[i], xy[i + 1])
+    }
 
 /** All segments' x and y pairs in one array. */
 private fun List<FloatArray>.flatten(): FloatArray {

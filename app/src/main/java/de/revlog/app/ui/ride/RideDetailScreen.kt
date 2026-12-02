@@ -43,6 +43,7 @@ import de.revlog.app.format.formatSpeed
 import de.revlog.app.format.formatTimeOfDay
 import de.revlog.app.format.formatWeekdayDate
 import de.revlog.app.format.formatWhole
+import de.revlog.app.ride.NewRoad
 import de.revlog.app.ui.components.ConfirmDeleteDialog
 import de.revlog.app.ui.components.DetailHeader
 import de.revlog.app.ui.components.FactPanel
@@ -53,6 +54,7 @@ import de.revlog.app.ui.components.PrimaryButton
 import de.revlog.app.ui.components.ScrubPosition
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
+import kotlin.math.roundToInt
 
 /**
  * A ride: date and times, the track drawn on a blank canvas, distance and moving time, the other stats, the
@@ -72,6 +74,7 @@ fun RideDetailScreen(
     val currentOnDone by rememberUpdatedState(onDone)
     LaunchedEffect(viewModel.deleted) { if (viewModel.deleted) currentOnDone() }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val newRoad by viewModel.newRoad.collectAsStateWithLifecycle()
     Column(
         modifier =
             modifier
@@ -120,12 +123,20 @@ fun RideDetailScreen(
             DateLine(ride)
             if (!ride.manual) {
                 val scrub = remember { ScrubPosition() }
-                TrackPanel(ride, viewModel.track, scrub)
+                TrackPanel(ride, viewModel.track, scrub, newRoad)
                 viewModel.profile?.let { RideGraphs(it, scrub) }
             }
             BigFigures(ride)
             if (!ride.manual) StatsGrid(ride)
             FactPanel {
+                val road = newRoad
+                if (!ride.manual && road != null) {
+                    FactRow(
+                        label = stringResource(R.string.ride_new_road),
+                        value = newRoadText(road.newMetres, ride.distanceMetres),
+                        numeric = true,
+                    )
+                }
                 if (!ride.manual) {
                     FactRow(
                         label = stringResource(R.string.ride_odometer_at_finish),
@@ -170,6 +181,18 @@ fun RideDetailScreen(
 
 private const val GPX_MIME_TYPE = "application/gpx+xml"
 
+/** New road in km with one decimal and its share of the ride's distance, "18.2 km (34%)". */
+@Composable
+private fun newRoadText(
+    newMetres: Double,
+    distanceMetres: Long,
+): String {
+    val km = formatRideKm(newMetres)
+    if (distanceMetres <= 0) return stringResource(R.string.km_value, km)
+    val percent = (newMetres * 100 / distanceMetres).roundToInt().coerceIn(0, 100)
+    return stringResource(R.string.ride_new_road_value, km, percent)
+}
+
 @Composable
 private fun DateLine(ride: Ride) {
     Row(
@@ -195,6 +218,7 @@ private fun TrackPanel(
     ride: Ride,
     track: de.revlog.app.ride.Track?,
     scrub: ScrubPosition,
+    newRoad: NewRoad?,
 ) {
     val shape = RevlogTheme.shapes.panel
     Box(
@@ -231,12 +255,21 @@ private fun TrackPanel(
                         track = track,
                         live = false,
                         description =
-                            stringResource(
-                                R.string.ride_track_description,
-                                formatRideKm(ride.distanceMetres.toDouble()),
-                            ),
+                            if (newRoad != null) {
+                                stringResource(
+                                    R.string.ride_track_new_description,
+                                    formatRideKm(ride.distanceMetres.toDouble()),
+                                    formatRideKm(newRoad.newMetres),
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.ride_track_description,
+                                    formatRideKm(ride.distanceMetres.toDouble()),
+                                )
+                            },
                         modifier = Modifier.fillMaxSize(),
                         scrub = scrub,
+                        newStretches = newRoad?.stretches,
                     )
                 }
             }

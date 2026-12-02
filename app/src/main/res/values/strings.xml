@@ -495,6 +495,9 @@
     <string name="ride_max_speed">Max speed</string>
     <string name="ride_elevation_gain">Elevation gain</string>
     <string name="ride_odometer_at_finish">Odometer at finish</string>
+    <string name="ride_new_road">New road</string>
+    <string name="ride_new_road_value">%1$s km (%2$d%%)</string>
+    <string name="ride_new_road_row">%1$s km new</string>
     <string name="ride_time_range">%1$s to %2$s</string>
     <string name="ride_export_gpx">Export GPX</string>
     <string name="ride_gpx_failed">The GPX file could not be written.</string>
@@ -502,6 +505,7 @@
     <string name="ride_track_end">End</string>
     <string name="ride_track_north">N</string>
     <string name="ride_track_description">Recorded track, %1$s km</string>
+    <string name="ride_track_new_description">Recorded track, %1$s km, %2$s km of it on new road</string>
     <string name="ride_track_empty">No track was recorded.</string>
     <string name="ride_graph_elevation">Elevation</string>
     <string name="ride_graph_speed">Speed</string>
@@ -524,6 +528,8 @@
     <string name="rides_map_distance">Distance</string>
     <string name="rides_map_moving">Moving</string>
     <string name="rides_map_climbed">Climbed</string>
+    <string name="rides_map_new_road">New road</string>
+    <string name="rides_map_roads_ridden">Roads ridden</string>
     <plurals name="rides_map_without_track">
         <item quantity="one">%1$d without a track</item>
         <item quantity="other">%1$d without a track</item>

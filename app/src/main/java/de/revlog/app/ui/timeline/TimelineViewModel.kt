@@ -9,6 +9,7 @@ import de.revlog.app.data.OdometerSource
 import de.revlog.app.data.ServiceEntryDetails
 import de.revlog.app.data.toFillUp
 import de.revlog.app.fuel.fuelStats
+import de.revlog.app.ride.NewRoad
 import de.revlog.app.ui.ride.RideOutlines
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -129,6 +130,10 @@ class TimelineViewModel(
 
     val rideOutlines = RideOutlines(container.rides)
 
+    /** New road by ride id for the ride rows; null while it is counted. */
+    val newRoad: StateFlow<Map<Long, NewRoad>?> =
+        container.newRoads.byRide.stateIn(viewModelScope, SharingStarted.WhileSubscribed(NEW_ROAD_STOP_MILLIS), null)
+
     val state: StateFlow<TimelineState> =
         combine(
             container.service.observeEntries(vehicleId),
@@ -150,3 +155,6 @@ class TimelineViewModel(
         this.filter.value = filter
     }
 }
+
+/** How long the new road stays watched after the timeline stops showing, e.g. across a rotation. */
+private const val NEW_ROAD_STOP_MILLIS = 5_000L

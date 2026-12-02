@@ -14,8 +14,10 @@ import de.revlog.app.ride.MAP_LEVELS
 import de.revlog.app.ride.MapSource
 import de.revlog.app.ride.MetreBounds
 import de.revlog.app.ride.RideMap
+import de.revlog.app.ride.RoadRide
 import de.revlog.app.ride.fitUnitsPerMetre
 import de.revlog.app.ride.projectRides
+import de.revlog.app.ride.roadsRiddenMetres
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
@@ -36,6 +38,8 @@ data class MapSummary(
     val elevationGainMetres: Long?,
     /** Rides in the filter that have no track to draw, e.g. manual ones. */
     val withoutTrack: Int,
+    /** The length of the roads the filter's tracks cover, each road once (see [roadsRiddenMetres]). */
+    val roadsRiddenMetres: Double,
 )
 
 /**
@@ -205,6 +209,10 @@ suspend fun rideMapState(
             .filter { shown.year == null || it.ride.date.year == shown.year }
             .sortedWith(compareBy(NewestRideFirst) { it.ride })
     val sources = inPeriod.map { tracks.of(it.ride) }
+    val roads =
+        inPeriod.zip(sources).mapNotNull { (row, source) ->
+            row.ride.startedAt?.let { RoadRide(row.ride.id, it, source.segments) }
+        }
     val map = projectRides(sources)
     val drawn = map?.rides?.size ?: 0
     val ridesList = inPeriod.map { it.ride }
@@ -216,6 +224,7 @@ suspend fun rideMapState(
             elevationGainMetres =
                 ridesList.mapNotNull { it.elevationGainMetres?.toLong() }.takeIf { it.isNotEmpty() }?.sum(),
             withoutTrack = ridesList.size - drawn,
+            roadsRiddenMetres = roadsRiddenMetres(roads),
         )
     return RideMapState(shown, years, map, map?.let(::mapPaths), inPeriod.associateBy { it.ride.id }, summary)
 }

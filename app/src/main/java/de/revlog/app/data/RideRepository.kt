@@ -28,6 +28,9 @@ class RideRepository(
     /** The rides of the vehicle [vehicleId], or of every vehicle (archived ones too) when null. */
     fun observeForMap(vehicleId: Long?): Flow<List<MapRideRow>> = dao.observeForMap(vehicleId)
 
+    /** Every recorded ride with its start and its vehicle's type, archived vehicles included. */
+    fun observeRoadRides(): Flow<List<RoadRideRow>> = dao.observeRoadRides()
+
     /**
      * The stored track of the ride as latitude, longitude pairs per segment, in segment order; empty for a manual
      * ride. Lighter than [track] for drawing many rides.

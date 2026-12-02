@@ -54,3 +54,15 @@ fun rideFacts(ride: Ride): String {
     val moving = ride.movingSeconds ?: return km
     return stringResource(R.string.joined_pair, km, durationText(moving))
 }
+
+/** "18 km new" for a ride row's title line, when [newMetres] round to at least a whole km; else null. */
+@Composable
+fun newRoadNote(newMetres: Double?): String? =
+    if (newMetres != null && newMetres > MAX_NEW_ROAD_LEFT_OUT_METRES) {
+        stringResource(R.string.ride_new_road_row, formatRideKmWhole(newMetres))
+    } else {
+        null
+    }
+
+/** New road up to this, which rounds (half to even) to "0 km new", is left out of a ride row. */
+private const val MAX_NEW_ROAD_LEFT_OUT_METRES = 500.0
