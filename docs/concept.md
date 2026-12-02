@@ -54,6 +54,8 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Stopping leads to the finish form: the figures, a title (defaults to time of day and date, "Morning ride, 21 Nov"), a note and the optional odometer. Closing it keeps the stopped ride for later; it can also be discarded.
 - Per ride: distance, duration, moving time, average and max speed, elevation gain, title and note.
 - Points are recorded once per second. On save the stats are computed from the full data, then the track is simplified (points on straights dropped, corners kept, plus at least one point every 5 seconds so speed and elevation over time stay) and only the simplified track is stored.
+- Distance counts the moving stretches plus the straight line across each auto-pause, so crawling in a jam counts; a manual pause adds nothing (the vehicle may have been carried). The live distance follows the same rule.
+- Elevation gain is counted from smoothed elevations, leaving out fixes with poor vertical accuracy. The stored track keeps these smoothed elevations, so the elevation profile matches the gain.
 - Display is **track only**: the route shape drawn on a blank canvas, no basemap, so no network is needed.
 - GPX export per ride for viewing in other apps.
 - Rides can also be entered manually (date, distance, note) when nothing was recorded.

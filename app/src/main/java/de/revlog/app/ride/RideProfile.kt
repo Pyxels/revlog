@@ -26,7 +26,7 @@ class RideProfile(
     val segmentStarts: IntArray,
     /** m/s; null when the ride has fewer than two known speeds. */
     val speed: GraphSeries?,
-    /** Metres, lightly smoothed; null when the ride has fewer than two known elevations. */
+    /** Metres as stored (smoothed on save); null when the ride has fewer than two known elevations. */
     val elevation: GraphSeries?,
 ) {
     val size: Int get() = distance.size
@@ -42,15 +42,12 @@ const val SPEED_GRAPH_MIN_SPAN = 10 / 3.6
 /** The narrowest elevation range a graph shows, metres, so a flat ride does not look hilly. */
 const val ELEVATION_GRAPH_MIN_SPAN = 20.0
 
-/** Points in the centred moving mean that smooths GPS elevation. */
-internal const val ELEVATION_SMOOTHING_WINDOW = 5
-
 /**
  * The graphs of [track]. Distance adds up the steps within each segment plus the straight line across each pause,
  * so the axis matches the drawn track. Speed is the receiver's where stored, else derived from the step that ends
  * at the point (a segment's first point takes its first step); a step without elapsed time leaves it unknown.
- * Each known elevation becomes the mean of the known values within half an [ELEVATION_SMOOTHING_WINDOW] (2 index
- * positions) on either side in its segment, since GPS elevation jitters by several metres; speed is shown as it is. Null when the track has no point or no distance.
+ * Elevation is shown as stored: a recorded ride stores the smoothed elevations its gain was counted from (see
+ * [storedTrack]), so the profile matches the gain. Null when the track has no point or no distance.
  */
 fun rideProfile(track: Track): RideProfile? {
     val segments = track.filter { it.isNotEmpty() }
@@ -65,7 +62,6 @@ fun rideProfile(track: Track): RideProfile? {
     var previous: GpsPoint? = null
     segments.forEachIndexed { s, segment ->
         starts[s] = index
-        val first = index
         segment.forEachIndexed { i, point ->
             previous?.let { total += haversineMetres(it, point) }
             distance[index] = total
@@ -75,10 +71,10 @@ fun rideProfile(track: Track): RideProfile? {
                     segment.size > 1 -> stepSpeed(point, segment[1])
                     else -> Double.NaN
                 }
+            elevation[index] = point.elevation ?: Double.NaN
             previous = point
             index++
         }
-        smoothInto(elevation, first, segment.map { it.elevation ?: Double.NaN })
     }
     if (total <= 0) return null
     return RideProfile(
@@ -105,28 +101,4 @@ private fun stepSpeed(
 ): Double {
     val millis = Duration.between(a.time, b.time).toMillis()
     return if (millis > 0) haversineMetres(a, b) * 1000 / millis else Double.NaN
-}
-
-/**
- * Writes the centred moving mean of [raw] into [target] from [offset]: each known value becomes the mean of the
- * known values within half a window on either side; unknown values stay unknown.
- */
-private fun smoothInto(
-    target: DoubleArray,
-    offset: Int,
-    raw: List<Double>,
-) {
-    val half = ELEVATION_SMOOTHING_WINDOW / 2
-    for (i in raw.indices) {
-        if (!raw[i].isFinite()) continue
-        var sum = 0.0
-        var n = 0
-        for (j in maxOf(0, i - half)..minOf(raw.size - 1, i + half)) {
-            if (raw[j].isFinite()) {
-                sum += raw[j]
-                n++
-            }
-        }
-        target[offset + i] = sum / n
-    }
 }

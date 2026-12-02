@@ -237,4 +237,5 @@ private fun Location.toGpsPoint() =
         elevation = if (hasAltitude()) altitude else null,
         speed = if (hasSpeed()) speed.toDouble() else null,
         accuracy = if (hasAccuracy()) accuracy.toDouble() else null,
+        verticalAccuracy = if (hasVerticalAccuracy()) verticalAccuracyMeters.toDouble() else null,
     )

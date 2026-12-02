@@ -139,7 +139,8 @@ class TrackFileTest {
         val stored = storedTrack(track).single()
         assertEquals(2, stored.size)
         assertNull(stored[0].speed)
-        assertNull(stored[0].elevation)
+        // The off-range elevation is left out; the smoothed one comes from its neighbour
+        assertEquals(300.0, stored[0].elevation!!, 0.0)
         assertEquals(20.0, stored[1].speed!!, 0.0)
         // So writing and reading it never fails
         assertTrue(read(trackText(storedTrack(track))) != null)

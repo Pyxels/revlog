@@ -8,6 +8,9 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+- Elevation gain and the elevation profile of newly recorded rides are much more realistic.
+- Distance covered while crawling in stop-and-go traffic now counts toward a recorded ride.
+
 ## 0.2.0
 
 - An archived vehicle's history starts with its total cost of ownership, sale price included.

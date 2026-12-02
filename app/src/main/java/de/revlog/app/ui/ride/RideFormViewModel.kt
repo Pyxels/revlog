@@ -90,6 +90,7 @@ class RideFormViewModel(
 
     private var original: RideDetails? = null
     private var raw: Track = emptyList()
+    private var afterAutoPause: Set<Int> = emptySet()
     private var vehicleId = 0L
     private var attempted by mutableStateOf(false)
 
@@ -132,12 +133,13 @@ class RideFormViewModel(
         }
         vehicleId = live.vehicleId
         raw = recorder.rawTrack()
+        afterAutoPause = recorder.segmentsAfterAutoPause()
         val points = raw.flatten()
         val start = points.minOfOrNull { it.time } ?: live.startedAt
         val end = points.maxOfOrNull { it.time } ?: live.stoppedAt ?: start
         startedAt = start
         odometer.date = end.atZone(ZoneId.systemDefault()).toLocalDate()
-        stats = withContext(Dispatchers.Default) { rideStats(raw) }
+        stats = withContext(Dispatchers.Default) { rideStats(raw, afterAutoPause) }
     }
 
     private suspend fun loadManual(mode: RideFormMode.Manual) {
@@ -223,7 +225,7 @@ class RideFormViewModel(
     /** Saves the finished recording, then clears it; null (recording kept) when its vehicle is gone. */
     private suspend fun saveFinished(km: Int?): Long? {
         val recorder = container.rideRecorder
-        val (computed, track) = withContext(Dispatchers.Default) { rideStats(raw) to storedTrack(raw) }
+        val (computed, track) = withContext(Dispatchers.Default) { rideStats(raw, afterAutoPause) to storedTrack(raw) }
         val points = raw.flatten()
         val start = points.minOfOrNull { it.time } ?: startedAt ?: Instant.now()
         val end = points.maxOfOrNull { it.time } ?: start

@@ -26,8 +26,8 @@ private val TrackFileName = Regex("[A-Za-z0-9_-]{1,64}\\.csv")
 /** A track file name the export could have written: no path separators, no dots but the extension's. */
 fun isValidTrackFileName(name: String): Boolean = TrackFileName.matches(name)
 
-/** Elevations outside this range are GPS noise; they are stored as unknown. */
-private val ElevationRange = -1_000.0..10_000.0
+/** Elevations outside this range are GPS noise; they are stored as unknown and left out of the smoothing. */
+internal val ElevationRange = -1_000.0..10_000.0
 
 /** Speeds outside this range (m/s) are GPS noise; they are stored as unknown. */
 private val SpeedRange = 0.0..1_000.0
@@ -37,10 +37,11 @@ private val EarliestTrackTime: Instant = Instant.parse("1900-01-01T00:00:00Z")
 private val LatestTrackTime: Instant = Instant.parse("2201-01-01T00:00:00Z")
 
 /**
- * The track to store for the [raw] recording: simplified with the shape points and a point every
- * [TRACK_TIME_FLOOR] (see [simplifyTrack]), both coarser while it has more than [MAX_TRACK_POINTS] points, and with
- * every point the file format takes: a position on the globe, a time from 1900 to 2200, an elevation from -1,000 to
- * 10,000 m and a speed from 0 to 1,000 m/s (else unknown). Accuracy is dropped.
+ * The track to store for the [raw] recording: with the smoothed elevations the elevation gain is counted from (see
+ * [smoothedTrack]), simplified with the shape points and a point every [TRACK_TIME_FLOOR] (see [simplifyTrack]), both
+ * coarser while it has more than [MAX_TRACK_POINTS] points, and with every point the file format takes: a position
+ * on the globe, a time from 1900 to 2200, an elevation from -1,000 to 10,000 m and a speed from 0 to 1,000 m/s (else
+ * unknown). Accuracy is dropped.
  */
 fun storedTrack(raw: Track): Track = storedTrackWithin(raw, MAX_TRACK_POINTS)
 
@@ -77,7 +78,7 @@ internal fun storedTrackWithin(
 ): Track {
     var tolerance = SIMPLIFY_TOLERANCE_METRES
     var floor = TRACK_TIME_FLOOR
-    val fitting = raw.map { segment -> segment.filter(::fitsTrackFile) }
+    val fitting = smoothedTrack(raw).map { segment -> segment.filter(::fitsTrackFile) }
     var track = simplifyTrack(fitting, tolerance, floor)
     var rounds = 0
     while (track.pointCount > maxPoints && rounds++ < MAX_THINNING_ROUNDS) {
