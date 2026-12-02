@@ -22,7 +22,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Every service and fuel entry carries an odometer reading.
 - A one-tap "update odometer" action on the vehicle dashboard.
 - Finishing a ride offers an optional odometer field, since that is a natural moment to read it off.
-- The odometer is always the last real reading. There is no estimation between readings, and GPS ride distance does not change it. The dashboard shows how old the reading is.
+- The odometer is always the last real reading. There is no estimation between readings, and GPS ride distance does not change it. The dashboard shows how old the reading is. One exception: a chart may draw an estimate between readings (rides on their dates, the rest spread evenly); figures never use it.
 - Each reading is checked against its neighbours by date, not against the latest one, so backdated entries work. A value that does not fit between the reading before and the reading after triggers a warning that can be confirmed (typo, replaced instrument cluster); it never blocks saving. Without an earlier reading, the starting odometer is the lower bound.
 - The current odometer is the reading with the newest date (on the same date, the one saved last). Without readings it is the starting odometer.
 
@@ -39,7 +39,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 ### Fuel log
 - Fill-up: date, odometer, litres, total price, full tank yes/no, optional station and note.
 - Consumption is computed full-to-full, so partial fill-ups are handled correctly. A "missed a fill-up" flag excludes a gap from the stats.
-- Stats tab: average and last consumption and the average price per litre per year, plus a consumption chart. These count only fill-ups from the tracking start, so the stretch across it is left out; a fill-up's own consumption (timeline, detail) still shows. A fill-up's detail shows its price per litre.
+- Stats tab: average and last consumption and the average price per litre per year, plus a consumption chart. These count only fill-ups from the tracking start, so the stretch across it is left out; a fill-up's own consumption (timeline, detail) still shows. A fill-up's detail shows its price per litre. Stats also chart km over the year against last year, and for All time the odometer over the vehicle's life.
 
 ### Costs
 - Standalone expenses for everything that is not a service or a fill-up: date, category (insurance, tax, parts, gear, parking, other), amount and an optional note. Expenses carry no odometer reading.
@@ -106,7 +106,7 @@ Each vehicle has five bottom tabs:
 1. **Overview**: the dashboard. Odometer with quick update, quick actions (add fuel, add service, add expense, start ride), the parked spot (or "I parked here"), due and upcoming tasks, key figures.
 2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride). Manual odometer readings appear under "all" only and open for edit or delete.
 3. **Service**: task list with status and intervals, most urgent first.
-4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (from the tracking start), and two simple charts: consumption per fill-up with the average marked, and costs by category. When entries exist before the tracking start, a note under the consumption chart says where the figures start, in that year and the years before. Below the year, the total cost of ownership over all years (with the tracking start when entries exist before it).
+4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (from the tracking start), and three charts: consumption per fill-up with the average marked, costs by category, and km over the year (this year cumulative from 1 January, last year muted behind it, "+340 km vs last year (on 25 Nov)" at this year's newest reading; each year ends at its distance figure). After the newest year comes All time: the odometer over the vehicle's life and the total cost of ownership. When entries exist before the tracking start, a note under the consumption chart says where the figures start, in that year and the years before. Below the year, the total cost of ownership over all years (with the tracking start when entries exist before it).
 5. **Rides**: ride list by month with the distance per month, or the ride map of all recorded tracks; ride detail with track and stats, live recording screen; "add ride" records one or enters one by hand.
 
 **Settings** (reminder notifications on or off and a link to their system settings, whether battery optimization applies to rides, with a way to turn it off, export, import, feedback mode and its reports, About with the version and what's new) is reached from the vehicle switcher and as the last item of every "more" menu outside Settings itself (back returns to where it was opened); the **archived vehicles** are reached from the vehicle switcher.
@@ -129,7 +129,7 @@ Each vehicle has five bottom tabs:
 - **Timeline**: an "add entry" button on the list opens a picker of the four kinds plus an odometer reading, or the matching form directly when a filter is active. Month headings carry a total for the active filter.
 - **Ride rows** (Rides tab and timeline): a recorded ride's tile shows its track outline in place of the ride icon.
 - **Ride recording**: trip distance is the dominant readout, since the vehicle already shows speed. Stopping needs a 2 second press and hold. Leaving the screen keeps recording; the ongoing notification and a banner on the overview and the Rides tab lead back. States are recording, paused (manual) and auto-paused (standing still), each with a text label.
-- **Stats**: one year at a time with a previous and next control. Consumption is a line with a dot per fill-up, spaced evenly by fill-up, on a shortened value range, with the average as a labelled reference line and the lowest and highest point labelled directly. Costs by category are rows with the amount as text and a bar showing that category's share of the year's total. One accent colour, no legends.
+- **Stats**: one year at a time with a previous and next control, All time after the newest year. Consumption is a line with a dot per fill-up, spaced evenly by fill-up, on a shortened value range, with the average as a labelled reference line and the lowest and highest point labelled directly. Costs by category are rows with the amount as text and a bar showing that category's share of the year's total. One accent colour, no legends.
 - **Scrubbing charts**: a horizontal drag or a resting press on a chart shows a guide line at the nearest point, marks it and shows a small tooltip with its values; releasing hides it (no pinning). Vertical drags scroll the page.
 - **Entry detail**: facts as label and value rows, notes as a full-width block, an empty optional field reads "Not recorded" and is filled through edit; attachments as thumbnails below. Edit and delete sit behind the "more" button; an expense adds duplicate there.
 

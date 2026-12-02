@@ -19,6 +19,8 @@ import de.revlog.app.fuel.Segment
 import de.revlog.app.fuel.averageConsumption
 import de.revlog.app.fuel.fuelStats
 import de.revlog.app.fuel.trackedFillUps
+import de.revlog.app.stats.KmHistory
+import de.revlog.app.stats.RideKm
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -102,12 +104,37 @@ class StatsViewModel(
             VehicleFigures(vehicle, costs, fuelStats(tracked), tracked, dates.any { it < start })
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** The km over time for the Stats chart, from every reading and ride; null until loaded. */
+    val kmHistory: StateFlow<KmHistory?> =
+        combine(
+            container.vehicles.observe(vehicleId).filterNotNull(),
+            container.odometer.observeForVehicle(vehicleId),
+            container.rides.observeForVehicle(vehicleId),
+        ) { vehicle, readings, rides ->
+            KmHistory(
+                readings = readings.map { KmReading(it.id, it.date, it.km) },
+                rides = rides.map { RideKm(it.ride.date, it.ride.distanceMetres / 1000.0) },
+                startKm = vehicle.startOdometerKm,
+                startDate = vehicle.purchaseDate ?: vehicle.trackingStartDate,
+            )
+        }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+
     private val selectedYear = MutableStateFlow<Int?>(null)
 
     /** The year the Stats tab shows; null for the current year. */
     val year: StateFlow<Int?> = selectedYear.asStateFlow()
 
+    private val selectedAllTime = MutableStateFlow(false)
+
+    /** Whether the Stats tab shows all time instead of [year]. */
+    val allTime: StateFlow<Boolean> = selectedAllTime.asStateFlow()
+
     fun selectYear(year: Int) {
         selectedYear.value = year
+        selectedAllTime.value = false
+    }
+
+    fun selectAllTime() {
+        selectedAllTime.value = true
     }
 }

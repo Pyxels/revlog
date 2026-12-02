@@ -66,10 +66,13 @@ import de.revlog.app.format.formatCents
 import de.revlog.app.format.formatConsumption
 import de.revlog.app.format.formatCostPerKm
 import de.revlog.app.format.formatDate
+import de.revlog.app.format.formatDayMonth
 import de.revlog.app.format.formatKm
 import de.revlog.app.format.formatMonthShort
 import de.revlog.app.format.formatPricePerLitre
 import de.revlog.app.fuel.Segment
+import de.revlog.app.stats.KmHistory
+import de.revlog.app.stats.compareYears
 import de.revlog.app.stats.consumptionChart
 import de.revlog.app.ui.components.DrawnPoints
 import de.revlog.app.ui.components.Panel
@@ -82,11 +85,13 @@ import de.revlog.app.ui.components.scrubbable
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.theme.RevlogTheme
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The Stats tab: one year at a time with its totals, consumption per fill-up and costs by category, then the total
- * cost of ownership over all years.
+ * The Stats tab: one year at a time with its totals, consumption per fill-up, costs by category and km over the
+ * year, then the total cost of ownership over all years. After the newest year comes all time: the odometer over
+ * time and the total cost of ownership.
  */
 @Composable
 fun StatsScreen(
@@ -95,10 +100,29 @@ fun StatsScreen(
 ) {
     val loaded by viewModel.figures.collectAsStateWithLifecycle()
     val selected by viewModel.year.collectAsStateWithLifecycle()
+    val allTime by viewModel.allTime.collectAsStateWithLifecycle()
+    val kmHistory by viewModel.kmHistory.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now() }
     val figures = loaded ?: return
     val years = figures.years(today)
     val year = (selected ?: today.year).coerceIn(years)
+    if (allTime) {
+        Column(modifier.fillMaxSize().padding(start = 16.dp, top = 12.dp, end = 16.dp)) {
+            PeriodControl(null, years, viewModel::selectYear, viewModel::selectAllTime)
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 12.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                kmHistory?.let { KmSection(it, null) }
+                OwnershipPanel(figures)
+            }
+        }
+        return
+    }
     val summary = figures.costs.year(year)
     val segments = figures.segmentsOf(year)
     val average = figures.averageConsumptionOf(year)
@@ -106,7 +130,7 @@ fun StatsScreen(
     val overall = figures.costs.overall
     val hasOwnership = overall.totalCents != 0L || figures.vehicle.purchasePriceCents != null
     Column(modifier.fillMaxSize().padding(start = 16.dp, top = 12.dp, end = 16.dp)) {
-        YearSwitcher(year = year, years = years, onSelect = viewModel::selectYear)
+        PeriodControl(year, years, viewModel::selectYear, viewModel::selectAllTime)
         if (yearEmpty && !hasOwnership) {
             Placeholder(
                 title = stringResource(R.string.stats_empty_title, year),
@@ -132,6 +156,10 @@ fun StatsScreen(
             } else {
                 YearPanels(figures, year, summary, segments, average)
             }
+            // An empty year already says so; its km section shows only when it has a line
+            val history = kmHistory
+            val hasLine = remember(history, year) { history?.year(year) != null }
+            if (history != null && (!yearEmpty || hasLine)) KmSection(history, year)
             OwnershipPanel(figures)
         }
     }
@@ -308,25 +336,104 @@ private fun OwnershipRow(
     }
 }
 
-/** The shown year between previous and next; a button without a year to go to is dimmed and disabled. */
+/**
+ * The shown [year] (null for all time) between previous and next; all time follows the newest year. A button without
+ * a period to go to is dimmed and disabled.
+ */
 @Composable
-private fun YearSwitcher(
-    year: Int,
+private fun PeriodControl(
+    year: Int?,
     years: IntRange,
     onSelect: (Int) -> Unit,
+    onAllTime: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val none = stringResource(R.string.stats_no_year)
+    if (year == null) {
+        PeriodSwitcher(
+            text = stringResource(R.string.stats_all_time).uppercase(),
+            textStyle = RevlogTheme.typography.buttonLarge,
+            previousDescription = stringResource(R.string.stats_previous_year, years.last.toString()),
+            nextDescription = stringResource(R.string.stats_next_year, none),
+            onPrevious = { onSelect(years.last) },
+            onNext = null,
+            modifier = modifier,
+        )
+        return
+    }
     val previous = (year - 1).takeIf { it in years }
     val next = (year + 1).takeIf { it in years }
-    val none = stringResource(R.string.stats_no_year)
     PeriodSwitcher(
         text = year.toString(),
         previousDescription = stringResource(R.string.stats_previous_year, previous?.toString() ?: none),
-        nextDescription = stringResource(R.string.stats_next_year, next?.toString() ?: none),
+        nextDescription =
+            if (next != null) {
+                stringResource(R.string.stats_next_year, next.toString())
+            } else {
+                stringResource(R.string.stats_show_all_time)
+            },
         onPrevious = previous?.let { { onSelect(it) } },
-        onNext = next?.let { { onSelect(it) } },
+        onNext = next?.let { { onSelect(it) } } ?: onAllTime,
         modifier = modifier,
     )
+}
+
+/**
+ * Km over [year] against last year, with how far ahead or behind this year is at its newest reading; with a null
+ * [year] the odometer over all time. A note says that the line between the readings is an estimate.
+ */
+@Composable
+private fun KmSection(
+    history: KmHistory,
+    year: Int?,
+) {
+    val line = remember(history, year) { if (year != null) history.year(year) else history.allTime() }
+    val lastYear = remember(history, year) { year?.let { history.year(it - 1) } }
+    Section(
+        title = stringResource(if (year != null) R.string.stats_km_title_year else R.string.stats_km_title_all),
+        trailing = stringResource(R.string.unit_km),
+    ) {
+        if (line == null) {
+            SectionNote(
+                stringResource(if (year != null) R.string.stats_km_none_year else R.string.stats_km_none_all),
+            )
+            return@Section
+        }
+        val comparison = remember(line, lastYear) { compareYears(line, lastYear) }
+        val headline =
+            comparison?.let {
+                val km = formatKm(abs(it.differenceKm).roundToInt())
+                val signed =
+                    stringResource(
+                        if (it.differenceKm.roundToInt() >= 0) R.string.stats_km_more else R.string.stats_km_fewer,
+                        km,
+                    )
+                stringResource(R.string.stats_km_vs_last_year, signed, formatDayMonth(it.date))
+            }
+        val description =
+            if (year != null) {
+                val newest = line.dots.last()
+                stringResource(
+                    R.string.stats_km_description_year,
+                    year,
+                    formatKm(newest.km.roundToInt()),
+                    formatDayMonth(newest.date),
+                ) + (headline?.let { " $it." } ?: "")
+            } else {
+                stringResource(
+                    R.string.stats_km_description_all,
+                    formatDate(line.start),
+                    formatDate(line.end),
+                    formatKm(line.values.first().roundToInt()),
+                    formatKm(line.values.last().roundToInt()),
+                )
+            }
+        if (headline != null) {
+            Text(headline, style = RevlogTheme.typography.numberSmall, color = RevlogTheme.colors.text)
+        }
+        KmChart(line, lastYear, year, description)
+        SectionNote(stringResource(R.string.stats_km_estimate))
+    }
 }
 
 /** Total cost and average consumption large; cost per km, distance, last consumption and price per litre below. */
@@ -671,7 +778,7 @@ private fun ConsumptionChart(
 }
 
 /** Like [coerceIn], but [min] wins when the range is empty (a label wider than the space it has). */
-private fun Float.within(
+internal fun Float.within(
     min: Float,
     max: Float,
 ): Float = coerceAtMost(max).coerceAtLeast(min)
