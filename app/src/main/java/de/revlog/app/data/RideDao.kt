@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -46,6 +47,12 @@ abstract class RideDao {
     @Insert
     protected abstract suspend fun insertTrackPoints(points: List<TrackPoint>)
 
+    @Upsert
+    protected abstract suspend fun upsertParkedSpot(spot: ParkedSpot)
+
+    @Query("SELECT COUNT(*) FROM vehicle WHERE id = :id AND archivedAt IS NULL")
+    protected abstract suspend fun activeVehicleCount(id: Long): Int
+
     /** Saves a recorded or manual ride with its track and its odometer [reading], if any; returns the ride id. */
     @Transaction
     open suspend fun addRide(
@@ -71,16 +78,19 @@ abstract class RideDao {
     /**
      * Saves a finished recording like [addRide], once: when a recorded ride of the vehicle with the same start is
      * already there (saved before the recording could be cleared), returns its id instead. Null, and nothing saved,
-     * when the vehicle is gone (replaced by an import).
+     * when the vehicle is gone (replaced by an import). A [spot] replaces the vehicle's parked spot with the ride's
+     * save, unless the vehicle was archived meanwhile.
      */
     @Transaction
     open suspend fun addRecordedRide(
         ride: Ride,
         reading: OdometerReading?,
         track: List<TrackPoint>,
+        spot: ParkedSpot?,
     ): Long? {
         if (vehicleCount(ride.vehicleId) == 0) return null
         recordedRideId(ride.vehicleId, checkNotNull(ride.startedAt))?.let { return it }
+        if (spot != null && activeVehicleCount(ride.vehicleId) > 0) upsertParkedSpot(spot)
         return addRide(ride, reading, track)
     }
 

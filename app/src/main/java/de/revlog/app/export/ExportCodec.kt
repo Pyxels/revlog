@@ -17,7 +17,19 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** A kind of record in the export, named in import errors. */
-enum class Section { Vehicle, OdometerReading, ServiceTask, ServiceEntry, FuelEntry, Expense, Attachment, Ride }
+enum class Section {
+    Vehicle,
+    OdometerReading,
+    ServiceTask,
+    ServiceEntry,
+    FuelEntry,
+    Expense,
+    Attachment,
+    Ride,
+
+    /** Named by its vehicle's id. */
+    ParkedSpot,
+}
 
 /** Why a file cannot be imported. */
 sealed interface ImportError {
@@ -177,6 +189,13 @@ private val upgrades: Map<Int, (JsonObject) -> JsonObject> =
                     (vehicles?.let { mapOf("vehicles" to JsonArray(it)) } ?: emptyMap()),
             )
         },
+        // Format 7 adds the parked spots
+        6 to { document ->
+            require("parkedSpots" !in document) { "Unexpected field parkedSpots in format 6" }
+            JsonObject(
+                document + mapOf("formatVersion" to JsonPrimitive(7), "parkedSpots" to JsonArray(emptyList())),
+            )
+        },
     )
 
 /** The data.json of an export. */
@@ -297,6 +316,14 @@ private fun RideDto.valuesFit(): Boolean {
     }
 }
 
+/** The largest accuracy a parked spot may carry; anything worse is no position worth keeping. */
+const val MAX_SPOT_ACCURACY_METRES = 10_000.0
+
+private fun ParkedSpotDto.valuesFit() =
+    latitude.isFinite() && latitude in -90.0..90.0 && longitude.isFinite() && longitude in -180.0..180.0 &&
+        (accuracyMetres == null || (accuracyMetres.isFinite() && accuracyMetres in 0.0..MAX_SPOT_ACCURACY_METRES)) &&
+        parkedAt.inRange()
+
 private fun AttachmentDto.valuesFit() =
     listOfNotNull(serviceEntryId, fuelEntryId, expenseId).size == 1 && createdAt.inRange() &&
         FileKind.ofName(file)?.let { it.mimeType == mimeType } == true
@@ -311,6 +338,8 @@ fun validate(document: ExportDocument): ImportError? {
     badId(Section.Expense, document.expenses.map { it.id })?.let { return it }
     badId(Section.Attachment, document.attachments.map { it.id })?.let { return it }
     badId(Section.Ride, document.rides.map { it.id })?.let { return it }
+    // One spot per vehicle, named by the vehicle's id
+    badId(Section.ParkedSpot, document.parkedSpots.map { it.vehicleId })?.let { return it }
 
     document.vehicles.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Vehicle, it.id) }
     document.odometerReadings.firstOrNull { !it.valuesFit() }?.let {
@@ -328,6 +357,9 @@ fun validate(document: ExportDocument): ImportError? {
         return ImportError.BadValue(Section.Attachment, it.id)
     }
     document.rides.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Ride, it.id) }
+    document.parkedSpots.firstOrNull { !it.valuesFit() }?.let {
+        return ImportError.BadValue(Section.ParkedSpot, it.vehicleId)
+    }
 
     val vehicleIds = document.vehicles.mapTo(HashSet()) { it.id }
     val readings = document.odometerReadings.associateBy { it.id }
@@ -409,6 +441,9 @@ fun validate(document: ExportDocument): ImportError? {
         if (ride.trackFile != null && !usedTracks.add(ride.trackFile)) {
             return ImportError.Inconsistent(Section.Ride, ride.id)
         }
+    }
+    document.parkedSpots.forEach { spot ->
+        missingVehicle(Section.ParkedSpot, spot.vehicleId, spot.vehicleId)?.let { return it }
     }
     val serviceEntryIds = document.serviceEntries.mapTo(HashSet()) { it.id }
     val fuelEntryIds = document.fuelEntries.mapTo(HashSet()) { it.id }

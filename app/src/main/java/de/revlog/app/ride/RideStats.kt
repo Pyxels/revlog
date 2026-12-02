@@ -144,6 +144,9 @@ internal fun usable(track: Track): Track = track.map(::usableSegment).filter { i
 private fun usableSegment(segment: List<GpsPoint>): List<GpsPoint> =
     segment.filter { (it.accuracy ?: 0.0) <= MAX_ACCURACY_METRES }
 
+/** The last fix of [track] within [MAX_ACCURACY_METRES], in recording order: where the ride ended. */
+fun lastAccurateFix(track: Track): GpsPoint? = usable(track).lastOrNull()?.lastOrNull()
+
 /** [usable] with every elevation replaced by its smoothed one, see [smoothElevations]. */
 fun smoothedTrack(track: Track): Track =
     usable(track).map { segment ->

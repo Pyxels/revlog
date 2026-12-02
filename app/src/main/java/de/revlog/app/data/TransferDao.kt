@@ -35,12 +35,18 @@ abstract class TransferDao {
     @Query("SELECT * FROM ride ORDER BY id")
     protected abstract suspend fun rides(): List<Ride>
 
+    @Query("SELECT * FROM parked_spot ORDER BY vehicleId")
+    protected abstract suspend fun parkedSpots(): List<ParkedSpot>
+
     /** The stored track of one ride, blocking: the export writes it straight into the zip. */
     @Query("SELECT * FROM track_point WHERE rideId = :rideId ORDER BY id")
     abstract fun trackPointsBlocking(rideId: Long): List<TrackPoint>
 
     @Query("DELETE FROM task_reminder")
     protected abstract suspend fun deleteTaskReminders()
+
+    @Query("DELETE FROM parked_spot")
+    protected abstract suspend fun deleteParkedSpots()
 
     @Query("DELETE FROM track_point")
     protected abstract suspend fun deleteTrackPoints()
@@ -100,6 +106,9 @@ abstract class TransferDao {
     protected abstract suspend fun insertRides(rides: List<Ride>)
 
     @Insert
+    protected abstract suspend fun insertParkedSpots(spots: List<ParkedSpot>)
+
+    @Insert
     abstract suspend fun insertTrackPoints(points: List<TrackPoint>)
 
     /** A consistent snapshot of every table. */
@@ -115,6 +124,7 @@ abstract class TransferDao {
             expenses = expenses(),
             attachments = attachments(),
             rides = rides(),
+            parkedSpots = parkedSpots(),
         )
 
     /**
@@ -128,6 +138,7 @@ abstract class TransferDao {
         insertTracks: suspend () -> Unit,
     ) {
         deleteTaskReminders()
+        deleteParkedSpots()
         deleteTrackPoints()
         deleteRides()
         deleteAttachments()
@@ -147,6 +158,7 @@ abstract class TransferDao {
         insertExpenses(data.expenses)
         insertAttachments(data.attachments)
         insertRides(data.rides)
+        insertParkedSpots(data.parkedSpots)
         insertTracks()
     }
 }

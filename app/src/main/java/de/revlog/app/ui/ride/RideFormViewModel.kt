@@ -10,14 +10,17 @@ import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
+import de.revlog.app.data.ParkedSpot
 import de.revlog.app.data.Ride
 import de.revlog.app.data.RideDetails
 import de.revlog.app.data.Vehicle
 import de.revlog.app.format.distanceInputText
 import de.revlog.app.format.parseDistanceMetres
 import de.revlog.app.recording.RideStatus
+import de.revlog.app.ride.GpsPoint
 import de.revlog.app.ride.RideStats
 import de.revlog.app.ride.Track
+import de.revlog.app.ride.lastAccurateFix
 import de.revlog.app.ride.rideStats
 import de.revlog.app.ride.storedTrack
 import de.revlog.app.ui.components.trimmedOrNull
@@ -55,9 +58,9 @@ sealed interface RideFormMode {
 enum class RideField { Distance, Odometer }
 
 /**
- * Finishing a recorded ride (title, note, optional odometer, stats shown), editing one, or adding and editing a
- * manual ride (date, distance, note). The odometer is optional; a value is checked against its neighbours like any
- * reading. On finish the stats come from the full recording, only the simplified track is stored, and the raw
+ * Finishing a recorded ride (title, note, optional odometer, whether its end is the parked spot, stats shown),
+ * editing one, or adding and editing a manual ride (date, distance, note). The odometer is optional; a value is
+ * checked against its neighbours like any reading. On finish the stats come from the full recording, only the simplified track is stored, and the raw
  * recording is deleted once the ride is saved.
  */
 class RideFormViewModel(
@@ -80,6 +83,13 @@ class RideFormViewModel(
     /** Stats of the stopped recording (finish) or of the stored ride (edit); null for a manual ride or while loading. */
     var stats by mutableStateOf<RideStats?>(null)
         private set
+
+    /** The last accurate fix of the stopped recording, offered as the vehicle's parked spot; null without one. */
+    var endFix by mutableStateOf<GpsPoint?>(null)
+        private set
+
+    /** Whether saving the finished ride also saves [endFix] as the parked spot; on by default. */
+    var saveParked by mutableStateOf(true)
 
     /** Start of the stopped recording, for the default title. */
     var startedAt by mutableStateOf<Instant?>(null)
@@ -138,6 +148,7 @@ class RideFormViewModel(
         val start = points.minOfOrNull { it.time } ?: live.startedAt
         val end = points.maxOfOrNull { it.time } ?: live.stoppedAt ?: start
         startedAt = start
+        endFix = lastAccurateFix(raw)
         odometer.date = end.atZone(ZoneId.systemDefault()).toLocalDate()
         stats = withContext(Dispatchers.Default) { rideStats(raw, afterAutoPause) }
     }
@@ -246,7 +257,17 @@ class RideFormViewModel(
                 title = title.trimmedOrNull(),
                 notes = notes.trimmedOrNull(),
             )
-        val id = container.rides.addRecorded(ride, reading(km), track) ?: return null
+        val spot =
+            endFix?.takeIf { saveParked }?.let {
+                ParkedSpot(
+                    vehicleId = vehicleId,
+                    lat = it.lat,
+                    lon = it.lon,
+                    accuracyMetres = it.accuracy,
+                    parkedAt = it.time,
+                )
+            }
+        val id = container.rides.addRecorded(ride, reading(km), track, spot) ?: return null
         // Saved: the raw recording goes only now, so a failed save keeps it
         recorder.clear()
         return id

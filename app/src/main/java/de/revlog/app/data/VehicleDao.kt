@@ -70,10 +70,25 @@ abstract class VehicleDao {
     }
 
     @Query("UPDATE vehicle SET archivedAt = :at, saleDate = :saleDate, salePriceCents = :salePriceCents WHERE id = :id")
-    abstract suspend fun setArchived(
+    protected abstract suspend fun setArchived(
         id: Long,
         at: Instant,
         saleDate: LocalDate?,
         salePriceCents: Long?,
     )
+
+    @Query("DELETE FROM parked_spot WHERE vehicleId = :vehicleId")
+    protected abstract suspend fun deleteParkedSpot(vehicleId: Long)
+
+    /** Archives a vehicle with its sale data; its parked spot goes, since it no longer stands there for the user. */
+    @Transaction
+    open suspend fun archive(
+        id: Long,
+        at: Instant,
+        saleDate: LocalDate?,
+        salePriceCents: Long?,
+    ) {
+        setArchived(id, at, saleDate, salePriceCents)
+        deleteParkedSpot(id)
+    }
 }

@@ -56,8 +56,8 @@ import de.revlog.app.ui.whatsnew.WhatsNewViewModel
 import java.time.LocalDate
 
 /**
- * The dashboard: the banner of a ride being recorded, odometer, quick actions (ride starts recording), the service
- * tasks and the key figures.
+ * The dashboard: the banner of a ride being recorded, odometer, quick actions (ride starts recording), where the
+ * vehicle is parked ([parking], see [ParkingSection]), the service tasks and the key figures.
  */
 @Composable
 fun OverviewScreen(
@@ -66,6 +66,7 @@ fun OverviewScreen(
     tasksViewModel: ServiceTasksViewModel,
     statsViewModel: StatsViewModel,
     whatsNewViewModel: WhatsNewViewModel,
+    parking: @Composable () -> Unit,
     onUpdateReading: () -> Unit,
     onAddFuel: () -> Unit,
     onAddService: () -> Unit,
@@ -100,6 +101,7 @@ fun OverviewScreen(
             onAddExpense = onAddExpense,
             onStartRide = onStartRide,
         )
+        parking()
         val list = tasks
         if (!list.isNullOrEmpty()) ServiceSection(list, onOpenTasks)
         figures?.let { KeyFigures(it) }

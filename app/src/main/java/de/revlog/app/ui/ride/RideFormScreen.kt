@@ -23,8 +23,10 @@ import de.revlog.app.ui.components.Figure
 import de.revlog.app.ui.components.FiguresPanel
 import de.revlog.app.ui.components.FormHeader
 import de.revlog.app.ui.components.FormScaffold
+import de.revlog.app.ui.components.Panel
 import de.revlog.app.ui.components.PanelButton
 import de.revlog.app.ui.components.PrimaryButton
+import de.revlog.app.ui.components.SwitchRow
 import de.revlog.app.ui.components.TextWell
 import de.revlog.app.ui.components.WellInput
 import de.revlog.app.ui.icons.RevlogIcons
@@ -33,7 +35,8 @@ import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.vehicle.vehicleFormSubtitle
 
 /**
- * Finish a recorded ride (its figures, title, note and an optional odometer), edit one, or add or edit a manual
+ * Finish a recorded ride (its figures, title, note, an optional odometer and whether its end becomes the parked
+ * spot), edit one, or add or edit a manual
  * ride (date, distance, note). [onDone] gets the ride's id; [onClose] leaves without saving (a stopped recording
  * stays and can be finished later) and also follows a discard.
  */
@@ -164,6 +167,16 @@ fun RideFormScreen(
                     },
                 focusRequester = focus.getValue(RideField.Odometer),
             )
+            if (finishing && viewModel.endFix != null) {
+                Panel {
+                    SwitchRow(
+                        title = stringResource(R.string.ride_save_parked),
+                        help = stringResource(R.string.ride_save_parked_help),
+                        checked = viewModel.saveParked,
+                        onCheckedChange = { viewModel.saveParked = it },
+                    )
+                }
+            }
         }
         if (viewModel.showNotes) {
             TextWell(

@@ -7,6 +7,7 @@ import de.revlog.app.data.Expense
 import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
+import de.revlog.app.data.ParkedSpot
 import de.revlog.app.data.Ride
 import de.revlog.app.data.ServiceEntry
 import de.revlog.app.data.ServiceEntryTask
@@ -33,7 +34,7 @@ import java.time.format.DateTimeParseException
  */
 
 /** The format this app writes. Files with a higher version are refused. */
-const val FORMAT_VERSION = 6
+const val FORMAT_VERSION = 7
 
 @Serializable
 data class ExportDocument(
@@ -53,6 +54,8 @@ data class ExportDocument(
     val attachments: List<AttachmentDto> = emptyList(),
     /** Since format 5. */
     val rides: List<RideDto> = emptyList(),
+    /** Since format 7. */
+    val parkedSpots: List<ParkedSpotDto> = emptyList(),
 )
 
 @Serializable
@@ -229,6 +232,19 @@ data class RideDto(
     val trackFile: String? = null,
 )
 
+/**
+ * Where a vehicle was parked last, at most one per vehicle: WGS84 degrees, the fix's horizontal accuracy in metres
+ * when known, and the time of the fix.
+ */
+@Serializable
+data class ParkedSpotDto(
+    val vehicleId: Long,
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMetres: Double? = null,
+    @Serializable(InstantSerializer::class) val parkedAt: Instant,
+)
+
 /** The name of a recorded ride's track file under `tracks/` in the export zip. */
 fun trackFileName(rideId: Long): String = "$rideId.csv"
 
@@ -282,6 +298,7 @@ fun AllData.toDocument(
         expenses = expenses.sortedBy { it.id }.map { it.toDto() },
         attachments = attachments.sortedBy { it.id }.map { it.toDto() },
         rides = rides.sortedBy { it.id }.map { it.toDto() },
+        parkedSpots = parkedSpots.sortedBy { it.vehicleId }.map { it.toDto() },
     )
 }
 
@@ -310,6 +327,7 @@ fun ExportDocument.toAllData(today: LocalDate = LocalDate.now()): AllData {
         expenses = expenses.map { it.toEntity() },
         attachments = attachments.map { it.toEntity() },
         rides = rides.map { it.toEntity() },
+        parkedSpots = parkedSpots.map { it.toEntity() },
     )
 }
 
@@ -569,4 +587,22 @@ private fun RideDto.toEntity() =
         title = title,
         notes = notes,
         readingId = readingId,
+    )
+
+private fun ParkedSpot.toDto() =
+    ParkedSpotDto(
+        vehicleId = vehicleId,
+        latitude = lat,
+        longitude = lon,
+        accuracyMetres = accuracyMetres,
+        parkedAt = parkedAt,
+    )
+
+private fun ParkedSpotDto.toEntity() =
+    ParkedSpot(
+        vehicleId = vehicleId,
+        lat = latitude,
+        lon = longitude,
+        accuracyMetres = accuracyMetres,
+        parkedAt = parkedAt,
     )

@@ -33,14 +33,15 @@ class RideRepository(
     ): Long = dao.addRide(ride, reading, track.toTrackPoints(rideId = 0))
 
     /**
-     * Saves a finished recording with its [track] and [reading]; returns its id, the id of the same recording saved
+     * Saves a finished recording with its [track], [reading] and the vehicle's new parked [spot]; returns its id, the id of the same recording saved
      * before, or null when its vehicle is gone. See [RideDao.addRecordedRide].
      */
     suspend fun addRecorded(
         ride: Ride,
         reading: OdometerReading?,
         track: Track,
-    ): Long? = dao.addRecordedRide(ride, reading, track.toTrackPoints(rideId = 0))
+        spot: ParkedSpot? = null,
+    ): Long? = dao.addRecordedRide(ride, reading, track.toTrackPoints(rideId = 0), spot)
 
     /**
      * Updates the ride and its odometer [reading]: null removes it, one with id 0 is added, else it is updated in

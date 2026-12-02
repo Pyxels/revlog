@@ -31,6 +31,8 @@ import de.revlog.app.ui.navigation.ServiceRoute
 import de.revlog.app.ui.navigation.StatsRoute
 import de.revlog.app.ui.navigation.TimelineRoute
 import de.revlog.app.ui.overview.OverviewScreen
+import de.revlog.app.ui.overview.ParkingSection
+import de.revlog.app.ui.overview.ParkingViewModel
 import de.revlog.app.ui.ride.RidesActions
 import de.revlog.app.ui.ride.RidesScreen
 import de.revlog.app.ui.ride.RidesViewModel
@@ -126,6 +128,12 @@ fun VehicleScaffold(
                         tasksViewModel = appViewModel(key) { ServiceTasksViewModel(it, vehicle.id) },
                         statsViewModel = appViewModel(key) { StatsViewModel(it, vehicle.id) },
                         whatsNewViewModel = appViewModel { WhatsNewViewModel(it) },
+                        parking = {
+                            ParkingSection(
+                                vehicleName = vehicle.name,
+                                viewModel = appViewModel(key) { ParkingViewModel(it, vehicle.id) },
+                            )
+                        },
                         onUpdateReading = actions.onUpdateReading,
                         onAddFuel = actions.onAddFuel,
                         onAddService = actions.onAddService,

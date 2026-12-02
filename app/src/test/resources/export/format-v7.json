@@ -1,0 +1,273 @@
+{
+    "formatVersion": 7,
+    "appVersion": "0.1.0",
+    "exportedAt": "2026-12-01T09:30:00Z",
+    "vehicles": [
+        {
+            "id": 1,
+            "name": "Tracer",
+            "type": "motorcycle",
+            "make": "Yamaha",
+            "model": "Tracer 9 GT",
+            "year": 2022,
+            "plate": "B-RL 900",
+            "vin": "JYARN531000012345",
+            "purchaseDate": "2022-04-09",
+            "purchasePriceCents": 1049900,
+            "startOdometerKm": 1200,
+            "archivedAt": null,
+            "saleDate": null,
+            "salePriceCents": null,
+            "photoFile": "3f0c5a9e-2b7d-4c1a-9e8f-6d5b4a3c2e10.jpg",
+            "tyreFront": "120/70 ZR17",
+            "tyreRear": "180/55 ZR17",
+            "trackingStartDate": "2026-06-14",
+            "trackingStartKm": 18900
+        },
+        {
+            "id": 2,
+            "name": "Golf",
+            "type": "car",
+            "make": null,
+            "model": null,
+            "year": null,
+            "plate": null,
+            "vin": null,
+            "purchaseDate": null,
+            "purchasePriceCents": null,
+            "startOdometerKm": 85000,
+            "archivedAt": "2026-03-12T17:45:10.250Z",
+            "saleDate": "2026-03-12",
+            "salePriceCents": 450050,
+            "photoFile": null,
+            "tyreFront": "205/55 R16",
+            "tyreRear": "205/55 R16",
+            "trackingStartDate": "2025-12-01",
+            "trackingStartKm": 85000
+        }
+    ],
+    "odometerReadings": [
+        {
+            "id": 1,
+            "vehicleId": 1,
+            "date": "2026-06-01",
+            "km": 18250,
+            "source": "manual"
+        },
+        {
+            "id": 2,
+            "vehicleId": 1,
+            "date": "2026-06-14",
+            "km": 18900,
+            "source": "service"
+        },
+        {
+            "id": 3,
+            "vehicleId": 2,
+            "date": "2026-01-20",
+            "km": 131400,
+            "source": "service"
+        },
+        {
+            "id": 4,
+            "vehicleId": 1,
+            "date": "2026-07-02",
+            "km": 19210,
+            "source": "fuel"
+        },
+        {
+            "id": 5,
+            "vehicleId": 1,
+            "date": "2026-07-19",
+            "km": 19480,
+            "source": "fuel"
+        },
+        {
+            "id": 6,
+            "vehicleId": 1,
+            "date": "2026-11-21",
+            "km": 21830,
+            "source": "ride"
+        }
+    ],
+    "serviceTasks": [
+        {
+            "id": 1,
+            "vehicleId": 1,
+            "name": "Oil and filter",
+            "intervalKm": 10000,
+            "intervalMonths": 12,
+            "warnKm": null,
+            "warnDays": null,
+            "notes": null
+        },
+        {
+            "id": 2,
+            "vehicleId": 1,
+            "name": "Chain lube",
+            "intervalKm": 500,
+            "intervalMonths": null,
+            "warnKm": 0,
+            "warnDays": 14,
+            "notes": "Motul chain paste"
+        },
+        {
+            "id": 3,
+            "vehicleId": 2,
+            "name": "Inspection",
+            "intervalKm": 30000,
+            "intervalMonths": 24,
+            "warnKm": null,
+            "warnDays": null,
+            "notes": null
+        }
+    ],
+    "serviceEntries": [
+        {
+            "id": 1,
+            "vehicleId": 1,
+            "readingId": 2,
+            "costCents": 8990,
+            "diy": true,
+            "workshop": null,
+            "notes": "Oil 10W-40, Hiflo filter",
+            "taskIds": [1, 2]
+        },
+        {
+            "id": 2,
+            "vehicleId": 2,
+            "readingId": 3,
+            "costCents": null,
+            "diy": false,
+            "workshop": "Autohaus Nord",
+            "notes": null,
+            "taskIds": []
+        }
+    ],
+    "fuelEntries": [
+        {
+            "id": 1,
+            "vehicleId": 1,
+            "readingId": 4,
+            "millilitres": 14200,
+            "totalPriceCents": 2485,
+            "fullTank": true,
+            "missedPrevious": false,
+            "station": "Aral Hauptstraße",
+            "notes": null
+        },
+        {
+            "id": 2,
+            "vehicleId": 1,
+            "readingId": 5,
+            "millilitres": 12634,
+            "totalPriceCents": 2205,
+            "fullTank": false,
+            "missedPrevious": true,
+            "station": null,
+            "notes": "Half tank before the pass"
+        }
+    ],
+    "expenses": [
+        {
+            "id": 1,
+            "vehicleId": 1,
+            "date": "2026-03-01",
+            "category": "insurance",
+            "amountCents": 18640,
+            "notes": "Yearly, paid in March"
+        },
+        {
+            "id": 2,
+            "vehicleId": 1,
+            "date": "2026-11-02",
+            "category": "other",
+            "amountCents": 3990,
+            "notes": null
+        },
+        {
+            "id": 3,
+            "vehicleId": 2,
+            "date": "2026-01-10",
+            "category": "tax",
+            "amountCents": 4600,
+            "notes": null
+        }
+    ],
+    "attachments": [
+        {
+            "id": 1,
+            "serviceEntryId": 1,
+            "fuelEntryId": null,
+            "expenseId": null,
+            "file": "8a41d2c7-5e3b-4f60-b9d1-0c7e2f4a6b58.pdf",
+            "mimeType": "application/pdf",
+            "createdAt": "2026-06-14T16:02:11Z"
+        },
+        {
+            "id": 2,
+            "serviceEntryId": null,
+            "fuelEntryId": 2,
+            "expenseId": null,
+            "file": "b7e9f310-4c2a-4d8e-a6f5-91d3c0b2e7a4.jpg",
+            "mimeType": "image/jpeg",
+            "createdAt": "2026-07-19T08:15:42.500Z"
+        },
+        {
+            "id": 3,
+            "serviceEntryId": null,
+            "fuelEntryId": null,
+            "expenseId": 1,
+            "file": "e2c4a6b8-1d3f-4e5a-8b7c-9d0e1f2a3b4c.jpg",
+            "mimeType": "image/jpeg",
+            "createdAt": "2026-03-01T12:00:00Z"
+        }
+    ],
+    "rides": [
+        {
+            "id": 1,
+            "vehicleId": 1,
+            "date": "2026-11-21",
+            "manual": false,
+            "distanceMetres": 212400,
+            "startedAt": "2026-11-21T09:12:00Z",
+            "endedAt": "2026-11-21T14:04:30Z",
+            "durationSeconds": 17550,
+            "movingSeconds": 13680,
+            "averageSpeedMps": 15.5,
+            "maxSpeedMps": 35.25,
+            "elevationGainMetres": 2340,
+            "title": "Harz loop",
+            "notes": "First frost past Torfhaus.",
+            "readingId": 6,
+            "trackFile": "1.csv"
+        },
+        {
+            "id": 2,
+            "vehicleId": 2,
+            "date": "2026-02-01",
+            "manual": true,
+            "distanceMetres": 48000,
+            "startedAt": null,
+            "endedAt": null,
+            "durationSeconds": null,
+            "movingSeconds": null,
+            "averageSpeedMps": null,
+            "maxSpeedMps": null,
+            "elevationGainMetres": null,
+            "title": null,
+            "notes": "Commute week",
+            "readingId": null,
+            "trackFile": null
+        }
+    ],
+    "parkedSpots": [
+        {
+            "vehicleId": 1,
+            "latitude": 51.8003512,
+            "longitude": 10.6157448,
+            "accuracyMetres": 6.5,
+            "parkedAt": "2026-11-30T17:12:45Z"
+        }
+    ]
+}
