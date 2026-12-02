@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -46,7 +47,7 @@ fun TrackOutline(
             }
             onDrawBehind {
                 drawPath(path, color, style = stroke)
-                dots.forEach { drawCircle(color, radius = 1.5.dp.toPx(), center = it) }
+                dots.forEach { drawCircle(color, radius = stroke.width / 2, center = it) }
             }
         },
     )
@@ -62,19 +63,24 @@ fun RideTile(
     outlines: RideOutlines,
     modifier: Modifier = Modifier,
 ) {
-    val initial = if (ride.manual) emptyList() else outlines.cached(ride)
-    val outline by produceState(initial, ride.id, ride.startedAt) {
-        if (value == null) value = outlines.of(ride)
-    }
-    val loaded = outline ?: return
-    if (loaded.isEmpty()) {
-        Icon(
-            RevlogIcons.Rides,
-            contentDescription = null,
-            tint = RevlogTheme.colors.text,
-            modifier = modifier.size(20.dp),
-        )
-    } else {
-        TrackOutline(loaded, modifier.size(28.dp))
+    // Keyed, so a row that gets another ride starts from that ride's state, not the last one's
+    key(ride.id, ride.startedAt, ride.manual) {
+        val initial = if (ride.manual) emptyList() else outlines.cached(ride)
+        val outline by produceState(initial) {
+            if (value == null) value = outlines.of(ride)
+        }
+        val loaded = outline
+        if (loaded == null) {
+            // Blank while it loads
+        } else if (loaded.isEmpty()) {
+            Icon(
+                RevlogIcons.Rides,
+                contentDescription = null,
+                tint = RevlogTheme.colors.text,
+                modifier = modifier.size(20.dp),
+            )
+        } else {
+            TrackOutline(loaded, modifier.size(28.dp))
+        }
     }
 }
