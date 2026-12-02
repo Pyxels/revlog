@@ -8,6 +8,7 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+- The overview now shows the due service tasks and key figures.
 - Stats show your kilometres over the year next to last year's, and the odometer over all time.
 - Rides show how many kilometres were on roads you had never ridden before.
 - The Rides tab has a map of all your rides, where the roads you ride most glow brightest.
