@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
@@ -76,6 +77,9 @@ private val CasingWidth = 5.5.dp
 
 /** Alpha of a track line; lines add up, so about four rides on a road reach the full accent and more glow brighter. */
 private const val LINE_ALPHA = 0.25f
+
+/** How much of the other tracks' glow stays while a ride is selected, so the selected one stands out. */
+private const val DIMMED_GLOW = 0.3f
 
 /** How far from a tap a line still counts as tapped. */
 private val HitTolerance = 20.dp
@@ -206,7 +210,7 @@ private fun totalDurationText(seconds: Long): String {
 /**
  * The tracks of [map] on a blank canvas, north up, fitted on open: each a thin accent line at low alpha, added up so
  * roads ridden often glow brighter. Pinch zooms, a drag pans (both bounded); a tap selects the ride whose line is
- * nearest within [HitTolerance], drawn at full strength on top with a chip that opens it; a tap elsewhere clears it.
+ * nearest within [HitTolerance], drawn at full strength on top of the dimmed others with a chip that opens it; a tap elsewhere clears it.
  */
 @Composable
 private fun RideMapCanvas(
@@ -291,6 +295,15 @@ private fun RideMapCanvas(
                                     blendMode = BlendMode.Plus,
                                 )
                             }
+                        }
+                        if (selected in ridePaths.indices) {
+                            // A ground-coloured veil dims the other tracks, the busiest roads included
+                            drawRect(
+                                colors.ground,
+                                topLeft = Offset(left, top),
+                                size = Size(right - left, bottom - top),
+                                alpha = 1 - DIMMED_GLOW,
+                            )
                         }
                         if (selected in ridePaths.indices && visible(selected)) {
                             val path = ridePaths[selected]
