@@ -8,6 +8,7 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+- revlog remembers where each vehicle is parked, from the end of a ride or "I parked here" on the overview, and opens it in your maps app.
 - Vehicles can now store their front and rear tyre sizes, shown on the garage card.
 - A new tracking start date and odometer per vehicle lets you add older entries without skewing cost per km and consumption.
 - Settings can now be opened from the ⋮ menu on any page that has one.

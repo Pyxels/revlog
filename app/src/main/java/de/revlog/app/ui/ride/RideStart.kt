@@ -10,6 +10,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,15 +49,18 @@ fun Context.canRecordRides(): Boolean =
 
 /**
  * Runs an action that needs precise location ([withLocation]): at once when allowed, else after asking for it
- * (with the notification permission, so the recording notification shows). A refusal shows a dialog that explains
- * it and leads to the app settings; nothing else is blocked.
+ * (for rides with the notification permission, so the recording notification shows). A refusal shows a dialog that
+ * explains it and leads to the app settings; nothing else is blocked.
  */
 class LocationGate(
     val withLocation: (() -> Unit) -> Unit,
 )
 
 @Composable
-fun rememberLocationGate(): LocationGate {
+fun rememberLocationGate(
+    @StringRes explanation: Int = R.string.ride_location_text,
+    withNotifications: Boolean = true,
+): LocationGate {
     val context = LocalContext.current
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     var explain by rememberSaveable { mutableStateOf(false) }
@@ -81,7 +85,7 @@ fun rememberLocationGate(): LocationGate {
             },
             text = {
                 Text(
-                    stringResource(R.string.ride_location_text),
+                    stringResource(explanation),
                     style = RevlogTheme.typography.bodyLong,
                     color = RevlogTheme.colors.muted,
                 )
@@ -114,7 +118,7 @@ fun rememberLocationGate(): LocationGate {
             },
         )
     }
-    return remember(context, launcher) {
+    return remember(context, launcher, withNotifications) {
         LocationGate { action ->
             if (context.canRecordRides()) {
                 action()
@@ -127,7 +131,7 @@ fun rememberLocationGate(): LocationGate {
                     listOfNotNull(
                         Manifest.permission.ACCESS_FINE_LOCATION,
                         Manifest.permission.ACCESS_COARSE_LOCATION,
-                        Manifest.permission.POST_NOTIFICATIONS.takeUnless { notifications },
+                        Manifest.permission.POST_NOTIFICATIONS.takeUnless { notifications || !withNotifications },
                     )
                 launcher.launch(permissions.toTypedArray())
             }

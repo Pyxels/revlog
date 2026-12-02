@@ -565,5 +565,6 @@ private fun sectionName(section: Section): String =
             Section.Expense -> R.string.section_expense
             Section.Attachment -> R.string.section_attachment
             Section.Ride -> R.string.section_ride
+            Section.ParkedSpot -> R.string.section_parked_spot
         },
     )

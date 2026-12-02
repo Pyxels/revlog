@@ -52,7 +52,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - GPS recording of a ride or trip for a chosen vehicle: start, pause, stop. Auto-pause when standing still. One recording at a time; it starts from the overview's ride action or the Rides tab, which ask for precise location (only while in use, no background location) and explain a refusal without blocking anything else.
 - Runs as a foreground service with an ongoing notification, so it survives the screen being off. Uses the platform `LocationManager`, no Google Play Services. While Android's battery optimization applies to the app, the Rides tab, the live screen and settings show a notice that leads to the system dialog to turn it off.
 - The raw points are written to a log in app storage as they come in. A recording cut off by the app being closed comes back paused on the next start and can be resumed or stopped.
-- Stopping leads to the finish form: the figures, a title (defaults to time of day and date, "Morning ride, 21 Nov"), a note and the optional odometer. Closing it keeps the stopped ride for later; it can also be discarded.
+- Stopping leads to the finish form: the figures, a title (defaults to time of day and date, "Morning ride, 21 Nov"), a note, the optional odometer and "Save as parked here" (on by default, shown when the ride has an accurate fix). Closing it keeps the stopped ride for later; it can also be discarded.
 - Per ride: distance, duration, moving time, average and max speed, elevation gain, title and note.
 - Points are recorded once per second. On save the stats are computed from the full data, then the track is simplified (points on straights dropped, corners kept, plus at least one point every 5 seconds so speed and elevation over time stay) and only the simplified track is stored.
 - Distance counts the moving stretches plus the straight line across each auto-pause, so crawling in a jam counts; a manual pause adds nothing (the vehicle may have been carried). The live distance follows the same rule.
@@ -61,6 +61,12 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - GPX export per ride for viewing in other apps.
 - Rides can also be entered manually (date, distance, note) when nothing was recorded.
 - Ride detail: date and times, the track (north up, start and end marked, scale bar), below it an elevation profile and a speed graph against distance (each only with data; pauses are gaps), distance and moving time, duration, average and max speed, elevation gain, the odometer at the finish and the note. Track and graphs share one scrub position: dragging any of them marks the same point on all three, the graphs with a tooltip. Edit (title, note, odometer; a manual ride's date, distance and note) and delete sit behind "more".
+
+### Parked spot
+- One spot per vehicle, where it was parked last: position, accuracy and time of the fix. Every save replaces it.
+- Saved by finishing a ride ("Save as parked here": its last accurate fix) or with "I parked here" on the overview, which takes one fix from the platform `LocationManager` (within 30 m, waiting up to a minute). Precise location only while in use, asked and refused as for rides. Progress and failures show in place, no toasts.
+- The overview shows its age ("2 h ago"), the coordinates with their accuracy, "Open in maps" (hands a `geo:` link to another app; says so in place when none takes it) and a trash button that clears it after a confirmation.
+- Archiving the vehicle clears it. It is in the export.
 
 ### Attachments
 - Photos (camera or picker) and PDFs on service entries, fill-ups and expenses, e.g. receipts and workshop invoices.
@@ -95,7 +101,7 @@ The app opens directly on the dashboard of the vehicle used last; with an empty 
 
 Each vehicle has five bottom tabs:
 
-1. **Overview**: the dashboard. Odometer with quick update, due and upcoming tasks, key figures, quick actions (add fuel, add service, add expense, start ride).
+1. **Overview**: the dashboard. Odometer with quick update, quick actions (add fuel, add service, add expense, start ride), the parked spot (or "I parked here"), due and upcoming tasks, key figures.
 2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride). Manual odometer readings appear under "all" only and open for edit or delete.
 3. **Service**: task list with status and intervals, most urgent first.
 4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (from the tracking start), and two simple charts: consumption per fill-up with the average marked, and costs by category. When entries exist before the tracking start, a note under the consumption chart says where the figures start, in that year and the years before. Below the year, the total cost of ownership over all years (with the tracking start when entries exist before it).
@@ -136,6 +142,7 @@ Each vehicle has five bottom tabs:
 | `Expense` | vehicle, date, category, amount, notes? (no reading) |
 | `Ride` | vehicle, date, manual, distance, start?, end?, duration?, movingTime?, avg and max speed?, elevation gain?, title?, notes?, reading? (odometer at the finish, source ride) |
 | `TrackPoint` | ride, segment (split at pauses), time, lat, lon, elevation?, speed? (simplified track only) |
+| `ParkedSpot` | vehicle (at most one per vehicle), lat, lon, accuracy?, parkedAt (time of the fix) |
 | `Attachment` | owner (exactly one service entry, fill-up or expense), file name, mime type, createdAt |
 
 A service or fuel entry points to its `OdometerReading` (source service or fuel), which holds the date and km; editing or deleting the entry does the same to the reading.

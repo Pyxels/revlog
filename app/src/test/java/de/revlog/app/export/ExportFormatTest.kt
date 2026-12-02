@@ -8,6 +8,7 @@ import de.revlog.app.data.Expense
 import de.revlog.app.data.FuelEntry
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
+import de.revlog.app.data.ParkedSpot
 import de.revlog.app.data.Ride
 import de.revlog.app.data.ServiceEntry
 import de.revlog.app.data.ServiceEntryTask
@@ -216,7 +217,8 @@ class ExportFormatTest {
                 ),
         )
 
-    private val sample =
+    /** The data of the format 6 golden file: no parked spots yet. */
+    private val sampleV6 =
         sampleV5.copy(
             vehicles =
                 sampleV5.vehicles.map {
@@ -235,6 +237,20 @@ class ExportFormatTest {
                         )
                     }
                 },
+        )
+
+    private val sample =
+        sampleV6.copy(
+            parkedSpots =
+                listOf(
+                    ParkedSpot(
+                        vehicleId = 1,
+                        lat = 51.8003512,
+                        lon = 10.6157448,
+                        accuracyMetres = 6.5,
+                        parkedAt = Instant.parse("2026-11-30T17:12:45Z"),
+                    ),
+                ),
         )
 
     /**
@@ -299,6 +315,7 @@ class ExportFormatTest {
                 expenses = sample.expenses.reversed(),
                 attachments = sample.attachments.reversed(),
                 rides = sample.rides.reversed(),
+                parkedSpots = sample.parkedSpots.reversed(),
             )
         assertEquals(
             encodeExport(sample.toDocument("0.1.0", exportedAt)),
@@ -347,6 +364,14 @@ class ExportFormatTest {
     }
 
     @Test
+    fun `format 6 golden file keeps importing`() {
+        val preview = parseValid(golden(6))
+        assertEquals(6, preview.formatVersion)
+        assertEquals(sampleV6, preview.data)
+        assertEquals(exportedAt, preview.exportedAt)
+    }
+
+    @Test
     fun `the current format writes the golden file`() {
         // Fails when the written format changes; then bump FORMAT_VERSION and keep the old golden file importing
         val written = encodeExport(sample.toDocument("0.1.0", exportedAt))
@@ -359,17 +384,17 @@ class ExportFormatTest {
     fun `a newer format version is refused`() {
         assertEquals(
             ImportError.NewerVersion(FORMAT_VERSION + 1),
-            errorOf(goldenWith("\"formatVersion\": 6", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
+            errorOf(goldenWith("\"formatVersion\": 7", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
         )
     }
 
     @Test
     fun `a missing or impossible format version is refused`() {
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 6,", "")))
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 6", "\"formatVersion\": 0")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 7,", "")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 7", "\"formatVersion\": 0")))
         assertEquals(
             ImportError.UnknownVersion,
-            errorOf(goldenWith("\"formatVersion\": 6", "\"formatVersion\": \"6\"")),
+            errorOf(goldenWith("\"formatVersion\": 7", "\"formatVersion\": \"7\"")),
         )
     }
 
@@ -975,6 +1000,52 @@ class ExportFormatTest {
         assertEquals(
             ImportError.BadValue(Section.Vehicle, 1),
             errorOf(goldenWith("\"2026-06-14\"", "\"2201-01-01\"")),
+        )
+    }
+
+    @Test
+    fun `a format 6 file gains no parked spots`() {
+        assertEquals(emptyList<ParkedSpot>(), parseValid(golden(6)).data.parkedSpots)
+        val withSpots =
+            golden(6).replaceFirst("\"formatVersion\": 6,", "\"formatVersion\": 6, \"parkedSpots\": [],")
+        assertTrue(errorOf(withSpots) is ImportError.Malformed)
+    }
+
+    @Test
+    fun `parked spots off the globe or out of range are refused`() {
+        val bad =
+            listOf(
+                "\"latitude\": 51.8003512" to "\"latitude\": 90.5",
+                "\"latitude\": 51.8003512" to "\"latitude\": -90.0000001",
+                "\"longitude\": 10.6157448" to "\"longitude\": 180.5",
+                "\"longitude\": 10.6157448" to "\"longitude\": -181",
+                "\"accuracyMetres\": 6.5" to "\"accuracyMetres\": -1",
+                "\"accuracyMetres\": 6.5" to "\"accuracyMetres\": ${MAX_SPOT_ACCURACY_METRES + 1}",
+                "\"2026-11-30T17:12:45Z\"" to "\"2201-01-01T00:00:00Z\"",
+            )
+        bad.forEach { (find, replace) ->
+            assertEquals(replace, ImportError.BadValue(Section.ParkedSpot, 1), errorOf(goldenWith(find, replace)))
+        }
+        // The poles, the antimeridian and an unknown accuracy fit
+        val edges =
+            goldenWith("\"latitude\": 51.8003512", "\"latitude\": -90")
+                .replaceFirst("\"longitude\": 10.6157448", "\"longitude\": 180")
+                .replaceFirst("\"accuracyMetres\": 6.5", "\"accuracyMetres\": null")
+        val spot = parseValid(edges).data.parkedSpots.single()
+        assertEquals(-90.0, spot.lat, 0.0)
+        assertEquals(180.0, spot.lon, 0.0)
+        assertEquals(null, spot.accuracyMetres)
+    }
+
+    @Test
+    fun `a parked spot of a missing vehicle or a second spot of one vehicle is refused`() {
+        assertEquals(
+            ImportError.MissingReference(Section.ParkedSpot, 9, Section.Vehicle, 9),
+            errorOf(sample.copy(parkedSpots = sample.parkedSpots.map { it.copy(vehicleId = 9) })),
+        )
+        assertEquals(
+            ImportError.BadId(Section.ParkedSpot, 1),
+            errorOf(sample.copy(parkedSpots = sample.parkedSpots + sample.parkedSpots.single().copy(lat = 1.0))),
         )
     }
 }

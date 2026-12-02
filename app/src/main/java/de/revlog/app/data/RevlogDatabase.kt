@@ -20,8 +20,9 @@ import androidx.room.TypeConverters
         Attachment::class,
         Ride::class,
         TrackPoint::class,
+        ParkedSpot::class,
     ],
-    version = 8,
+    version = 9,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = StarterTasksMigration::class),
         // Adds task_reminder; empty, so the first check seeds every task silently
@@ -34,6 +35,8 @@ import androidx.room.TypeConverters
         AutoMigration(from = 5, to = 6),
         // Adds ride and track_point
         AutoMigration(from = 6, to = 7),
+        // Adds parked_spot
+        AutoMigration(from = 8, to = 9),
     ],
 )
 @TypeConverters(Converters::class)
@@ -55,6 +58,8 @@ abstract class RevlogDatabase : RoomDatabase() {
     abstract fun attachmentDao(): AttachmentDao
 
     abstract fun rideDao(): RideDao
+
+    abstract fun parkedSpotDao(): ParkedSpotDao
 
     companion object {
         fun create(context: Context): RevlogDatabase =

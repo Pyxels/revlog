@@ -10,6 +10,7 @@ import de.revlog.app.data.AttachmentRepository
 import de.revlog.app.data.ExpenseRepository
 import de.revlog.app.data.FuelRepository
 import de.revlog.app.data.OdometerRepository
+import de.revlog.app.data.ParkingRepository
 import de.revlog.app.data.RevlogDatabase
 import de.revlog.app.data.RideRepository
 import de.revlog.app.data.ServiceRepository
@@ -22,6 +23,7 @@ import de.revlog.app.feedback.Stroke
 import de.revlog.app.feedback.markPng
 import de.revlog.app.notification.ReminderChecker
 import de.revlog.app.notification.ReminderNotifier
+import de.revlog.app.parking.LocationFixer
 import de.revlog.app.recording.RideRecorder
 import de.revlog.app.ui.theme.InstrumentColors
 import de.revlog.app.whatsnew.WhatsNewRepository
@@ -47,6 +49,10 @@ class AppContainer(
     val fuel = FuelRepository(database.fuelDao(), attachments)
     val expenses = ExpenseRepository(database.expenseDao(), attachments)
     val rides = RideRepository(database.rideDao(), appContext.contentResolver)
+    val parking = ParkingRepository(database.parkedSpotDao())
+
+    /** One location fix at a time, for "I parked here". */
+    val locationFixer = LocationFixer(appContext)
 
     /** The ride being recorded; its log lives in `files/recording/`. */
     val rideRecorder = RideRecorder(File(appContext.filesDir, "recording"))
@@ -167,4 +173,5 @@ private val DATA_TABLES =
         "attachment",
         "ride",
         "track_point",
+        "parked_spot",
     )

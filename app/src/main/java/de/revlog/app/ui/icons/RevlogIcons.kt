@@ -134,6 +134,19 @@ object RevlogIcons {
 
     /** A circled i: Settings, About. */
     val Info = strokeIcon("Info", "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z", "M12 16v-4M12 8h.01")
+
+    /** A map pin: the parked spot on the overview and the ride finish form. */
+    val Pin =
+        strokeIcon("Pin", "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z", "M15 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0z")
+
+    /** A box with an arrow out: hand something to another app, such as the parked spot to a maps app. */
+    val OpenExternal =
+        strokeIcon(
+            "OpenExternal",
+            "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+            "M15 3h6v6",
+            "M10 14L21 3",
+        )
 }
 
 private val Placeholder = SolidColor(Color.Black)

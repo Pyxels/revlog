@@ -39,12 +39,13 @@ class VehicleRepository(
             vehicle.id
         }
 
+    /** Archives a vehicle with its sale data; its parked spot is cleared. */
     suspend fun archive(
         id: Long,
         at: Instant,
         saleDate: LocalDate?,
         salePriceCents: Long?,
-    ) = dao.setArchived(id, at, saleDate, salePriceCents)
+    ) = dao.archive(id, at, saleDate, salePriceCents)
 
     /** Brings a vehicle back to the garage. The sale data stays, so archiving again starts from it. */
     suspend fun restore(id: Long) = dao.restore(id)
