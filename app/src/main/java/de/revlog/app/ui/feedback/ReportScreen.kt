@@ -48,6 +48,7 @@ fun ReportScreen(
     viewModel: ReportViewModel,
     onBack: () -> Unit,
     onDone: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val report by viewModel.report.collectAsStateWithLifecycle()
@@ -73,6 +74,7 @@ fun ReportScreen(
                         confirmDelete = true
                     },
                 ),
+            onOpenSettings = onOpenSettings,
         )
         if (current == null) return@Column
         Column(

@@ -27,6 +27,11 @@ data class MenuAction(
     val onClick: () -> Unit,
 )
 
+/** The Settings entry, last in every "more" menu. */
+@Composable
+fun settingsAction(onOpenSettings: () -> Unit): MenuAction =
+    MenuAction(RevlogIcons.Settings, stringResource(R.string.settings_title), onOpenSettings)
+
 /** The "more" button of a header and the menu it opens. */
 @Composable
 fun MoreMenu(

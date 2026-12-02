@@ -100,7 +100,7 @@ Each vehicle has five bottom tabs:
 4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (all costs divided by distance), and two simple charts: consumption per fill-up with the average marked, and costs by category. Below the year, the total cost of ownership over all years.
 5. **Rides**: ride list by month with the distance per month, ride detail with track and stats, live recording screen; "add ride" records one or enters one by hand.
 
-**Settings** (reminder notifications on or off and a link to their system settings, whether battery optimization applies to rides, with a way to turn it off, export, import, feedback mode and its reports, About with the version and what's new) and the **archived vehicles** are reached from the vehicle switcher.
+**Settings** (reminder notifications on or off and a link to their system settings, whether battery optimization applies to rides, with a way to turn it off, export, import, feedback mode and its reports, About with the version and what's new) is reached from the vehicle switcher and as the last item of every "more" menu (back returns to where it was opened); the **archived vehicles** are reached from the vehicle switcher.
 
 ## Visual style
 

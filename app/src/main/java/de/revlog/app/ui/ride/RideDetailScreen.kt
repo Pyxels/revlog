@@ -66,6 +66,7 @@ fun RideDetailScreen(
     onBack: () -> Unit,
     onEdit: (ride: Ride) -> Unit,
     onDone: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val currentOnDone by rememberUpdatedState(onDone)
@@ -106,6 +107,7 @@ fun RideDetailScreen(
                         },
                     )
                 },
+            onOpenSettings = onOpenSettings,
         )
         Column(
             modifier =

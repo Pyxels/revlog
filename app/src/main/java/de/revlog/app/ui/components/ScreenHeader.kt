@@ -52,8 +52,8 @@ fun ScreenHeader(
 }
 
 /**
- * Header of a detail screen: back, the title with a subtitle beside it, and the "more" menu with [actions] (none
- * for a read-only view).
+ * Header of a detail screen: back, the title with a subtitle beside it, and the "more" menu with [actions] and
+ * Settings last (no menu for a read-only view, which has no actions).
  */
 @Composable
 fun DetailHeader(
@@ -61,6 +61,7 @@ fun DetailHeader(
     subtitle: String,
     onBack: () -> Unit,
     actions: List<MenuAction>,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -89,7 +90,7 @@ fun DetailHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = 6.dp),
         )
-        if (actions.isNotEmpty()) MoreMenu(actions)
+        if (actions.isNotEmpty()) MoreMenu(actions + settingsAction(onOpenSettings))
         FeedbackButton()
     }
 }
