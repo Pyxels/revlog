@@ -60,6 +60,7 @@ fun TrackOutline(
 fun RideTile(
     ride: Ride,
     outlines: RideOutlines,
+    modifier: Modifier = Modifier,
 ) {
     val initial = if (ride.manual) emptyList() else outlines.cached(ride)
     val outline by produceState(initial, ride.id, ride.startedAt) {
@@ -71,9 +72,9 @@ fun RideTile(
             RevlogIcons.Rides,
             contentDescription = null,
             tint = RevlogTheme.colors.text,
-            modifier = Modifier.size(20.dp),
+            modifier = modifier.size(20.dp),
         )
     } else {
-        TrackOutline(loaded, Modifier.size(28.dp))
+        TrackOutline(loaded, modifier.size(28.dp))
     }
 }
