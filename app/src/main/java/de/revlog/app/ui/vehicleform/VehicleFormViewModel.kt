@@ -18,8 +18,8 @@ import de.revlog.app.ui.components.trimmedOrNull
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** Fields that can hold an error, in form order. */
-enum class VehicleField { Name, Year, StartOdometer, PurchasePrice }
+/** Fields that can hold an error or a warning, in form order. */
+enum class VehicleField { Name, Year, StartOdometer, PurchasePrice, TrackingKm }
 
 const val MIN_YEAR = 1900
 
@@ -40,6 +40,11 @@ class VehicleFormViewModel(
     val vin = TextFieldState()
     val startOdometer = TextFieldState()
     val purchasePrice = TextFieldState()
+    val tyreFront = TextFieldState()
+    val tyreRear = TextFieldState()
+
+    /** Odometer at the tracking start; empty means the starting odometer. */
+    val trackingKm = TextFieldState()
     var type by mutableStateOf(VehicleType.Motorcycle)
 
     /** A new car only: whether it gets the seasonal tyre change task (off for all-season tyres). */
@@ -49,6 +54,10 @@ class VehicleFormViewModel(
     var showPurchasePrice by mutableStateOf(false)
     var datePickerOpen by mutableStateOf(false)
     var showPhoto by mutableStateOf(false)
+    var showTyres by mutableStateOf(false)
+    var showTracking by mutableStateOf(false)
+    var trackingDate by mutableStateOf(today)
+    var trackingPickerOpen by mutableStateOf(false)
 
     /** The vehicle's photo; a new one is copied at once and replaces the stored one on save. */
     val photo = PhotoDraft(container.attachments, viewModelScope, state)
@@ -90,7 +99,26 @@ class VehicleFormViewModel(
         showPurchasePrice = vehicle.purchasePriceCents != null
         photo.load(vehicle.photoFile)
         showPhoto = vehicle.photoFile != null
+        tyreFront.setTextAndPlaceCursorAtEnd(vehicle.tyreFront.orEmpty())
+        tyreRear.setTextAndPlaceCursorAtEnd(vehicle.tyreRear.orEmpty())
+        showTyres = vehicle.tyreFront != null || vehicle.tyreRear != null
+        trackingDate = vehicle.trackingStartDate
+        if (vehicle.trackingStartKm != vehicle.startOdometerKm) {
+            trackingKm.setTextAndPlaceCursorAtEnd(vehicle.trackingStartKm.toString())
+        }
+        showTracking = vehicle.trackingStartKm != vehicle.startOdometerKm
     }
+
+    /** Whether the tracking start odometer warning showed, so the next save confirms it. */
+    private var trackingWarned = false
+
+    /** A tracking start odometer below the starting odometer: warned once saving was tried, then confirmed. */
+    val trackingKmBelowStart: Boolean
+        get() {
+            val tracking = trackingKm.text.toString().toIntOrNull() ?: return false
+            val start = startOdometer.text.toString().toIntOrNull() ?: return false
+            return attempted && tracking < start
+        }
 
     fun hasError(field: VehicleField): Boolean =
         attempted &&
@@ -99,15 +127,30 @@ class VehicleFormViewModel(
                 VehicleField.Year -> year.text.isNotEmpty() && year.text.toString().toIntOrNull() !in MIN_YEAR..maxYear
                 VehicleField.StartOdometer -> startOdometer.text.toString().toIntOrNull() == null
                 VehicleField.PurchasePrice -> purchasePrice.trimmedOrNull()?.let { parseCents(it) == null } == true
+                VehicleField.TrackingKm -> false
             }
 
     /** Saves when every field is valid; otherwise returns the first field with an error. */
     fun save(): VehicleField? {
+        // A warning already shown (with "Save anyway") is confirmed by this tap
+        if (trackingKmBelowStart) trackingWarned = true
         attempted = true
         VehicleField.entries.firstOrNull(::hasError)?.let { return it }
+        if (trackingKmBelowStart && !trackingWarned) {
+            trackingWarned = true
+            return VehicleField.TrackingKm
+        }
         if (saving) return null
         saving = true
-        val base = original ?: Vehicle(name = "", type = type, startOdometerKm = 0)
+        val startKm = startOdometer.text.toString().toInt()
+        val base =
+            original ?: Vehicle(
+                name = "",
+                type = type,
+                startOdometerKm = 0,
+                trackingStartDate = today,
+                trackingStartKm = 0,
+            )
         val vehicle =
             base.copy(
                 name = name.text.trim().toString(),
@@ -119,7 +162,11 @@ class VehicleFormViewModel(
                 vin = vin.trimmedOrNull()?.uppercase(),
                 purchaseDate = purchaseDate,
                 purchasePriceCents = purchasePrice.trimmedOrNull()?.let(::parseCents),
-                startOdometerKm = startOdometer.text.toString().toInt(),
+                startOdometerKm = startKm,
+                tyreFront = tyreFront.trimmedOrNull(),
+                tyreRear = tyreRear.trimmedOrNull(),
+                trackingStartDate = trackingDate,
+                trackingStartKm = trackingKm.text.toString().toIntOrNull() ?: startKm,
             )
         viewModelScope.launch {
             val id = container.vehicles.save(vehicle.copy(photoFile = photo.commit()), seasonalTyres)

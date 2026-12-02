@@ -40,6 +40,9 @@ class ExportFormatTest {
                         vin = "JYARN531000012345",
                         purchaseDate = LocalDate.parse("2022-04-09"),
                         startOdometerKm = 1200,
+                        // No tracking start before format 6: the first record and the starting odometer
+                        trackingStartDate = LocalDate.parse("2026-06-01"),
+                        trackingStartKm = 1200,
                     ),
                     Vehicle(
                         id = 2,
@@ -49,6 +52,8 @@ class ExportFormatTest {
                         archivedAt = Instant.parse("2026-03-12T17:45:10.250Z"),
                         saleDate = LocalDate.parse("2026-03-12"),
                         salePriceCents = 450_050,
+                        trackingStartDate = LocalDate.parse("2026-01-20"),
+                        trackingStartKm = 85_000,
                     ),
                 ),
             odometerReadings =
@@ -118,8 +123,15 @@ class ExportFormatTest {
     /** The data of the format 3 golden file: expenses, no attachments and no vehicle photo yet. */
     private val sampleV3 =
         sampleV2.copy(
+            // The expenses come before the first readings, so they move the default tracking start
             vehicles =
-                sampleV2.vehicles.map { if (it.id == 1L) it.copy(purchasePriceCents = 1_049_900) else it },
+                sampleV2.vehicles.map {
+                    if (it.id == 1L) {
+                        it.copy(purchasePriceCents = 1_049_900, trackingStartDate = LocalDate.parse("2026-03-01"))
+                    } else {
+                        it.copy(trackingStartDate = LocalDate.parse("2026-01-10"))
+                    }
+                },
             expenses =
                 listOf(
                     Expense(
@@ -168,7 +180,8 @@ class ExportFormatTest {
                 ),
         )
 
-    private val sample =
+    /** The data of the format 5 golden file: rides, no tyre sizes and no tracking start yet. */
+    private val sampleV5 =
         sampleV4.copy(
             odometerReadings =
                 sampleV4.odometerReadings +
@@ -201,6 +214,27 @@ class ExportFormatTest {
                         notes = "Commute week",
                     ),
                 ),
+        )
+
+    private val sample =
+        sampleV5.copy(
+            vehicles =
+                sampleV5.vehicles.map {
+                    if (it.id == 1L) {
+                        it.copy(
+                            tyreFront = "120/70 ZR17",
+                            tyreRear = "180/55 ZR17",
+                            trackingStartDate = LocalDate.parse("2026-06-14"),
+                            trackingStartKm = 18_900,
+                        )
+                    } else {
+                        it.copy(
+                            tyreFront = "205/55 R16",
+                            tyreRear = "205/55 R16",
+                            trackingStartDate = LocalDate.parse("2025-12-01"),
+                        )
+                    }
+                },
         )
 
     /**
@@ -305,6 +339,14 @@ class ExportFormatTest {
     }
 
     @Test
+    fun `format 5 golden file keeps importing`() {
+        val preview = parseValid(golden(5))
+        assertEquals(5, preview.formatVersion)
+        assertEquals(sampleV5, preview.data)
+        assertEquals(exportedAt, preview.exportedAt)
+    }
+
+    @Test
     fun `the current format writes the golden file`() {
         // Fails when the written format changes; then bump FORMAT_VERSION and keep the old golden file importing
         val written = encodeExport(sample.toDocument("0.1.0", exportedAt))
@@ -317,17 +359,17 @@ class ExportFormatTest {
     fun `a newer format version is refused`() {
         assertEquals(
             ImportError.NewerVersion(FORMAT_VERSION + 1),
-            errorOf(goldenWith("\"formatVersion\": 5", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
+            errorOf(goldenWith("\"formatVersion\": 6", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
         )
     }
 
     @Test
     fun `a missing or impossible format version is refused`() {
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 5,", "")))
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 5", "\"formatVersion\": 0")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 6,", "")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 6", "\"formatVersion\": 0")))
         assertEquals(
             ImportError.UnknownVersion,
-            errorOf(goldenWith("\"formatVersion\": 5", "\"formatVersion\": \"5\"")),
+            errorOf(goldenWith("\"formatVersion\": 6", "\"formatVersion\": \"6\"")),
         )
     }
 
@@ -868,6 +910,71 @@ class ExportFormatTest {
         assertEquals(
             ImportError.BadId(Section.Ride, 2),
             errorOf(sample.copy(rides = sample.rides + sample.rides.last())),
+        )
+    }
+
+    @Test
+    fun `a format 5 file gains no tyre sizes and the default tracking start`() {
+        val preview = parseValid(golden(5))
+        assertEquals(listOf(null, null), preview.data.vehicles.map { it.tyreFront })
+        assertEquals(listOf(1200, 85_000), preview.data.vehicles.map { it.trackingStartKm })
+        val withTyres =
+            golden(5).replaceFirst("\"startOdometerKm\": 1200", "\"tyreFront\": null, \"startOdometerKm\": 1200")
+        assertTrue(errorOf(withTyres) is ImportError.Malformed)
+    }
+
+    @Test
+    fun `a vehicle without a tracking start or any record starts tracking on the import day`() {
+        val today = LocalDate.parse("2026-12-02")
+        val text =
+            encodeExport(sample.toDocument("0.1.0", exportedAt))
+                .replaceFirst("\"trackingStartDate\": \"2025-12-01\"", "\"trackingStartDate\": null")
+                .replaceFirst("\"trackingStartKm\": 85000", "\"trackingStartKm\": null")
+        val withRecords = parseExport(text, sampleFiles, today) as ParsedExport.Valid
+        val golf =
+            withRecords.preview.data.vehicles
+                .single { it.id == 2L }
+        assertEquals(LocalDate.parse("2026-01-10"), golf.trackingStartDate)
+        assertEquals(85_000, golf.trackingStartKm)
+        val bare =
+            AllData(
+                vehicles = listOf(sample.vehicles.single { it.id == 2L }.copy(photoFile = null)),
+                odometerReadings = emptyList(),
+                serviceTasks = emptyList(),
+                serviceEntries = emptyList(),
+                serviceEntryTasks = emptyList(),
+                fuelEntries = emptyList(),
+                expenses = emptyList(),
+            )
+        val bareText =
+            encodeExport(bare.toDocument("0.1.0", exportedAt))
+                .replaceFirst("\"trackingStartDate\": \"2025-12-01\"", "\"trackingStartDate\": null")
+        val parsed = parseExport(bareText, emptyMap(), today) as ParsedExport.Valid
+        assertEquals(
+            today,
+            parsed.preview.data.vehicles
+                .single()
+                .trackingStartDate,
+        )
+    }
+
+    @Test
+    fun `blank or overlong tyre sizes and a negative tracking start are refused`() {
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 1),
+            errorOf(goldenWith("\"120/70 ZR17\"", "\"  \"")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 1),
+            errorOf(goldenWith("\"180/55 ZR17\"", "\"${"9".repeat(MAX_TYRE_SIZE_LENGTH + 1)}\"")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 1),
+            errorOf(goldenWith("\"trackingStartKm\": 18900", "\"trackingStartKm\": -1")),
+        )
+        assertEquals(
+            ImportError.BadValue(Section.Vehicle, 1),
+            errorOf(goldenWith("\"2026-06-14\"", "\"2201-01-01\"")),
         )
     }
 }

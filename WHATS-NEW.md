@@ -8,6 +8,8 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+- Vehicles can now store their front and rear tyre sizes, shown on the garage card.
+- A new tracking start date and odometer per vehicle lets you add older entries without skewing cost per km and consumption.
 - Settings can now be opened from the ⋮ menu on any page that has one.
 - Elevation gain and the elevation profile of newly recorded rides are much more realistic.
 - Distance covered while crawling in stop-and-go traffic now counts toward a recorded ride.

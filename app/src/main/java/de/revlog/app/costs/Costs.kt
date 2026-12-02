@@ -42,14 +42,21 @@ data class KmReading(
     val km: Int,
 )
 
+/** When tracking in revlog started: per-km figures and consumption count from [date] on, from [km] on. */
+data class TrackingStart(
+    val date: LocalDate,
+    val km: Int,
+)
+
 /**
- * The vehicle's side of the overview: its starting odometer, its optional purchase price and, for an archived
- * (sold) vehicle, its sale price.
+ * The vehicle's side of the overview: its starting odometer, its optional purchase price, for an archived (sold)
+ * vehicle its sale price, and its tracking start (null: everything counts from the starting odometer).
  */
 data class Ownership(
     val startKm: Int,
     val purchasePriceCents: Long? = null,
     val salePriceCents: Long? = null,
+    val trackingStart: TrackingStart? = null,
 )
 
 /** One row of the costs by category: [share] of the period's total (0 to 1) for its bar. */
@@ -63,14 +70,18 @@ data class CategoryCost(
  * Costs of a period. [categories] holds only categories with costs, largest first (ties in [CostCategory] order).
  * [distanceKm] is the odometer at the end of the period minus the odometer at its start. It is negative only when
  * the readings go down (a typo saved anyway, an instrument cluster swap); the UI shows that as 0 / no data.
+ * [trackedCents] and [trackedDistanceKm] are the part of the period from the tracking start on, for cost per km.
  */
 data class CostSummary(
     val categories: List<CategoryCost>,
     val totalCents: Long,
     val distanceKm: Int,
+    val trackedCents: Long = totalCents,
+    val trackedDistanceKm: Int = distanceKm,
 ) {
-    /** All costs over the distance, cents per km; null when the distance is 0 or less. */
-    val costPerKmCents: Double? get() = if (distanceKm > 0) totalCents.toDouble() / distanceKm else null
+    /** Costs from the tracking start over the distance since, cents per km; null when that distance is 0 or less. */
+    val costPerKmCents: Double?
+        get() = if (trackedDistanceKm > 0) trackedCents.toDouble() / trackedDistanceKm else null
 }
 
 data class YearCosts(
@@ -103,6 +114,11 @@ data class CostOverview(
  * odometer. A year's distance is its end odometer minus the previous year's, so km driven between the last reading
  * of one year and the first of the next count to the next year. Nothing is clamped, so the years always add up to
  * the overall distance (newest reading minus starting odometer), even when the readings go down.
+ *
+ * Cost per km starts at the tracking start: it counts the costs dated on or after its date, over the distance from
+ * its km to the newest reading dated on or after its date (the tracked odometer; its km without such a reading).
+ * Per year the same with the tracked odometer at the end of each year, so years before the start have none and the
+ * tracked years add up to the overall tracked distance. Totals, categories and distances count everything.
  */
 fun costOverview(
     expenses: List<ExpenseCost>,
@@ -119,6 +135,25 @@ fun costOverview(
 
     fun odometerAtEndOf(year: Int): Int = sortedReadings.lastOrNull { it.date.year <= year }?.km ?: ownership.startKm
 
+    val start = ownership.trackingStart ?: TrackingStart(LocalDate.MIN, ownership.startKm)
+    val trackedReadings = sortedReadings.filter { it.date >= start.date }
+
+    fun trackedOdometerAtEndOf(year: Int): Int = trackedReadings.lastOrNull { it.date.year <= year }?.km ?: start.km
+
+    fun tracked(
+        costs: List<Cost>,
+        year: Int?,
+    ): Pair<Long, Int> {
+        val cents = costs.filter { it.date >= start.date }.sumOf { it.cents }
+        val distance =
+            when {
+                year == null -> trackedOdometerAtEndOf(Int.MAX_VALUE) - start.km
+                year < start.date.year -> 0
+                else -> trackedOdometerAtEndOf(year) - trackedOdometerAtEndOf(year - 1)
+            }
+        return cents to distance
+    }
+
     val dataYears = costs.map { it.date.year } + sortedReadings.map { it.date.year }
     val years =
         if (dataYears.isEmpty()) {
@@ -126,11 +161,12 @@ fun costOverview(
         } else {
             (dataYears.min()..dataYears.max()).map { year ->
                 val distance = odometerAtEndOf(year) - odometerAtEndOf(year - 1)
-                YearCosts(year, summary(costs.filter { it.date.year == year }, distance))
+                val inYear = costs.filter { it.date.year == year }
+                YearCosts(year, summary(inYear, distance, tracked(inYear, year)))
             }
         }
     val overallDistance = (sortedReadings.lastOrNull()?.km ?: ownership.startKm) - ownership.startKm
-    val overall = summary(costs, overallDistance)
+    val overall = summary(costs, overallDistance, tracked(costs, null))
     val purchase = ownership.purchasePriceCents
     val tco = purchase?.let { it + overall.totalCents - (ownership.salePriceCents ?: 0) } ?: overall.totalCents
     return CostOverview(years, overall, tco)
@@ -145,6 +181,7 @@ private data class Cost(
 private fun summary(
     costs: List<Cost>,
     distanceKm: Int,
+    tracked: Pair<Long, Int>,
 ): CostSummary {
     val total = costs.sumOf { it.cents }
     val categories =
@@ -156,5 +193,5 @@ private fun summary(
             .map { (category, cents) ->
                 CategoryCost(category, cents, if (total != 0L) cents.toDouble() / total else 0.0)
             }
-    return CostSummary(categories, total, distanceKm)
+    return CostSummary(categories, total, distanceKm, tracked.first, tracked.second)
 }

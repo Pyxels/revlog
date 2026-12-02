@@ -49,6 +49,7 @@ import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.service.TaskRow
 import de.revlog.app.ui.theme.RevlogTheme
 import de.revlog.app.ui.vehicle.vehicleSubtitle
+import de.revlog.app.ui.vehicle.vehicleTyres
 
 /**
  * The vehicle switcher: a card per vehicle of the garage, adding a vehicle, settings and the archived vehicles.
@@ -257,6 +258,14 @@ private fun VehicleCard(
                     color = RevlogTheme.colors.muted,
                     modifier = Modifier.padding(top = 2.dp),
                 )
+                vehicleTyres(vehicle)?.let {
+                    Text(
+                        text = it,
+                        style = RevlogTheme.typography.bodySmall,
+                        color = RevlogTheme.colors.muted,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
         }
         Row(

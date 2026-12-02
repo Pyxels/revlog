@@ -13,6 +13,7 @@ import de.revlog.app.data.ServiceEntryTask
 import de.revlog.app.data.ServiceTask
 import de.revlog.app.data.Vehicle
 import de.revlog.app.data.VehicleType
+import de.revlog.app.data.defaultTrackingStartDate
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -32,7 +33,7 @@ import java.time.format.DateTimeParseException
  */
 
 /** The format this app writes. Files with a higher version are refused. */
-const val FORMAT_VERSION = 5
+const val FORMAT_VERSION = 6
 
 @Serializable
 data class ExportDocument(
@@ -82,6 +83,15 @@ data class VehicleDto(
     val salePriceCents: Long? = null,
     /** Since format 4: the photo's file name under `attachments/` in the zip. */
     val photoFile: String? = null,
+    /** Since format 6. */
+    val tyreFront: String? = null,
+    val tyreRear: String? = null,
+    /**
+     * Since format 6; always written. Null (a file upgraded from an older format) means the default: the vehicle's
+     * first dated record (at the latest the import day) and its starting odometer.
+     */
+    @Serializable(LocalDateSerializer::class) val trackingStartDate: LocalDate? = null,
+    val trackingStartKm: Int? = null,
 )
 
 @Serializable
@@ -275,10 +285,23 @@ fun AllData.toDocument(
     )
 }
 
-/** The database contents of a document; assumes it passed [validate]. */
-fun ExportDocument.toAllData(): AllData =
-    AllData(
-        vehicles = vehicles.map { it.toEntity() },
+/**
+ * The database contents of a document; assumes it passed [validate]. A vehicle without a tracking start gets the
+ * default (see [defaultTrackingStartDate], with [today]).
+ */
+fun ExportDocument.toAllData(today: LocalDate = LocalDate.now()): AllData {
+    val recordDates =
+        (
+            odometerReadings.map { it.vehicleId to it.date } + expenses.map { it.vehicleId to it.date } +
+                rides.map { it.vehicleId to it.date }
+        ).groupBy({ it.first }, { it.second })
+    return AllData(
+        vehicles =
+            vehicles.map {
+                it.toEntity(
+                    it.trackingStartDate ?: defaultTrackingStartDate(recordDates[it.id].orEmpty(), today),
+                )
+            },
         odometerReadings = odometerReadings.map { it.toEntity() },
         serviceTasks = serviceTasks.map { it.toEntity() },
         serviceEntries = serviceEntries.map { it.toEntity() },
@@ -288,6 +311,7 @@ fun ExportDocument.toAllData(): AllData =
         attachments = attachments.map { it.toEntity() },
         rides = rides.map { it.toEntity() },
     )
+}
 
 /** The track file each recorded ride names, by ride id. */
 fun ExportDocument.trackFiles(): Map<Long, String> =
@@ -314,9 +338,13 @@ private fun Vehicle.toDto() =
         saleDate = saleDate,
         salePriceCents = salePriceCents,
         photoFile = photoFile,
+        tyreFront = tyreFront,
+        tyreRear = tyreRear,
+        trackingStartDate = trackingStartDate,
+        trackingStartKm = trackingStartKm,
     )
 
-private fun VehicleDto.toEntity() =
+private fun VehicleDto.toEntity(trackingStartDate: LocalDate) =
     Vehicle(
         id = id,
         name = name,
@@ -337,6 +365,10 @@ private fun VehicleDto.toEntity() =
         saleDate = saleDate,
         salePriceCents = salePriceCents,
         photoFile = photoFile,
+        tyreFront = tyreFront,
+        tyreRear = tyreRear,
+        trackingStartDate = trackingStartDate,
+        trackingStartKm = trackingStartKm ?: startOdometerKm,
     )
 
 private fun OdometerReading.toDto() =

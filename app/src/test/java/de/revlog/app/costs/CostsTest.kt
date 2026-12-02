@@ -220,4 +220,78 @@ class CostsTest {
         val kept = overview(expenses = costs, ownership = Ownership(10_000, 800_000, null))
         assertEquals(810_000L, kept.totalCostOfOwnershipCents)
     }
+
+    @Test
+    fun `cost per km starts at the tracking start while totals count everything`() {
+        val tracked =
+            start.copy(
+                purchasePriceCents = 500_000,
+                trackingStart = TrackingStart(date("2025-07-01"), 12_000),
+            )
+        val o =
+            overview(
+                expenses =
+                    listOf(
+                        // Before the start: in the totals, not in cost per km
+                        expense("2024-05-01", ExpenseCategory.Insurance, 30_000),
+                        expense("2025-03-01", ExpenseCategory.Tax, 10_000),
+                        // On the start date and after: both
+                        expense("2025-07-01", ExpenseCategory.Parts, 6_000),
+                        expense("2026-02-01", ExpenseCategory.Insurance, 20_000),
+                    ),
+                fuel = listOf(FuelCost(date("2025-06-30"), 4_000), FuelCost(date("2025-09-01"), 4_000)),
+                readings =
+                    listOf(
+                        reading("2024-06-01", 11_000),
+                        reading("2025-06-30", 11_800),
+                        reading("2025-09-01", 13_000),
+                        reading("2026-03-01", 14_000),
+                    ),
+                ownership = tracked,
+            )
+        // Totals, distances and total cost of ownership are untouched
+        assertEquals(74_000L, o.overall.totalCents)
+        assertEquals(4_000, o.overall.distanceKm)
+        assertEquals(574_000L, o.totalCostOfOwnershipCents)
+        assertEquals(24_000L, o.year(2025).totalCents)
+        assertEquals(2_000, o.year(2025).distanceKm)
+        // Overall: 30,000 cents dated from 1 Jul 2025 over 14,000 - 12,000 km
+        assertEquals(30_000L, o.overall.trackedCents)
+        assertEquals(2_000, o.overall.trackedDistanceKm)
+        assertEquals(15.0, o.overall.costPerKmCents!!, 1e-9)
+        // A year before the start has none; the start year counts from the start; years add up
+        assertNull(o.year(2024).costPerKmCents)
+        assertEquals(10_000L, o.year(2025).trackedCents)
+        assertEquals(1_000, o.year(2025).trackedDistanceKm)
+        assertEquals(20_000L, o.year(2026).trackedCents)
+        assertEquals(1_000, o.year(2026).trackedDistanceKm)
+        assertEquals(20.0, o.year(2026).costPerKmCents!!, 1e-9)
+    }
+
+    @Test
+    fun `without a reading after the tracking start there is no cost per km`() {
+        val o =
+            overview(
+                expenses = listOf(expense("2026-02-01", ExpenseCategory.Tax, 5_000)),
+                readings = listOf(reading("2025-06-01", 15_000)),
+                ownership = start.copy(trackingStart = TrackingStart(date("2026-01-01"), 15_000)),
+            )
+        assertEquals(5_000, o.overall.distanceKm)
+        assertNull(o.overall.costPerKmCents)
+        assertNull(o.year(2026).costPerKmCents)
+    }
+
+    @Test
+    fun `a tracking start at the first record changes nothing`() {
+        val expenses = listOf(expense("2025-03-01", ExpenseCategory.Tax, 5_000))
+        val readings = listOf(reading("2025-03-01", 11_000, id = 1), reading("2026-01-05", 12_000, id = 2))
+        val plain = overview(expenses = expenses, readings = readings)
+        val tracked =
+            overview(
+                expenses = expenses,
+                readings = readings,
+                ownership = start.copy(trackingStart = TrackingStart(date("2025-03-01"), 10_000)),
+            )
+        assertEquals(plain, tracked)
+    }
 }

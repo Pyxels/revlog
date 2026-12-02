@@ -149,4 +149,20 @@ class ConsumptionTest {
         assertEquals(181.5, pricePerLitreCents(fill(9, "2026-01-01", 0, 20.0, priceCents = 3_630))!!, 1e-9)
         assertNull(pricePerLitreCents(second.copy(litres = 0.0)))
     }
+
+    @Test
+    fun `only fill-ups from the tracking start count, so the stretch across it is left out`() {
+        val before = fill(4, "2025-12-01", 9_500, 30.0)
+        val all = listOf(before, first, second, third)
+        // first opens a stretch before the start that second closes after it; second opens the first counted one
+        val tracked = trackedFillUps(all, LocalDate.parse("2026-01-05"))
+        assertEquals(listOf(second, third), tracked)
+        val stats = fuelStats(tracked)
+        assertEquals(listOf(second.id to third.id), stats.segments.map { it.opening.id to it.closing.id })
+        assertEquals(7.0, stats.averageConsumption!!, 1e-9)
+        // Each fill-up's own consumption still uses all of them
+        assertEquals(6.0, fuelStats(all).consumptionOf(second.id)!!, 1e-9)
+        // A fill-up on the start date opens the first stretch
+        assertEquals(listOf(first, second, third), trackedFillUps(all, LocalDate.parse("2026-01-01")))
+    }
 }

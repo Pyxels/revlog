@@ -163,6 +163,20 @@ private val upgrades: Map<Int, (JsonObject) -> JsonObject> =
             require("rides" !in document) { "Unexpected field rides in format 4" }
             JsonObject(document + mapOf("formatVersion" to JsonPrimitive(5), "rides" to JsonArray(emptyList())))
         },
+        // Format 6 adds the vehicle tyre sizes and tracking start; null takes the default on import
+        5 to { document ->
+            val added = listOf("tyreFront", "tyreRear", "trackingStartDate", "trackingStartKm")
+            val vehicles =
+                (document["vehicles"] as? JsonArray)?.map { vehicle ->
+                    require(vehicle is JsonObject) { "Vehicle is not an object" }
+                    added.forEach { require(it !in vehicle) { "Unexpected field $it in format 5" } }
+                    JsonObject(vehicle + added.associateWith { JsonNull })
+                }
+            JsonObject(
+                document + mapOf("formatVersion" to JsonPrimitive(6)) +
+                    (vehicles?.let { mapOf("vehicles" to JsonArray(it)) } ?: emptyMap()),
+            )
+        },
     )
 
 /** The data.json of an export. */
@@ -176,6 +190,7 @@ fun encodeExport(document: ExportDocument): String = json.encodeToString(ExportD
 fun parseExport(
     text: String,
     files: Map<String, FileKind?>? = emptyMap(),
+    today: LocalDate = LocalDate.now(),
 ): ParsedExport {
     val document =
         try {
@@ -215,7 +230,7 @@ fun parseExport(
     val (decoded, version) = document
     validate(decoded)?.let { return invalid(it) }
     val preview =
-        ImportPreview(version, decoded.appVersion, decoded.exportedAt, decoded.toAllData(), decoded.trackFiles())
+        ImportPreview(version, decoded.appVersion, decoded.exportedAt, decoded.toAllData(today), decoded.trackFiles())
     if (files != null) checkFiles(preview, files)?.let { return invalid(it) }
     return ParsedExport.Valid(preview)
 }
@@ -246,7 +261,13 @@ private fun Long?.isAmount() = this == null || this in 0..MAX_CENTS
 private fun VehicleDto.valuesFit() =
     name.isNotBlank() && purchaseDate.inRange() && archivedAt.inRange() && saleDate.inRange() &&
         startOdometerKm.notNegative() && purchasePriceCents.isAmount() && salePriceCents.isAmount() &&
-        (photoFile == null || FileKind.ofName(photoFile) == FileKind.Jpeg)
+        (photoFile == null || FileKind.ofName(photoFile) == FileKind.Jpeg) && tyreFront.isTyreSize() &&
+        tyreRear.isTyreSize() && trackingStartDate.inRange() && trackingStartKm.notNegative()
+
+/** The longest tyre size the vehicle form takes. */
+const val MAX_TYRE_SIZE_LENGTH = 32
+
+private fun String?.isTyreSize() = this == null || (isNotBlank() && length <= MAX_TYRE_SIZE_LENGTH)
 
 private fun OdometerReadingDto.valuesFit() = date.inRange() && km.notNegative()
 

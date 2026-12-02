@@ -162,6 +162,7 @@ private fun YearPanels(
             } else {
                 ConsumptionChart(segments, average, year)
             }
+            TrackingStartNote(figures, year)
         }
         Section(
             title = stringResource(R.string.stats_categories_title),
@@ -218,6 +219,16 @@ fun OwnershipPanel(
                 stringResource(R.string.stats_ownership_cost_per_km),
                 overview.overall.costPerKmCents?.let { money(formatCostPerKm(it)) },
             )
+            if (figures.dataBeforeStart) {
+                OwnershipRow(
+                    stringResource(R.string.stats_ownership_tracking),
+                    stringResource(
+                        R.string.stats_ownership_tracking_value,
+                        formatDate(vehicle.trackingStartDate),
+                        formatKm(vehicle.trackingStartKm),
+                    ),
+                )
+            }
             OwnershipRow(
                 distanceLabel(vehicle.type),
                 overview.overall.distanceKm
@@ -508,6 +519,29 @@ private fun Section(
             }
             content()
         }
+    }
+}
+
+/**
+ * Where the per-km and consumption figures start, for a year up to the one the tracking start falls in, and only
+ * when something was logged before it (otherwise nothing is left out).
+ */
+@Composable
+private fun TrackingStartNote(
+    figures: VehicleFigures,
+    year: Int,
+) {
+    val start = figures.vehicle.trackingStartDate
+    if (!figures.dataBeforeStart || year > start.year) return
+    val text =
+        if (year == start.year) {
+            stringResource(R.string.stats_tracking_from, formatDate(start))
+        } else {
+            stringResource(R.string.stats_tracking_later, formatDate(start))
+        }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 2.dp, height = 14.dp).background(RevlogTheme.colors.muted))
+        SectionNote(text)
     }
 }
 
