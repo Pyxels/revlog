@@ -40,6 +40,10 @@
       };
     });
 
+    packages = nixpkgs.lib.genAttrs ["x86_64-linux"] (system: {
+      emulator = import ./nix/emulator.nix {inherit nixpkgs system;};
+    });
+
     formatter = forAllSystems (_: pkgs: pkgs.alejandra);
   };
 }

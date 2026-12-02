@@ -30,6 +30,30 @@ apk:
 install:
     ./gradlew installRelease
 
+# Starts the "revlog" emulator (API 35, built once through nix) in the background and installs the debug APK on it
+emulator:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(nix build .#emulator --no-link --print-out-paths)"
+    sdk="$out/libexec/android-sdk"
+    # The emulator's SDK only for these tools, the build keeps the dev shell's
+    avd() { ANDROID_SDK_ROOT="$sdk" ANDROID_HOME="$sdk" "$@"; }
+    if ! avd "$out/bin/avdmanager" list avd -c | grep -qx revlog; then
+        echo no | avd "$out/bin/avdmanager" create avd -n revlog -d pixel_6 \
+            -k "system-images;android-35;default;x86_64" > /dev/null
+        printf 'hw.keyboard=yes\nhw.gpu.enabled=yes\nhw.gpu.mode=auto\n' >> "$HOME/.android/avd/revlog.avd/config.ini"
+    fi
+    serial=emulator-5554
+    if ! adb devices | grep -q "^$serial"; then
+        avd nohup "$out/bin/emulator" -avd revlog -port 5554 > /dev/null 2>&1 &
+    fi
+    adb -s "$serial" wait-for-device
+    until [ "$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+    ./gradlew -q assembleDebug
+    adb -s "$serial" install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
+    adb -s "$serial" shell monkey -p de.revlog.app -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+    echo "revlog runs on $serial"
+
 # Pulls the newest feedback reports zip from the phone's Download folder and unzips it into docs/local/reports/<date>/, then offers to delete it from the phone
 fetch-reports:
     #!/usr/bin/env bash
