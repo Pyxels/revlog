@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/Pyxels/revlog/compare/v0.4.0...v0.4.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **stats:** start the km charts at the purchase or tracking start and mark it ([8b2e556](https://github.com/Pyxels/revlog/commit/8b2e55640f8688d6abbef78b56e9e94170aafeb6))
+* **stats:** start the km year line at 0 when the first reading is below the starting odometer ([61287b4](https://github.com/Pyxels/revlog/commit/61287b4796784c1e53f1281288bbc43de24b662c))
+
 ## [0.4.0](https://github.com/Pyxels/revlog/compare/v0.3.0...v0.4.0) (2026-12-02)
 
 
