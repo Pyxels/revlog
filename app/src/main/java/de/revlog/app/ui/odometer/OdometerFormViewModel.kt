@@ -15,6 +15,7 @@ import de.revlog.app.data.Vehicle
 import de.revlog.app.odometer.ReadingCheck
 import de.revlog.app.odometer.checkReading
 import de.revlog.app.odometer.currentReading
+import de.revlog.app.odometer.withTrackingStart
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -49,6 +50,15 @@ class OdometerField(
 
     /** The neighbour warning, once saving was tried. */
     val warning: ReadingCheck? get() = check.takeIf { attempted && it != ReadingCheck.Fits }
+
+    /** Checks against the [readings] of [vehicle], its tracking start included, and its starting odometer. */
+    fun load(
+        vehicle: Vehicle,
+        readings: List<OdometerReading>,
+    ) {
+        this.readings = withTrackingStart(vehicle, readings)
+        startKm = vehicle.startOdometerKm
+    }
 
     fun fill(reading: OdometerReading) {
         date = reading.date
@@ -87,11 +97,11 @@ class OdometerFormViewModel(
 
     init {
         viewModelScope.launch {
-            field.readings = container.odometer.getForVehicle(vehicleId)
+            val readings = container.odometer.getForVehicle(vehicleId)
             if (readingId != null) {
                 original = container.odometer.get(readingId)?.also(field::fill)
             }
-            vehicle = container.vehicles.get(vehicleId)?.also { field.startKm = it.startOdometerKm }
+            vehicle = container.vehicles.get(vehicleId)?.also { field.load(it, readings) }
         }
     }
 

@@ -6,6 +6,7 @@ import de.revlog.app.AppContainer
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.Vehicle
 import de.revlog.app.odometer.currentReading
+import de.revlog.app.odometer.withTrackingStart
 import de.revlog.app.reminder.TaskState
 import de.revlog.app.service.TaskItem
 import de.revlog.app.service.taskItems
@@ -68,7 +69,7 @@ class GarageViewModel(
                             )
                         GarageCard(
                             vehicle = vehicle,
-                            currentReading = currentReading(vehicleReadings),
+                            currentReading = currentReading(withTrackingStart(vehicle, vehicleReadings)),
                             isCurrent = vehicle.id == currentId,
                             mostUrgent = items.firstOrNull { it.status != null },
                         )

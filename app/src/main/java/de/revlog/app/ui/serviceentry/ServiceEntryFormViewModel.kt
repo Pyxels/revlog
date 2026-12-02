@@ -65,9 +65,9 @@ class ServiceEntryFormViewModel(
         viewModelScope.launch {
             if (entryId != null) attachments.load(AttachmentOwner.Service(entryId))
             tasks = container.service.observeTasks(vehicleId).first()
-            odometer.readings = container.odometer.getForVehicle(vehicleId)
+            val readings = container.odometer.getForVehicle(vehicleId)
             if (entryId != null) container.service.getEntry(entryId)?.let(::fill)
-            vehicle = container.vehicles.get(vehicleId)?.also { odometer.startKm = it.startOdometerKm }
+            vehicle = container.vehicles.get(vehicleId)?.also { odometer.load(it, readings) }
         }
     }
 

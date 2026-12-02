@@ -2,6 +2,8 @@ package de.revlog.app.odometer
 
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
+import de.revlog.app.data.Vehicle
+import de.revlog.app.data.VehicleType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -99,6 +101,49 @@ class OdometerTest {
             ReadingCheck.AboveNext(sameDayLater),
             checkReading(12_200, LocalDate.parse("2026-06-01"), readings + sameDayLater, 0, editingId = june.id),
         )
+    }
+
+    private fun vehicle(
+        trackingDate: String,
+        trackingKm: Int,
+    ) = Vehicle(
+        id = 1,
+        name = "Tracer",
+        type = VehicleType.Motorcycle,
+        startOdometerKm = 5_000,
+        trackingStartDate = LocalDate.parse(trackingDate),
+        trackingStartKm = trackingKm,
+    )
+
+    @Test
+    fun `a tracking start after the newest reading is the current odometer`() {
+        val current = currentReading(withTrackingStart(vehicle("2026-12-01", 17_132), readings))
+        assertEquals(LocalDate.parse("2026-12-01"), current?.date)
+        assertEquals(17_132, current?.km)
+    }
+
+    @Test
+    fun `a tracking start before the newest reading does not change the current one`() {
+        assertEquals(september, currentReading(withTrackingStart(vehicle("2026-04-01", 11_000), readings)))
+    }
+
+    @Test
+    fun `a reading on the tracking start day counts after it`() {
+        val sameDay = reading(4, "2026-12-01", 17_140)
+        assertEquals(sameDay, currentReading(withTrackingStart(vehicle("2026-12-01", 17_132), readings + sameDay)))
+    }
+
+    @Test
+    fun `a tracking start at the starting odometer is no reading`() {
+        assertNull(trackingStartReading(vehicle("2026-12-01", 5_000)))
+        assertEquals(september, currentReading(withTrackingStart(vehicle("2026-12-01", 5_000), readings)))
+    }
+
+    @Test
+    fun `a reading below the tracking start before it warns`() {
+        val start = vehicle("2026-10-01", 16_000)
+        val check = checkReading(15_500, LocalDate.parse("2026-11-01"), withTrackingStart(start, readings), 5_000)
+        assertEquals(ReadingCheck.BelowPrevious(trackingStartReading(start)!!), check)
     }
 
     @Test

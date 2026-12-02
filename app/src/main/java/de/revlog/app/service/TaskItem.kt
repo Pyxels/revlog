@@ -5,6 +5,7 @@ import de.revlog.app.data.ServiceEntryDetails
 import de.revlog.app.data.ServiceTask
 import de.revlog.app.data.Vehicle
 import de.revlog.app.odometer.currentReading
+import de.revlog.app.odometer.withTrackingStart
 import de.revlog.app.reminder.LastDone
 import de.revlog.app.reminder.MostUrgentFirst
 import de.revlog.app.reminder.ServiceInterval
@@ -22,8 +23,8 @@ data class TaskItem(
 
 /**
  * The tasks of [vehicle] with their status on [today], most urgent first; tasks without status follow in
- * creation order. [entries] and [readings] are the vehicle's; the odometer is the current reading, or the
- * starting odometer without one.
+ * creation order. [entries] and [readings] are the vehicle's; the odometer is the current reading (the tracking
+ * start included), or the starting odometer without one.
  */
 fun taskItems(
     vehicle: Vehicle,
@@ -33,7 +34,7 @@ fun taskItems(
     today: LocalDate,
 ): List<TaskItem> {
     val last = lastServices(entries)
-    val currentKm = currentReading(readings)?.km ?: vehicle.startOdometerKm
+    val currentKm = currentReading(withTrackingStart(vehicle, readings))?.km ?: vehicle.startOdometerKm
     val start = VehicleStart(vehicle.purchaseDate, vehicle.startOdometerKm)
     return tasks
         .map { task ->

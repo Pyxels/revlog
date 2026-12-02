@@ -13,7 +13,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 
 ### Vehicles
 - Name, type (motorcycle, car), make/model, year, plate, VIN, purchase date and price, starting odometer, optional photo, optional front and rear tyre size (free text, "120/70 ZR17"), shown on the garage card.
-- **Tracking start**: the date and odometer from which revlog tracks the vehicle (default: the day it is added, at the starting odometer). Cost per km and consumption figures count from there; totals and total cost of ownership count everything. Earlier entries can still be added and stay in the timeline. An odometer below the starting odometer warns, like any reading.
+- **Tracking start**: the date and odometer from which revlog tracks the vehicle (default: the day it is added, at the starting odometer). Cost per km and consumption figures count from there; totals and total cost of ownership count everything. Earlier entries can still be added and stay in the timeline. An odometer below the starting odometer warns, like any reading. A tracking start with its own odometer counts as a reading of its day (current odometer, service tasks, reading warnings, km figures) without being stored as one.
 - The photo (camera or picker, one per vehicle) shows as a thumbnail on the garage card; the vehicle form sets, replaces or removes it. It is stored and exported like attachments.
 - Both vehicles are assumed to be petrol/diesel. EVs are out of scope.
 - A sold or replaced vehicle is archived, not deleted: it leaves the garage and stops all reminders, keeps its full history, stays in exports, and can be viewed or restored from the archived vehicles in the garage. Optional sale date and price.
@@ -24,7 +24,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Finishing a ride offers an optional odometer field, since that is a natural moment to read it off.
 - The odometer is always the last real reading. There is no estimation between readings, and GPS ride distance does not change it. The dashboard shows how old the reading is. One exception: a chart may draw an estimate between readings (rides on their dates, the rest spread evenly); figures never use it.
 - Each reading is checked against its neighbours by date, not against the latest one, so backdated entries work. A value that does not fit between the reading before and the reading after triggers a warning that can be confirmed (typo, replaced instrument cluster); it never blocks saving. Without an earlier reading, the starting odometer is the lower bound.
-- The current odometer is the reading with the newest date (on the same date, the one saved last). Without readings it is the starting odometer.
+- The current odometer is the reading with the newest date (on the same date, the one saved last; the tracking start included, see Vehicles). Without readings it is the starting odometer.
 
 ### Service log and reminders
 - A **service task** is a reusable thing you do to a vehicle (oil change, chain lube, brake fluid, tyres, HU/TÜV) with an optional interval by distance, by time, or both (whichever comes first).

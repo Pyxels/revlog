@@ -19,6 +19,7 @@ import de.revlog.app.fuel.Segment
 import de.revlog.app.fuel.averageConsumption
 import de.revlog.app.fuel.fuelStats
 import de.revlog.app.fuel.trackedFillUps
+import de.revlog.app.odometer.withTrackingStart
 import de.revlog.app.stats.KmHistory
 import de.revlog.app.stats.RideKm
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,7 +96,7 @@ class StatsViewModel(
                     expenses = expenses.map { ExpenseCost(it.date, it.category, it.amountCents) },
                     services = services.map { ServiceCost(it.date, it.entry.costCents) },
                     fuel = fillUps.map { FuelCost(it.date, it.entry.totalPriceCents) },
-                    readings = readings.map { KmReading(it.id, it.date, it.km) },
+                    readings = withTrackingStart(vehicle, readings).map { KmReading(it.id, it.date, it.km) },
                     ownership = vehicle.ownership(),
                 )
             val start = vehicle.trackingStartDate
@@ -112,7 +113,7 @@ class StatsViewModel(
             container.rides.observeForVehicle(vehicleId),
         ) { vehicle, readings, rides ->
             KmHistory(
-                readings = readings.map { KmReading(it.id, it.date, it.km) },
+                readings = withTrackingStart(vehicle, readings).map { KmReading(it.id, it.date, it.km) },
                 rides = rides.map { RideKm(it.ride.date, it.ride.distanceMetres / 1000.0) },
                 startKm = vehicle.startOdometerKm,
                 startDate = vehicle.purchaseDate ?: vehicle.trackingStartDate,

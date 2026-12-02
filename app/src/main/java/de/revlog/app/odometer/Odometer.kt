@@ -2,6 +2,7 @@ package de.revlog.app.odometer
 
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
+import de.revlog.app.data.Vehicle
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -13,6 +14,29 @@ private val ReadingOrder = compareBy<OdometerReading>({ it.date }, { it.id })
 
 /** The reading that defines the odometer: the one with the newest date, see [ReadingOrder]. */
 fun currentReading(readings: List<OdometerReading>): OdometerReading? = readings.maxWithOrNull(ReadingOrder)
+
+/**
+ * The tracking start of [vehicle] as a reading of its day, when it has an odometer of its own (not the starting
+ * one). It is not stored; id 0 sorts it before stored readings of the same day.
+ */
+fun trackingStartReading(vehicle: Vehicle): OdometerReading? =
+    if (vehicle.trackingStartKm == vehicle.startOdometerKm) {
+        null
+    } else {
+        OdometerReading(
+            id = 0,
+            vehicleId = vehicle.id,
+            date = vehicle.trackingStartDate,
+            km = vehicle.trackingStartKm,
+            source = OdometerSource.Manual,
+        )
+    }
+
+/** The stored [readings] of [vehicle] plus its tracking start, see [trackingStartReading]. */
+fun withTrackingStart(
+    vehicle: Vehicle,
+    readings: List<OdometerReading>,
+): List<OdometerReading> = readings + listOfNotNull(trackingStartReading(vehicle))
 
 /** Result of checking a reading against its neighbours by date. Anything but [Fits] is a confirmable warning. */
 sealed interface ReadingCheck {

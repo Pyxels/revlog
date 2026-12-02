@@ -6,6 +6,7 @@ import de.revlog.app.AppContainer
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.Vehicle
 import de.revlog.app.odometer.currentReading
+import de.revlog.app.odometer.withTrackingStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +44,7 @@ class VehicleViewModel(
                 } else {
                     container.odometer
                         .observeForVehicle(vehicle.id)
-                        .map { VehicleState.Ready(vehicle, currentReading(it)) }
+                        .map { VehicleState.Ready(vehicle, currentReading(withTrackingStart(vehicle, it))) }
                 }
             }.stateIn(viewModelScope, SharingStarted.Eagerly, VehicleState.Loading)
 }

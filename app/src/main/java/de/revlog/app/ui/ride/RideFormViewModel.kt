@@ -128,8 +128,8 @@ class RideFormViewModel(
                 is RideFormMode.EditRecorded -> loadRecorded(mode.rideId)
             }
             if (vehicleId == 0L) return@launch
-            odometer.readings = container.odometer.getForVehicle(vehicleId)
-            vehicle = container.vehicles.get(vehicleId)?.also { odometer.startKm = it.startOdometerKm }
+            val readings = container.odometer.getForVehicle(vehicleId)
+            vehicle = container.vehicles.get(vehicleId)?.also { odometer.load(it, readings) }
         }
     }
 

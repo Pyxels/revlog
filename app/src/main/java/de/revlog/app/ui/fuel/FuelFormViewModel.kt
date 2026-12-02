@@ -72,14 +72,14 @@ class FuelFormViewModel(
     init {
         viewModelScope.launch {
             if (entryId != null) attachments.load(AttachmentOwner.Fuel(entryId))
-            odometer.readings = container.odometer.getForVehicle(vehicleId)
+            val readings = container.odometer.getForVehicle(vehicleId)
             others =
                 container.fuel
                     .getEntries(vehicleId)
                     .filter { it.entry.id != entryId }
                     .map { it.toFillUp() }
             if (entryId != null) container.fuel.getEntry(entryId)?.let(::fill)
-            vehicle = container.vehicles.get(vehicleId)?.also { odometer.startKm = it.startOdometerKm }
+            vehicle = container.vehicles.get(vehicleId)?.also { odometer.load(it, readings) }
         }
     }
 
