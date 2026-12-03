@@ -48,6 +48,7 @@
         <!-- Paired devices connecting and disconnecting, for automatic rides -->
         <receiver
             android:name=".recording.BluetoothRideReceiver"
+            android:enabled="false"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />

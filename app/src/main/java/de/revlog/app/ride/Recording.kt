@@ -9,10 +9,12 @@ import java.time.Instant
  * epoch ms>,<automatic 0 or 1>,<device address or empty>`; then `p,<segment>,<time epoch ms>,<lat>,<lon>,
  * <elevation>,<speed>,<accuracy>,<vertical accuracy>,e` per fix (unknown values empty), `a,<segment>,e` before the
  * first fix of a segment that began after an auto-pause, `v,<vehicle id>,e` when the vehicle changed, `d,<device
- * address or empty>,e` when the device the recording listens to changed, and `stop,<epoch ms>,e` once the
- * recording was stopped. Every line ends in the field `e`, so a line cut off by a crash (which could still look like
- * numbers) is told apart and skipped on reading. Version 1 and 2 logs (fix lines without the vertical accuracy, no
- * auto-pause lines; a header without the automatic fields) are still read, so a recording survives an app update.
+ * address or empty>,e` when the device the recording listens to changed, `w,<epoch ms>,e` when that device left
+ * (the wait before an automatic save began), `w,,e` when the wait ended without a save (device back, kept
+ * recording), and `stop,<epoch ms>,e` once the recording was stopped. Every line ends in the field `e`, so a line
+ * cut off by a crash (which could still look like numbers) is told apart and skipped on reading. Version 1 and 2
+ * logs (fix lines without the vertical accuracy, no auto-pause lines; a header without the automatic fields) are
+ * still read, so a recording survives an app update.
  */
 
 private const val LOG_MAGIC = "revlog-recording"
@@ -58,6 +60,9 @@ fun recordingVehicleLine(vehicleId: Long): String = "v,$vehicleId$LINE_END"
 /** The log line that sets the device whose disconnect finishes the recording; null: none any more. */
 fun recordingDeviceLine(device: String?): String = "d,${device.orEmpty()}$LINE_END"
 
+/** The log line that starts the wait for the recording's device at [at]; null: the wait ended without a save. */
+fun recordingWaitLine(at: Instant?): String = "w,${at?.toEpochMilli()?.toString().orEmpty()}$LINE_END"
+
 /** The log line that marks the recording as stopped. */
 fun recordingStopLine(at: Instant): String = "stop,${at.toEpochMilli()}$LINE_END"
 
@@ -80,6 +85,8 @@ data class RecoveredRecording(
     val automatic: Boolean = false,
     /** The device whose disconnect finishes the recording; null for none. */
     val device: String? = null,
+    /** When the device left, if the log ended during the wait for it. */
+    val disconnectedAt: Instant? = null,
 )
 
 /**
@@ -96,6 +103,7 @@ fun parseRecording(lines: Sequence<String>): RecoveredRecording? {
     val startedAt = header[3].toLongOrNull()?.let(Instant::ofEpochMilli) ?: return null
     val automatic = header.getOrNull(4) == "1"
     var device = header.getOrNull(5)?.ifEmpty { null }
+    var disconnectedAt: Instant? = null
     val segments = sortedMapOf<Int, MutableList<GpsPoint>>()
     var stoppedAt: Instant? = null
     val autoPaused = mutableSetOf<Int>()
@@ -113,6 +121,10 @@ fun parseRecording(lines: Sequence<String>): RecoveredRecording? {
 
             fields.size == 2 && fields[0] == "d" -> {
                 device = fields[1].ifEmpty { null }
+            }
+
+            fields.size == 2 && fields[0] == "w" -> {
+                disconnectedAt = fields[1].toLongOrNull()?.let(Instant::ofEpochMilli)
             }
 
             fields.size == 2 && fields[0] == "a" -> {
@@ -139,6 +151,7 @@ fun parseRecording(lines: Sequence<String>): RecoveredRecording? {
             .toSet(),
         automatic,
         device,
+        disconnectedAt.takeIf { stoppedAt == null && device != null },
     )
 }
 

@@ -15,6 +15,8 @@ class AutoRideRulesTest {
         status: RideStatus = RideStatus.Recording,
         device: String? = address,
         interrupted: Boolean = false,
+        disconnectedAt: Instant? = null,
+        saving: Boolean = false,
     ) = LiveRide(
         vehicleId = 2,
         startedAt = Instant.EPOCH,
@@ -31,6 +33,8 @@ class AutoRideRulesTest {
         automatic = device != null,
         device = device,
         interrupted = interrupted,
+        disconnectedAt = disconnectedAt,
+        saving = saving,
     )
 
     private fun connect(
@@ -96,6 +100,21 @@ class AutoRideRulesTest {
         assertEquals(DisconnectAction.Ignore, disconnectAction(address, ride(device = null)))
         assertEquals(DisconnectAction.Ignore, disconnectAction(address, ride(device = "F4:5C:89:0B:2E:61")))
         assertEquals(DisconnectAction.Ignore, disconnectAction(address, ride(RideStatus.Stopped)))
+        // Already waiting, also when it came back from the log: the first disconnect counts
+        val waiting = ride(RideStatus.Paused, interrupted = true, disconnectedAt = Instant.EPOCH)
+        assertEquals(DisconnectAction.Ignore, disconnectAction(address, waiting))
+    }
+
+    @Test
+    fun `a wait that ran out is due to be saved, one still running is not`() {
+        val at = Instant.parse("2026-06-01T10:00:00Z")
+        val waiting = ride(RideStatus.Paused, interrupted = true, disconnectedAt = at)
+        assertNull(expiredWait(waiting, at.plusSeconds(119)))
+        assertEquals(at, expiredWait(waiting, at.plusSeconds(120)))
+        assertEquals(at, expiredWait(waiting, at.plus(Duration.ofHours(5))))
+        assertNull(expiredWait(ride(RideStatus.Paused), at.plusSeconds(600)))
+        assertNull(expiredWait(waiting.copy(saving = true), at.plusSeconds(600)))
+        assertNull(expiredWait(null, at))
     }
 
     @Test

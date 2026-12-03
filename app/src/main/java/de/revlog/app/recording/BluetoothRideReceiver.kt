@@ -11,7 +11,8 @@ import de.revlog.app.RevlogApplication
 /**
  * Bluetooth connects and disconnects of any device, for automatic rides. These broadcasts are exempt from the
  * limits on implicit broadcasts, and receiving them (with nearby devices allowed) lets the app start its recording
- * service from the background. Declared in the manifest, so they also reach an app that is not running.
+ * service from the background. Declared in the manifest, so they also reach an app that is not running; switched
+ * off there and on by [AutoRides.watch] only while automatic rides are on or a device's recording runs.
  */
 class BluetoothRideReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -29,10 +30,15 @@ class BluetoothRideReceiver : BroadcastReceiver() {
         val allowed =
             context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
         val name = if (allowed) device.name else null
+        // Which link of the device (classic or LE) this is; a dual-mode device has one of each
+        val transport =
+            intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO).takeIf {
+                it == BluetoothDevice.TRANSPORT_BREDR || it == BluetoothDevice.TRANSPORT_LE
+            }
         val container = (context.applicationContext as RevlogApplication).container
         val pending = goAsync()
         container.handleAutoRide(
-            event = { if (connected) onConnected(address, name) else onDisconnected(address) },
+            event = { if (connected) onConnected(address, name, transport) else onDisconnected(address, transport) },
             done = pending::finish,
         )
     }

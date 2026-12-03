@@ -2,6 +2,7 @@ package de.revlog.app.export
 
 import de.revlog.app.attachment.FileKind
 import de.revlog.app.data.AllData
+import de.revlog.app.data.MAX_DEVICE_NAME_LENGTH
 import de.revlog.app.data.fileNames
 import de.revlog.app.ride.isValidTrackFileName
 import kotlinx.serialization.SerializationException
@@ -359,9 +360,6 @@ private fun ParkedSpotDto.valuesFit() =
 
 /** A Bluetooth hardware address as Android reports it: six hex pairs, upper case, colons between. */
 private val BluetoothAddress = Regex("[0-9A-F]{2}(:[0-9A-F]{2}){5}")
-
-/** The longest Bluetooth device name (248 bytes in the specification). */
-const val MAX_DEVICE_NAME_LENGTH = 248
 
 private fun RideTriggerDto.valuesFit() =
     BluetoothAddress.matches(address) && name.isNotBlank() && name.length <= MAX_DEVICE_NAME_LENGTH

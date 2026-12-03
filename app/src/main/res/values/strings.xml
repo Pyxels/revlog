@@ -533,6 +533,8 @@
     <string name="auto_checklist_text">A paired device connected, but automatic rides miss something they need. Tap to see what.</string>
     <string name="auto_busy_waiting">A paired device connected, but a stopped ride waits to be saved. Tap to finish it.</string>
     <string name="auto_busy_recording">A paired device connected, but another ride is recording. Tap to see it.</string>
+    <string name="auto_waits">Ride waits to be saved</string>
+    <string name="auto_waits_text">An automatic ride could not be saved by itself. Tap to finish it.</string>
     <string name="auto_device_left">Device disconnected</string>
     <string name="auto_saves_at">%2$s · saves at %1$s unless it reconnects</string>
     <string name="auto_saves_at_live">The ride saves at %1$s unless the device connects again.</string>

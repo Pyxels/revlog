@@ -29,3 +29,17 @@ data class RideTrigger(
     val name: String,
     val vehicleId: Long? = null,
 )
+
+/** The longest Bluetooth device name (248 bytes in the specification); longer ones are cut. */
+const val MAX_DEVICE_NAME_LENGTH = 248
+
+/** The name a device is stored under: its own, trimmed and cut to fit, or its address when it has none. */
+fun deviceName(
+    name: String?,
+    address: String,
+): String =
+    name
+        ?.trim()
+        ?.take(MAX_DEVICE_NAME_LENGTH)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() } ?: address

@@ -98,7 +98,7 @@ class RideRecordingService : Service() {
                 false
             }
         if (!started) {
-            recorder.pause()
+            refused(this)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -272,9 +272,17 @@ class RideRecordingService : Service() {
             try {
                 context.startForegroundService(Intent(context, RideRecordingService::class.java))
             } catch (_: IllegalStateException) {
-                // Not in the foreground after all: paused, so the live screen offers to resume
-                (context.applicationContext as RevlogApplication).container.rideRecorder.pause()
+                refused(context)
             }
+        }
+
+        /**
+         * Not allowed to record now: an automatic ride is undone or paused with a notice (see
+         * [AutoRides.serviceRefused]); one started by hand is paused, so the live screen offers to resume.
+         */
+        private fun refused(context: Context) {
+            val container = (context.applicationContext as RevlogApplication).container
+            if (!container.autoRides.serviceRefused()) container.rideRecorder.pause()
         }
     }
 }

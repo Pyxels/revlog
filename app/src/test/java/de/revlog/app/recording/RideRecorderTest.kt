@@ -305,4 +305,47 @@ class RideRecorderTest {
         assertNull(recorder.state.value!!.disconnectedAt)
         assertEquals(false, recorder.reconnect(device))
     }
+
+    @Test
+    fun `a wait for the device comes back from the log, ended by a reconnect or keep recording`() {
+        val dir = temp.newFolder()
+        val recorder = recorder(dir)
+        recorder.start(1, device = device)
+        recorder.feed(0L..2)
+        now = t0.plusSeconds(5)
+        recorder.disconnect(device)
+        val restored = recorder(dir)
+        restored.restore()
+        assertEquals(t0.plusSeconds(5), restored.state.value!!.disconnectedAt)
+        assertTrue(restored.state.value!!.interrupted)
+        // Back within the wait: resumes, and the log no longer waits
+        assertTrue(restored.reconnect(device))
+        val again = recorder(dir)
+        again.restore()
+        assertNull(again.state.value!!.disconnectedAt)
+    }
+
+    @Test
+    fun `while saving by itself the recording cannot be stopped or changed, a failed save stops it`() {
+        val recorder = recorder(temp.newFolder())
+        recorder.start(1, device = device)
+        recorder.feed(0L..2)
+        now = t0.plusSeconds(5)
+        recorder.disconnect(device)
+        // Only the save for this very wait begins
+        assertEquals(false, recorder.beginSave(t0))
+        assertTrue(recorder.beginSave(t0.plusSeconds(5)))
+        assertTrue(recorder.state.value!!.saving)
+        assertEquals(false, recorder.beginSave(t0.plusSeconds(5)))
+        recorder.stop()
+        recorder.resume()
+        recorder.keepRecording()
+        recorder.changeVehicle(2)
+        val ride = recorder.state.value!!
+        assertEquals(RideStatus.Paused, ride.status)
+        assertEquals(1L, ride.vehicleId)
+        recorder.saveFailed()
+        assertEquals(RideStatus.Stopped, recorder.state.value!!.status)
+        assertEquals(false, recorder.state.value!!.saving)
+    }
 }

@@ -165,7 +165,8 @@ fun RideLiveScreen(
                     GpsState(gpsText(current, now, locationOn))
                 }
             }
-            current.disconnectedAt?.let { at ->
+            // Gone while the ride saves by itself: neither keeping nor saving it again applies
+            current.disconnectedAt?.takeUnless { current.saving }?.let { at ->
                 DeviceLeftPanel(
                     savesAt = at.plus(AUTO_SAVE_DELAY),
                     onKeep = viewModel::keepRecording,

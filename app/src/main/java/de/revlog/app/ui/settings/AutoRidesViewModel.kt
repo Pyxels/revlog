@@ -14,6 +14,7 @@ import de.revlog.app.AppContainer
 import de.revlog.app.BuildConfig
 import de.revlog.app.data.RideTrigger
 import de.revlog.app.data.Vehicle
+import de.revlog.app.data.deviceName
 import de.revlog.app.recording.AutoRideChecklist
 import de.revlog.app.recording.autoRideChecklist
 import kotlinx.coroutines.flow.SharingStarted
@@ -130,7 +131,7 @@ private fun pairedDevices(context: Context): List<Pair<String, String>> {
     return try {
         adapter.bondedDevices
             .orEmpty()
-            .map { it.address to (it.name?.takeIf(String::isNotBlank) ?: it.address) }
+            .map { it.address to deviceName(it.name, it.address) }
             .sortedBy { it.second.lowercase() }
     } catch (_: SecurityException) {
         emptyList()

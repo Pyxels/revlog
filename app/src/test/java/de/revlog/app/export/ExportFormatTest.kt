@@ -6,6 +6,7 @@ import de.revlog.app.data.AllData
 import de.revlog.app.data.Attachment
 import de.revlog.app.data.Expense
 import de.revlog.app.data.FuelEntry
+import de.revlog.app.data.MAX_DEVICE_NAME_LENGTH
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
 import de.revlog.app.data.ParkedSpot

@@ -28,6 +28,7 @@ import de.revlog.app.ui.odometer.OdometerField
 import de.revlog.app.ui.odometer.SaveOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -150,6 +151,11 @@ class RideFormViewModel(
         endFix = lastAccurateFix(raw)
         odometer.date = end.atZone(ZoneId.systemDefault()).toLocalDate()
         stats = withContext(Dispatchers.Default) { rideStats(raw, afterAutoPause) }
+        // Closes should the recording go under it (an import, or a save elsewhere), so nothing typed is lost unseen
+        viewModelScope.launch {
+            recorder.state.first { it == null }
+            if (!saving) gone = true
+        }
     }
 
     private suspend fun loadManual(mode: RideFormMode.Manual) {

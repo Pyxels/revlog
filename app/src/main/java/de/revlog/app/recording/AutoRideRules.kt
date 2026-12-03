@@ -2,6 +2,7 @@ package de.revlog.app.recording
 
 import de.revlog.app.data.RideTrigger
 import java.time.Duration
+import java.time.Instant
 
 /** How long an automatic ride waits for its device after a disconnect before it is saved. */
 val AUTO_SAVE_DELAY: Duration = Duration.ofMinutes(2)
@@ -85,6 +86,24 @@ fun disconnectAction(
 ): DisconnectAction =
     when {
         ride == null || ride.device != address || ride.status == RideStatus.Stopped -> DisconnectAction.Ignore
+
+        // Already waiting (also when cut off during the wait): the wait runs out by itself
+        ride.disconnectedAt != null -> DisconnectAction.Ignore
+
         ride.interrupted -> DisconnectAction.Save
+
         else -> DisconnectAction.Wait
     }
+
+/**
+ * When the wait of [ride] for its device began, if that wait is over at [now] (also when the app was closed during
+ * it): the ride is due to be saved, and a connect no longer resumes it. Null otherwise.
+ */
+fun expiredWait(
+    ride: LiveRide?,
+    now: Instant,
+): Instant? {
+    val at = ride?.disconnectedAt ?: return null
+    if (ride.status == RideStatus.Stopped || ride.saving) return null
+    return at.takeIf { Duration.between(it, now) >= AUTO_SAVE_DELAY }
+}

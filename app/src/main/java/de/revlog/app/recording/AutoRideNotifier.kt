@@ -93,6 +93,13 @@ class AutoRideNotifier(
         manager.notify(TAG, ID_NOT_STARTED, builder(context.getString(R.string.auto_not_started), text, intent).build())
     }
 
+    /** An automatic ride could not be saved by itself (its vehicle gone, a storage error): the tap finishes it. */
+    fun waitsToSave() {
+        val intent = activity(ACTION_OPEN_RIDE, null, code = 5)
+        val title = context.getString(R.string.auto_waits)
+        manager.notify(TAG, ID_RESULT, builder(title, context.getString(R.string.auto_waits_text), intent).build())
+    }
+
     /** Clears a "not started" notice once a ride did start. */
     fun cancelNotStarted() = manager.cancel(TAG, ID_NOT_STARTED)
 
