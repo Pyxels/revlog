@@ -8,6 +8,8 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+## 0.6.0
+
 - A ride split in two, say by a fuel stop, can be combined with the next ride from its detail's menu.
 - A ride saved for the wrong vehicle can be moved to the right one in its edit, odometer and parked spot included.
 - Your car or helmet intercom can start a ride when it connects and save it when it disconnects; set it up in Settings, Automatic rides.
