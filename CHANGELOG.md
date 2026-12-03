@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.6.0](https://github.com/Pyxels/revlog/compare/v0.5.0...v0.6.0) (2026-12-03)
+
+
+### Features
+
+* **rides:** combine a recorded ride with the next one ([93b5750](https://github.com/Pyxels/revlog/commit/93b5750c01d8e956e8ba6b01ab0ecc9d0959238c))
+* **rides:** move a saved ride to another vehicle from its edit ([471038b](https://github.com/Pyxels/revlog/commit/471038b09ceef31f924dcd1fc70f86f90bc278fe))
+* **rides:** start and save rides automatically from a paired Bluetooth device ([fabb707](https://github.com/Pyxels/revlog/commit/fabb7075d168bb74a9bbcaf71b52e31a19c400b7))
+
+
+### Bug Fixes
+
+* **rides:** forget unseen device links and recheck a moved ride's odometer ([5eef8d2](https://github.com/Pyxels/revlog/commit/5eef8d29f6f96c7630fa7ad970483333ea9c9562))
+* **rides:** harden automatic rides against races, lost links and killed waits ([8523ce9](https://github.com/Pyxels/revlog/commit/8523ce9df05b00d5148c4eed6adb0f2b0d65fe17))
+* **rides:** tell a too long combine apart and close the sheet when the next ride changes ([9a3cb5d](https://github.com/Pyxels/revlog/commit/9a3cb5dcf19888d662a32acb86ec535288773698))
+
 ## [0.5.0](https://github.com/Pyxels/revlog/compare/v0.4.2...v0.5.0) (2026-12-02)
 
 
