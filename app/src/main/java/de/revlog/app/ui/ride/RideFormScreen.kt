@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import de.revlog.app.R
+import de.revlog.app.data.RIDE_NOTE_MAX_LENGTH
 import de.revlog.app.format.formatRideKm
 import de.revlog.app.ui.components.ConfirmDeleteDialog
 import de.revlog.app.ui.components.DateWell
@@ -194,7 +195,7 @@ fun RideFormScreen(
                 label = stringResource(R.string.form_notes),
                 state = viewModel.notes,
                 multiLine = true,
-                maxLength = 2_000,
+                maxLength = RIDE_NOTE_MAX_LENGTH,
                 focusRequester = notesFocus,
             )
             LaunchedEffect(Unit) { if (viewModel.notes.text.isEmpty()) notesFocus.requestFocus() }

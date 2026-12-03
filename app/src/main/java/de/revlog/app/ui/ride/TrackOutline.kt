@@ -64,7 +64,7 @@ fun RideTile(
     modifier: Modifier = Modifier,
 ) {
     // Keyed, so a row that gets another ride starts from that ride's state, not the last one's
-    key(ride.id, ride.startedAt, ride.manual) {
+    key(ride.id, ride.startedAt, ride.endedAt, ride.manual) {
         val initial = if (ride.manual) emptyList() else outlines.cached(ride)
         val outline by produceState(initial) {
             if (value == null) value = outlines.of(ride)

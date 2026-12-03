@@ -7,8 +7,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
+import de.revlog.app.data.CombineChoice
+import de.revlog.app.data.CombinePick
+import de.revlog.app.data.RIDE_NOTE_MAX_LENGTH
 import de.revlog.app.data.RideDetails
 import de.revlog.app.data.Vehicle
+import de.revlog.app.data.joinedNotes
+import de.revlog.app.data.nextCombinable
 import de.revlog.app.ride.NewRoad
 import de.revlog.app.ride.RideProfile
 import de.revlog.app.ride.Track
@@ -19,8 +24,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -58,7 +65,36 @@ class RideDetailViewModel(
             .map { it[rideId] }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
 
-    /** The stored track; it never changes after the ride was saved. Null while loading. */
+    /**
+     * The next ride of the vehicle with its reading when this ride can be combined with it (both recorded, see
+     * [nextCombinable]); else null.
+     */
+    val next: StateFlow<RideDetails?> =
+        container.rides
+            .observe(rideId)
+            .map { it?.ride?.vehicleId }
+            .distinctUntilChanged()
+            .flatMapLatest { vehicleId ->
+                if (vehicleId == null) {
+                    flowOf(null)
+                } else {
+                    container.rides.observeForVehicle(vehicleId).map { all ->
+                        val ride = all.find { it.ride.id == rideId }?.ride ?: return@map null
+                        val next = nextCombinable(all.map { it.ride }, ride) ?: return@map null
+                        all.find { it.ride.id == next.id }
+                    }
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
+
+    /** What combining with the [next] ride takes from which ride; null while the combine sheet is closed. */
+    var combineChoice by mutableStateOf<CombineChoice?>(null)
+    private var combining = false
+
+    /** Whether the last combine was refused, the rides having changed meanwhile. */
+    var combineFailed by mutableStateOf(false)
+        private set
+
+    /** The stored track; it changes only when the ride is combined with the next. Null while loading. */
     var track by mutableStateOf<Track?>(null)
         private set
 
@@ -76,10 +112,45 @@ class RideDetailViewModel(
         private set
 
     init {
+        loadTrack()
+    }
+
+    private fun loadTrack() {
         viewModelScope.launch {
             val loaded = container.rides.track(rideId)
             profile = withContext(Dispatchers.Default) { rideProfile(loaded) }
             track = loaded
+        }
+    }
+
+    /** Opens the combine sheet with the choices it starts from (see [initialCombineChoice]). */
+    fun openCombine() {
+        val first = state.value?.details ?: return
+        val second = next.value ?: return
+        combineFailed = false
+        combineChoice = initialCombineChoice(first, second)
+    }
+
+    fun closeCombine() {
+        if (!combining) combineChoice = null
+    }
+
+    /** Combines the ride with the [next] one as [combineChoice] picks; runs to the end even if the screen is left. */
+    fun combine() {
+        val choice = combineChoice ?: return
+        val second = next.value?.ride ?: return
+        if (combining) return
+        combining = true
+        combineFailed = false
+        viewModelScope.launch {
+            val done = withContext(NonCancellable) { container.rides.combine(rideId, second.id, choice) }
+            combining = false
+            if (done) {
+                combineChoice = null
+                loadTrack()
+            } else {
+                combineFailed = true
+            }
         }
     }
 
@@ -119,6 +190,22 @@ class RideDetailViewModel(
     fun pickerUnavailable() {
         gpxFailed = true
     }
+}
+
+/**
+ * The choices the combine sheet opens with: the first ride's title, both notes (only the first's when joined they
+ * would be too long) and the second's odometer reading, the one at the finish (the first's when only it has one).
+ */
+fun initialCombineChoice(
+    first: RideDetails,
+    second: RideDetails,
+): CombineChoice {
+    val joined = joinedNotes(first.ride.notes, second.ride.notes)
+    return CombineChoice(
+        title = CombinePick.First,
+        note = if (joined != null && joined.length > RIDE_NOTE_MAX_LENGTH) CombinePick.First else CombinePick.Both,
+        reading = if (second.reading == null && first.reading != null) CombinePick.First else CombinePick.Second,
+    )
 }
 
 /** How long the new road stays watched after the screen stops showing, e.g. across a rotation. */

@@ -58,8 +58,8 @@ import kotlin.math.roundToInt
 
 /**
  * A ride: date and times, the track drawn on a blank canvas, distance and moving time, the other stats, the
- * odometer at the finish and the note, and GPX export. A manual ride shows date, distance and note. Edit and
- * delete sit behind "more", which a read-only view (archived vehicle) leaves out. [onDone] follows a delete.
+ * odometer at the finish and the note, and GPX export. A manual ride shows date, distance and note. Edit, combine
+ * with the next ride (only when it can be, see [RideDetailViewModel.next]) and delete sit behind "more", which a read-only view (archived vehicle) leaves out. [onDone] follows a delete.
  */
 @Composable
 fun RideDetailScreen(
@@ -75,6 +75,7 @@ fun RideDetailScreen(
     LaunchedEffect(viewModel.deleted) { if (viewModel.deleted) currentOnDone() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val newRoad by viewModel.newRoad.collectAsStateWithLifecycle()
+    val next by viewModel.next.collectAsStateWithLifecycle()
     Column(
         modifier =
             modifier
@@ -102,8 +103,15 @@ fun RideDetailScreen(
                 if (readOnly) {
                     emptyList()
                 } else {
-                    listOf(
+                    listOfNotNull(
                         MenuAction(RevlogIcons.Edit, stringResource(R.string.ride_edit)) { onEdit(ride) },
+                        next?.let {
+                            MenuAction(
+                                RevlogIcons.Combine,
+                                stringResource(R.string.ride_combine),
+                                viewModel::openCombine,
+                            )
+                        },
                         MenuAction(RevlogIcons.Trash, stringResource(R.string.entry_delete)) {
                             viewModel.confirmDelete =
                                 true
@@ -168,6 +176,20 @@ fun RideDetailScreen(
                 }
             }
         }
+    }
+    val choice = viewModel.combineChoice
+    val first = state?.details
+    val second = next
+    if (choice != null && first != null && second != null && !readOnly) {
+        CombineRidesSheet(
+            first = first,
+            second = second,
+            choice = choice,
+            failed = viewModel.combineFailed,
+            onChoice = { viewModel.combineChoice = it },
+            onCombine = viewModel::combine,
+            onDismiss = viewModel::closeCombine,
+        )
     }
     if (viewModel.confirmDelete) {
         ConfirmDeleteDialog(

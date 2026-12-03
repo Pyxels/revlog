@@ -106,6 +106,9 @@ object RevlogIcons {
     val Play = strokeIcon("Play", "M7 4l13 8-13 8z")
     val Stop = strokeIcon("Stop", "M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z")
 
+    /** Two lines merging into one: combine a ride with the next. */
+    val Combine = strokeIcon("Combine", "M8 6l4-4 4 4", "M12 2v10.3a4 4 0 0 1-1.17 2.83L4 22", "M20 22l-5-5")
+
     /** Signal bars: GPS reception on the live ride screen. */
     val Signal = strokeIcon("Signal", "M4 20v-3M9 20v-7M14 20V9M19 20V5")
 

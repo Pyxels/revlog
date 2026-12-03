@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import de.revlog.app.ride.MAX_TRACK_POINTS
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -153,6 +154,43 @@ abstract class RideDao {
             spots.from?.let { upsertParkedSpot(it) } ?: deleteParkedSpot(from)
             spots.to?.let { upsertParkedSpot(it) }
         }
+        return true
+    }
+
+    @Query("SELECT * FROM ride WHERE vehicleId = :vehicleId")
+    protected abstract suspend fun ridesOf(vehicleId: Long): List<Ride>
+
+    @Query("DELETE FROM track_point WHERE rideId = :rideId")
+    protected abstract suspend fun deleteTrackPoints(rideId: Long)
+
+    /**
+     * Combines the recorded ride [firstId] with [secondId], the next ride of its vehicle and recorded too (see
+     * [combinedRide]): the first keeps its id and takes the joined track, the second goes, and so does the odometer
+     * reading [choice] did not pick. The vehicle's parked spot names the combined ride where it named the second
+     * (see [combinedRideSpot]). False, and nothing changed, when either ride is gone or changed so they no longer
+     * follow each other, the vehicle is archived or the joined track would be too long to export.
+     */
+    @Transaction
+    open suspend fun combineRides(
+        firstId: Long,
+        secondId: Long,
+        choice: CombineChoice,
+    ): Boolean {
+        val first = get(firstId)?.ride ?: return false
+        if (activeVehicleCount(first.vehicleId) == 0) return false
+        val second = nextCombinable(ridesOf(first.vehicleId), first)?.takeIf { it.id == secondId } ?: return false
+        val firstTrack = trackPoints(firstId).toTrack()
+        val combined = combinedRide(first, second, firstTrack, trackPoints(secondId).toTrack(), choice)
+        val points = combined.track.toTrackPoints(firstId)
+        if (points.size > MAX_TRACK_POINTS) return false
+        parkedSpot(first.vehicleId)?.let { upsertParkedSpot(combinedRideSpot(it, firstId, secondId)) }
+        deleteRide(secondId)
+        listOfNotNull(first.readingId, second.readingId)
+            .filter { it != combined.ride.readingId }
+            .forEach { deleteReading(it) }
+        deleteTrackPoints(firstId)
+        updateRide(combined.ride)
+        if (points.isNotEmpty()) insertTrackPoints(points)
         return true
     }
 

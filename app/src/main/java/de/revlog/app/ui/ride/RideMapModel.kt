@@ -18,7 +18,6 @@ import de.revlog.app.ride.RoadRide
 import de.revlog.app.ride.fitUnitsPerMetre
 import de.revlog.app.ride.projectRides
 import de.revlog.app.ride.roadsRiddenMetres
-import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
 /** What the Rides tab shows. */
@@ -180,11 +179,11 @@ class MapCamera {
 class MapTracks(
     private val rides: RideRepository,
 ) {
-    /** By ride id and start (an import can reuse an id); a stored track never changes. */
-    private val loaded = ConcurrentHashMap<Pair<Long, Instant?>, MapSource>()
+    /** By [trackKey]. */
+    private val loaded = ConcurrentHashMap<TrackKey, MapSource>()
 
     suspend fun of(ride: Ride): MapSource {
-        val key = ride.id to ride.startedAt
+        val key = trackKey(ride)
         loaded[key]?.let { return it }
         val source = MapSource(ride.id, if (ride.manual) emptyList() else rides.trackCoordinates(ride.id))
         loaded[key] = source

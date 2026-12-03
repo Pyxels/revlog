@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
 import de.revlog.app.data.MapRideRow
+import de.revlog.app.data.OldestRideFirst
 import de.revlog.app.data.Ride
 import de.revlog.app.ride.NewRoad
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,6 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import java.time.Instant
 import java.time.YearMonth
 
 /** The rides of one month, newest first, with their distance together. */
@@ -31,10 +31,7 @@ data class RideMonth(
 )
 
 /** Newest first: by date, then start time (a manual ride, without one, last), then id. */
-val NewestRideFirst: Comparator<Ride> =
-    compareByDescending<Ride> { it.date }
-        .thenByDescending { it.startedAt ?: Instant.MIN }
-        .thenByDescending { it.id }
+val NewestRideFirst: Comparator<Ride> = OldestRideFirst.reversed()
 
 /** [rides] newest first, grouped by month. */
 fun rideMonths(rides: List<Ride>): List<RideMonth> =

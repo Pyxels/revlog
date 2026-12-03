@@ -522,6 +522,17 @@
     <string name="ride_kind_automatic">Automatic ride</string>
     <string name="ride_live_automatic">Auto ride</string>
     <string name="ride_change_vehicle">Change vehicle</string>
+    <string name="ride_combine">Combine with next ride</string>
+    <string name="ride_combine_first">This ride</string>
+    <string name="ride_combine_next">Next ride</string>
+    <string name="ride_combine_day_time">%1$s, %2$s</string>
+    <string name="ride_combine_result">Combined</string>
+    <string name="ride_combine_pick_first">This</string>
+    <string name="ride_combine_pick_next">Next</string>
+    <string name="ride_combine_pick_both">Both</string>
+    <string name="ride_combine_text">The next ride becomes part of this one for good, the gap between them a pause. An odometer reading not picked is deleted.</string>
+    <string name="ride_combine_failed">The rides could not be combined, they changed meanwhile.</string>
+    <string name="ride_combine_confirm">Combine</string>
     <string name="auto_title">Automatic rides</string>
     <string name="auto_channel_name">Automatic rides</string>
     <string name="auto_channel_description">Says when a ride a paired device started was saved or could not start</string>
