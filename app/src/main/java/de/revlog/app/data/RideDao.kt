@@ -167,22 +167,25 @@ abstract class RideDao {
      * Combines the recorded ride [firstId] with [secondId], the next ride of its vehicle and recorded too (see
      * [combinedRide]): the first keeps its id and takes the joined track, the second goes, and so does the odometer
      * reading [choice] did not pick. The vehicle's parked spot names the combined ride where it named the second
-     * (see [combinedRideSpot]). False, and nothing changed, when either ride is gone or changed so they no longer
-     * follow each other, the vehicle is archived or the joined track would be too long to export.
+     * (see [combinedRideSpot]). Nothing changes when either ride is gone or changed so they no longer follow each
+     * other or the vehicle is archived ([CombineResult.Changed]), or the joined track would be too long to export
+     * ([CombineResult.TooLong]).
      */
     @Transaction
     open suspend fun combineRides(
         firstId: Long,
         secondId: Long,
         choice: CombineChoice,
-    ): Boolean {
-        val first = get(firstId)?.ride ?: return false
-        if (activeVehicleCount(first.vehicleId) == 0) return false
-        val second = nextCombinable(ridesOf(first.vehicleId), first)?.takeIf { it.id == secondId } ?: return false
+    ): CombineResult {
+        val first = get(firstId)?.ride ?: return CombineResult.Changed
+        if (activeVehicleCount(first.vehicleId) == 0) return CombineResult.Changed
+        val second =
+            nextCombinable(ridesOf(first.vehicleId), first)?.takeIf { it.id == secondId }
+                ?: return CombineResult.Changed
         val firstTrack = trackPoints(firstId).toTrack()
         val combined = combinedRide(first, second, firstTrack, trackPoints(secondId).toTrack(), choice)
         val points = combined.track.toTrackPoints(firstId)
-        if (points.size > MAX_TRACK_POINTS) return false
+        if (points.size > MAX_TRACK_POINTS) return CombineResult.TooLong
         parkedSpot(first.vehicleId)?.let { upsertParkedSpot(combinedRideSpot(it, firstId, secondId)) }
         deleteRide(secondId)
         listOfNotNull(first.readingId, second.readingId)
@@ -191,7 +194,7 @@ abstract class RideDao {
         deleteTrackPoints(firstId)
         updateRide(combined.ride)
         if (points.isNotEmpty()) insertTrackPoints(points)
-        return true
+        return CombineResult.Done
     }
 
     /** Removes the ride with its track and its reading. */

@@ -185,7 +185,7 @@ fun RideDetailScreen(
             first = first,
             second = second,
             choice = choice,
-            failed = viewModel.combineFailed,
+            failure = viewModel.combineFailure,
             onChoice = { viewModel.combineChoice = it },
             onCombine = viewModel::combine,
             onDismiss = viewModel::closeCombine,

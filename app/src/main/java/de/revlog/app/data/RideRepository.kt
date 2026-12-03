@@ -81,13 +81,13 @@ class RideRepository(
 
     /**
      * Combines the ride [firstId] with the next one, [secondId], as [choice] picks; the combined ride keeps
-     * [firstId]. False, and nothing changed, when they cannot be combined (any more). See [RideDao.combineRides].
+     * [firstId]. Nothing changes when they cannot be combined (any more). See [RideDao.combineRides].
      */
     suspend fun combine(
         firstId: Long,
         secondId: Long,
         choice: CombineChoice,
-    ): Boolean = dao.combineRides(firstId, secondId, choice)
+    ): CombineResult = dao.combineRides(firstId, secondId, choice)
 
     /** Deletes the ride with its track and its reading. */
     suspend fun delete(ride: Ride) = dao.removeRide(ride)

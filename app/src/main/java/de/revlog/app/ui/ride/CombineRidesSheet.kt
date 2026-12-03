@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import de.revlog.app.R
 import de.revlog.app.data.CombineChoice
 import de.revlog.app.data.CombinePick
-import de.revlog.app.data.RIDE_NOTE_MAX_LENGTH
+import de.revlog.app.data.CombineResult
 import de.revlog.app.data.Ride
 import de.revlog.app.data.RideDetails
 import de.revlog.app.data.combinedRide
@@ -54,7 +54,7 @@ fun CombineRidesSheet(
     first: RideDetails,
     second: RideDetails,
     choice: CombineChoice,
-    failed: Boolean,
+    failure: CombineResult?,
     onChoice: (CombineChoice) -> Unit,
     onCombine: () -> Unit,
     onDismiss: () -> Unit,
@@ -126,9 +126,17 @@ fun CombineRidesSheet(
                 style = RevlogTheme.typography.bodySmall,
                 color = RevlogTheme.colors.muted,
             )
-            if (failed) {
+            if (failure != null && failure != CombineResult.Done) {
                 Text(
-                    stringResource(R.string.ride_combine_failed),
+                    stringResource(
+                        if (failure ==
+                            CombineResult.TooLong
+                        ) {
+                            R.string.ride_combine_too_long
+                        } else {
+                            R.string.ride_combine_failed
+                        },
+                    ),
                     style = RevlogTheme.typography.bodySmall,
                     color = RevlogTheme.colors.overdue,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -216,14 +224,7 @@ private fun NoteChoice(
     val firstNote = first.notes?.takeIf { it.isNotBlank() } ?: return
     val secondNote = second.notes?.takeIf { it.isNotBlank() } ?: return
     val joined = joinedNotes(firstNote, secondNote)
-    val options =
-        if (joined != null &&
-            joined.length <= RIDE_NOTE_MAX_LENGTH
-        ) {
-            CombinePick.entries
-        } else {
-            listOf(CombinePick.First, CombinePick.Second)
-        }
+    val options = noteChoices(firstNote, secondNote)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChoiceField(
             label = stringResource(R.string.form_notes),

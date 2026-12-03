@@ -87,6 +87,22 @@ class RideCombineTest {
     }
 
     @Test
+    fun `both notes are joined only while they fit in a note, else the first's is taken`() {
+        val long = "x".repeat(RIDE_NOTE_MAX_LENGTH - 3)
+        val first = ride(1, 0, 30).copy(notes = long)
+        val choice = CombineChoice(note = CombinePick.Both)
+
+        assertEquals(
+            "$long\n\ny",
+            combinedRide(first, ride(2, 40, 60).copy(notes = "y"), emptyList(), emptyList(), choice).ride.notes,
+        )
+        assertEquals(
+            long,
+            combinedRide(first, ride(2, 40, 60).copy(notes = "yz"), emptyList(), emptyList(), choice).ride.notes,
+        )
+    }
+
+    @Test
     fun `moving time stays within the duration of overlapping rides`() {
         val combined = combinedRide(ride(1, 0, 30), ride(2, 10, 20), emptyList(), emptyList(), CombineChoice()).ride
 

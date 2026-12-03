@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
 import de.revlog.app.data.CombineChoice
 import de.revlog.app.data.CombinePick
+import de.revlog.app.data.CombineResult
 import de.revlog.app.data.RIDE_NOTE_MAX_LENGTH
 import de.revlog.app.data.RideDetails
 import de.revlog.app.data.Vehicle
@@ -86,12 +87,18 @@ class RideDetailViewModel(
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
 
-    /** What combining with the [next] ride takes from which ride; null while the combine sheet is closed. */
+    /**
+     * What combining with the [next] ride takes from which ride; null while the combine sheet is closed. It closes
+     * when the next ride is another one or none any more.
+     */
     var combineChoice by mutableStateOf<CombineChoice?>(null)
+
+    /** The next ride's id when the combine sheet opened. */
+    private var combineWith: Long? = null
     private var combining = false
 
-    /** Whether the last combine was refused, the rides having changed meanwhile. */
-    var combineFailed by mutableStateOf(false)
+    /** Why the last combine was refused; null when it was not. */
+    var combineFailure by mutableStateOf<CombineResult?>(null)
         private set
 
     /** The stored track; it changes only when the ride is combined with the next. Null while loading. */
@@ -113,6 +120,14 @@ class RideDetailViewModel(
 
     init {
         loadTrack()
+        viewModelScope.launch {
+            next.collect { details ->
+                if (!combining && details?.ride?.id != combineWith) {
+                    combineChoice = null
+                    combineWith = null
+                }
+            }
+        }
     }
 
     private fun loadTrack() {
@@ -127,29 +142,38 @@ class RideDetailViewModel(
     fun openCombine() {
         val first = state.value?.details ?: return
         val second = next.value ?: return
-        combineFailed = false
+        combineFailure = null
+        combineWith = second.ride.id
         combineChoice = initialCombineChoice(first, second)
     }
 
     fun closeCombine() {
-        if (!combining) combineChoice = null
+        if (combining) return
+        combineChoice = null
+        combineWith = null
     }
 
     /** Combines the ride with the [next] one as [combineChoice] picks; runs to the end even if the screen is left. */
     fun combine() {
         val choice = combineChoice ?: return
-        val second = next.value?.ride ?: return
-        if (combining) return
+        val second = next.value ?: return
+        if (combining || second.ride.id != combineWith) return
+        val first = state.value?.details ?: return
         combining = true
-        combineFailed = false
+        combineFailure = null
         viewModelScope.launch {
-            val done = withContext(NonCancellable) { container.rides.combine(rideId, second.id, choice) }
+            val result =
+                withContext(NonCancellable) {
+                    container.rides.combine(rideId, second.ride.id, validCombineChoice(choice, first, second))
+                }
             combining = false
-            if (done) {
+            if (result == CombineResult.Done) {
                 combineChoice = null
+                combineWith = null
                 loadTrack()
             } else {
-                combineFailed = true
+                combineFailure = result
+                if (next.value?.ride?.id != combineWith) closeCombine()
             }
         }
     }
@@ -206,6 +230,37 @@ fun initialCombineChoice(
         note = if (joined != null && joined.length > RIDE_NOTE_MAX_LENGTH) CombinePick.First else CombinePick.Both,
         reading = if (second.reading == null && first.reading != null) CombinePick.First else CombinePick.Second,
     )
+}
+
+/** [choice] with a note pick the sheet offers for [first] and [second] (see [noteChoices]); else the default. */
+fun validCombineChoice(
+    choice: CombineChoice,
+    first: RideDetails,
+    second: RideDetails,
+): CombineChoice {
+    val options = noteChoices(first.ride.notes, second.ride.notes)
+    return if (options.isEmpty() || choice.note in options) {
+        choice
+    } else {
+        choice.copy(note = initialCombineChoice(first, second).note)
+    }
+}
+
+/**
+ * The note picks the combine sheet offers: none unless both rides have a note; else the first's, the second's and
+ * both, the last only when joined they fit in [RIDE_NOTE_MAX_LENGTH].
+ */
+fun noteChoices(
+    first: String?,
+    second: String?,
+): List<CombinePick> {
+    if (first.isNullOrBlank() || second.isNullOrBlank()) return emptyList()
+    val joined = joinedNotes(first, second)
+    return if (joined != null && joined.length <= RIDE_NOTE_MAX_LENGTH) {
+        CombinePick.entries
+    } else {
+        listOf(CombinePick.First, CombinePick.Second)
+    }
 }
 
 /** How long the new road stays watched after the screen stops showing, e.g. across a rotation. */

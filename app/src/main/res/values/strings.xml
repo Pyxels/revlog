@@ -532,6 +532,7 @@
     <string name="ride_combine_pick_both">Both</string>
     <string name="ride_combine_text">The next ride becomes part of this one for good, the gap between them a pause. An odometer reading not picked is deleted.</string>
     <string name="ride_combine_failed">The rides could not be combined, they changed meanwhile.</string>
+    <string name="ride_combine_too_long">These rides are too long to combine: the joined track would have more than 200,000 points.</string>
     <string name="ride_combine_confirm">Combine</string>
     <string name="auto_title">Automatic rides</string>
     <string name="auto_channel_name">Automatic rides</string>

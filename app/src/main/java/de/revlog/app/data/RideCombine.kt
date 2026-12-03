@@ -26,6 +26,17 @@ fun nextCombinable(
     return next?.takeIf { !it.manual && it.vehicleId == ride.vehicleId }
 }
 
+/** How combining two rides ended. */
+enum class CombineResult {
+    Done,
+
+    /** Either ride is gone or changed so they no longer follow each other, or the vehicle was archived. */
+    Changed,
+
+    /** The joined track would have more points than a track file takes ([de.revlog.app.ride.MAX_TRACK_POINTS]). */
+    TooLong,
+}
+
 /** Which of two rides a combined ride takes a title, note or odometer from; [Both] only for the note. */
 enum class CombinePick { First, Second, Both }
 
@@ -57,8 +68,9 @@ data class CombinedRide(
  * unknown), max speed is the larger, the average is distance over moving time; start is the first start, end the
  * last end, the duration between them, the moving time capped at it. The tracks join with the second's segments
  * after the first's, so the gap between them is a pause. Automatic when either is. Title, note and odometer
- * reading as [choice] picks ([CombinePick.Both] joins the notes, see [joinedNotes]); a picked note or reading that
- * is not there falls back to the other ride's.
+ * reading as [choice] picks ([CombinePick.Both] joins the notes, see [joinedNotes], or takes the first's when
+ * joined they would be longer than [RIDE_NOTE_MAX_LENGTH]); a picked note or reading that is not there falls back to
+ * the other ride's.
  */
 fun combinedRide(
     first: Ride,
@@ -91,9 +103,19 @@ fun combinedRide(
         }
     val notes =
         when (choice.note) {
-            CombinePick.First -> first.notes?.takeIf { it.isNotBlank() } ?: second.notes
-            CombinePick.Second -> second.notes?.takeIf { it.isNotBlank() } ?: first.notes
-            CombinePick.Both -> joinedNotes(first.notes, second.notes)
+            CombinePick.First -> {
+                first.notes?.takeIf { it.isNotBlank() } ?: second.notes
+            }
+
+            CombinePick.Second -> {
+                second.notes?.takeIf { it.isNotBlank() } ?: first.notes
+            }
+
+            CombinePick.Both -> {
+                joinedNotes(first.notes, second.notes)?.takeIf { it.length <= RIDE_NOTE_MAX_LENGTH }
+                    ?: first.notes?.takeIf { it.isNotBlank() }
+                    ?: second.notes
+            }
         }?.takeIf { it.isNotBlank() }
     val ride =
         first.copy(
