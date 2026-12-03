@@ -25,6 +25,8 @@ import de.revlog.app.feedback.markPng
 import de.revlog.app.notification.ReminderChecker
 import de.revlog.app.notification.ReminderNotifier
 import de.revlog.app.parking.LocationFixer
+import de.revlog.app.recording.AutoRideNotifier
+import de.revlog.app.recording.AutoRides
 import de.revlog.app.recording.RideRecorder
 import de.revlog.app.ui.theme.InstrumentColors
 import de.revlog.app.whatsnew.WhatsNewRepository
@@ -117,6 +119,27 @@ class AppContainer(
         )
     }
 
+    /** Rides a paired Bluetooth device starts and saves. */
+    val rideTriggers = database.rideTriggerDao()
+    val autoRideNotifier = AutoRideNotifier(appContext)
+    val autoRides by lazy {
+        AutoRides(appContext, rideRecorder, rides, vehicles, rideTriggers, preferences, autoRideNotifier, appScope)
+    }
+
+    /** Runs a Bluetooth event of [AutoRides] outside of any screen, then [done]. */
+    fun handleAutoRide(
+        event: suspend AutoRides.() -> Unit,
+        done: () -> Unit,
+    ) {
+        appScope.launch {
+            try {
+                autoRides.event()
+            } finally {
+                done()
+            }
+        }
+    }
+
     val notifier = ReminderNotifier(appContext)
     val reminders = ReminderChecker(database.reminderDao(), notifier, preferences)
 
@@ -178,4 +201,5 @@ private val DATA_TABLES =
         "ride",
         "track_point",
         "parked_spot",
+        "ride_trigger",
     )

@@ -5,23 +5,31 @@ import java.time.Instant
 
 /*
  * The log of the ride being recorded: an append-only text file in app storage, written line by line as fixes come
- * in, so the raw points survive the process dying. Line one is the header `revlog-recording,2,<vehicle id>,<start
- * epoch ms>`; then `p,<segment>,<time epoch ms>,<lat>,<lon>,<elevation>,<speed>,<accuracy>,<vertical accuracy>,e`
- * per fix (unknown values empty), `a,<segment>,e` before the first fix of a segment that began after an auto-pause,
- * and `stop,<epoch ms>,e` once the recording was stopped. Every line ends in the field `e`, so a line cut off by a
- * crash (which could still look like numbers) is told apart and skipped on reading. Version 1 logs (fix lines
- * without the vertical accuracy, no auto-pause lines) are still read, so a recording survives an app update.
+ * in, so the raw points survive the process dying. Line one is the header `revlog-recording,3,<vehicle id>,<start
+ * epoch ms>,<automatic 0 or 1>,<device address or empty>`; then `p,<segment>,<time epoch ms>,<lat>,<lon>,
+ * <elevation>,<speed>,<accuracy>,<vertical accuracy>,e` per fix (unknown values empty), `a,<segment>,e` before the
+ * first fix of a segment that began after an auto-pause, `v,<vehicle id>,e` when the vehicle changed, `d,<device
+ * address or empty>,e` when the device the recording listens to changed, and `stop,<epoch ms>,e` once the
+ * recording was stopped. Every line ends in the field `e`, so a line cut off by a crash (which could still look like
+ * numbers) is told apart and skipped on reading. Version 1 and 2 logs (fix lines without the vertical accuracy, no
+ * auto-pause lines; a header without the automatic fields) are still read, so a recording survives an app update.
  */
 
 private const val LOG_MAGIC = "revlog-recording"
-private const val LOG_VERSION = "2"
-private val READABLE_VERSIONS = setOf("1", LOG_VERSION)
+private const val LOG_VERSION = "3"
+private val READABLE_VERSIONS = setOf("1", "2", LOG_VERSION)
 
-/** The first line of a recording log. */
+/**
+ * The first line of a recording log; [automatic] for a recording a paired device started, [device] the address of
+ * the device whose disconnect finishes it (null: none).
+ */
 fun recordingHeader(
     vehicleId: Long,
     startedAt: Instant,
-): String = "$LOG_MAGIC,$LOG_VERSION,$vehicleId,${startedAt.toEpochMilli()}"
+    automatic: Boolean = false,
+    device: String? = null,
+): String =
+    "$LOG_MAGIC,$LOG_VERSION,$vehicleId,${startedAt.toEpochMilli()},${if (automatic) 1 else 0},${device.orEmpty()}"
 
 /** The log line of one fix in [segment]. */
 fun recordingLine(
@@ -44,6 +52,12 @@ fun recordingAutoPauseLine(segment: Int): String = "a,$segment$LINE_END"
 /** The last field of every log line after the header. */
 private const val LINE_END = ",e"
 
+/** The log line that moves the recording to another vehicle. */
+fun recordingVehicleLine(vehicleId: Long): String = "v,$vehicleId$LINE_END"
+
+/** The log line that sets the device whose disconnect finishes the recording; null: none any more. */
+fun recordingDeviceLine(device: String?): String = "d,${device.orEmpty()}$LINE_END"
+
 /** The log line that marks the recording as stopped. */
 fun recordingStopLine(at: Instant): String = "stop,${at.toEpochMilli()}$LINE_END"
 
@@ -62,6 +76,10 @@ data class RecoveredRecording(
     val lastSegment: Int = -1,
     /** The indices in [track] of the segments that began after an auto-pause. */
     val afterAutoPause: Set<Int> = emptySet(),
+    /** Started by a paired device. */
+    val automatic: Boolean = false,
+    /** The device whose disconnect finishes the recording; null for none. */
+    val device: String? = null,
 )
 
 /**
@@ -72,9 +90,12 @@ fun parseRecording(lines: Sequence<String>): RecoveredRecording? {
     val iterator = lines.iterator()
     if (!iterator.hasNext()) return null
     val header = iterator.next().split(',')
-    if (header.size != 4 || header[0] != LOG_MAGIC || header[1] !in READABLE_VERSIONS) return null
-    val vehicleId = header[2].toLongOrNull()?.takeIf { it > 0 } ?: return null
+    if (header.size < 2 || header[0] != LOG_MAGIC || header[1] !in READABLE_VERSIONS) return null
+    if (header.size != if (header[1] == LOG_VERSION) 6 else 4) return null
+    var vehicleId = header[2].toLongOrNull()?.takeIf { it > 0 } ?: return null
     val startedAt = header[3].toLongOrNull()?.let(Instant::ofEpochMilli) ?: return null
+    val automatic = header.getOrNull(4) == "1"
+    var device = header.getOrNull(5)?.ifEmpty { null }
     val segments = sortedMapOf<Int, MutableList<GpsPoint>>()
     var stoppedAt: Instant? = null
     val autoPaused = mutableSetOf<Int>()
@@ -84,6 +105,14 @@ fun parseRecording(lines: Sequence<String>): RecoveredRecording? {
         when {
             fields.size == 2 && fields[0] == "stop" -> {
                 stoppedAt = fields[1].toLongOrNull()?.let(Instant::ofEpochMilli) ?: stoppedAt
+            }
+
+            fields.size == 2 && fields[0] == "v" -> {
+                vehicleId = fields[1].toLongOrNull()?.takeIf { it > 0 } ?: vehicleId
+            }
+
+            fields.size == 2 && fields[0] == "d" -> {
+                device = fields[1].ifEmpty { null }
             }
 
             fields.size == 2 && fields[0] == "a" -> {
@@ -108,6 +137,8 @@ fun parseRecording(lines: Sequence<String>): RecoveredRecording? {
             .filter { it.value in autoPaused }
             .map { it.index }
             .toSet(),
+        automatic,
+        device,
     )
 }
 

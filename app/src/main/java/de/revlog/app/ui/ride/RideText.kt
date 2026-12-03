@@ -1,5 +1,7 @@
 package de.revlog.app.ui.ride
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import de.revlog.app.R
@@ -19,17 +21,23 @@ private const val NIGHT_FROM = 21
 @Composable
 fun defaultRideTitle(start: Instant): String {
     val local = start.atZone(ZoneId.systemDefault())
-    val date = formatDayMonth(local.toLocalDate())
-    return stringResource(
-        when (local.hour) {
-            in MORNING_FROM until AFTERNOON_FROM -> R.string.ride_title_morning
-            in AFTERNOON_FROM until EVENING_FROM -> R.string.ride_title_afternoon
-            in EVENING_FROM until NIGHT_FROM -> R.string.ride_title_evening
-            else -> R.string.ride_title_night
-        },
-        date,
-    )
+    return stringResource(defaultTitleOf(local.hour), formatDayMonth(local.toLocalDate()))
 }
+
+/** [defaultRideTitle] outside of a composable, e.g. for a ride saved without the finish form. */
+fun Resources.defaultRideTitle(start: Instant): String {
+    val local = start.atZone(ZoneId.systemDefault())
+    return getString(defaultTitleOf(local.hour), formatDayMonth(local.toLocalDate()))
+}
+
+@StringRes
+private fun defaultTitleOf(hour: Int): Int =
+    when (hour) {
+        in MORNING_FROM until AFTERNOON_FROM -> R.string.ride_title_morning
+        in AFTERNOON_FROM until EVENING_FROM -> R.string.ride_title_afternoon
+        in EVENING_FROM until NIGHT_FROM -> R.string.ride_title_evening
+        else -> R.string.ride_title_night
+    }
 
 /** The ride's title, or "Ride" / "Manual ride" without one. */
 @Composable
@@ -47,12 +55,24 @@ fun durationText(seconds: Long): String {
     }
 }
 
-/** The facts of a ride row: "212 km · 3 h 48 min", only the distance for a manual ride. */
+/**
+ * The facts of a ride row: "212 km · 3 h 48 min", only the distance for a manual ride, with "Auto" after them for an
+ * automatic ride.
+ */
 @Composable
 fun rideFacts(ride: Ride): String {
     val km = stringResource(R.string.km_value, formatRideKmWhole(ride.distanceMetres.toDouble()))
-    val moving = ride.movingSeconds ?: return km
-    return stringResource(R.string.joined_pair, km, durationText(moving))
+    val moving = ride.movingSeconds
+    val facts = if (moving == null) km else stringResource(R.string.joined_pair, km, durationText(moving))
+    return if (ride.automatic) {
+        stringResource(
+            R.string.joined_pair,
+            facts,
+            stringResource(R.string.ride_auto),
+        )
+    } else {
+        facts
+    }
 }
 
 /** "18 km new" for a ride row's title line, when [newMetres] round to at least a whole km; else null. */

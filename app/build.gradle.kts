@@ -75,6 +75,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG keeps the automatic ride simulation out of release builds
+        buildConfig = true
     }
 
     lint {

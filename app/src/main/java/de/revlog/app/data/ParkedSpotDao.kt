@@ -14,14 +14,20 @@ abstract class ParkedSpotDao {
     @Upsert
     protected abstract suspend fun upsert(spot: ParkedSpot)
 
+    @Query("SELECT * FROM parked_spot WHERE vehicleId = :vehicleId")
+    protected abstract suspend fun get(vehicleId: Long): ParkedSpot?
+
     @Query("SELECT COUNT(*) FROM vehicle WHERE id = :id AND archivedAt IS NULL")
     protected abstract suspend fun activeVehicleCount(id: Long): Int
 
-    /** Replaces the vehicle's spot; false, and nothing saved, when the vehicle is archived or gone. */
+    /**
+     * Replaces the vehicle's spot, which becomes its previous one; false, and nothing saved, when the vehicle is
+     * archived or gone.
+     */
     @Transaction
     open suspend fun save(spot: ParkedSpot): Boolean {
         if (activeVehicleCount(spot.vehicleId) == 0) return false
-        upsert(spot)
+        upsert(spot.replacing(get(spot.vehicleId)))
         return true
     }
 

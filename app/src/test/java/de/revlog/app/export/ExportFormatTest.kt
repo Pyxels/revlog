@@ -10,6 +10,7 @@ import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
 import de.revlog.app.data.ParkedSpot
 import de.revlog.app.data.Ride
+import de.revlog.app.data.RideTrigger
 import de.revlog.app.data.ServiceEntry
 import de.revlog.app.data.ServiceEntryTask
 import de.revlog.app.data.ServiceTask
@@ -239,7 +240,8 @@ class ExportFormatTest {
                 },
         )
 
-    private val sample =
+    /** The data of the format 7 golden file: no automatic rides, spot rides or ride triggers yet. */
+    private val sampleV7 =
         sampleV6.copy(
             parkedSpots =
                 listOf(
@@ -250,6 +252,17 @@ class ExportFormatTest {
                         accuracyMetres = 6.5,
                         parkedAt = Instant.parse("2026-11-30T17:12:45Z"),
                     ),
+                ),
+        )
+
+    private val sample =
+        sampleV7.copy(
+            rides = sampleV7.rides.map { if (it.id == 1L) it.copy(automatic = true) else it },
+            parkedSpots = sampleV7.parkedSpots.map { it.copy(rideId = 1) },
+            rideTriggers =
+                listOf(
+                    RideTrigger(id = 1, address = "00:1A:7D:DA:71:13", name = "Helmet intercom", vehicleId = 1),
+                    RideTrigger(id = 2, address = "F4:5C:89:0B:2E:61", name = "Car head unit"),
                 ),
         )
 
@@ -316,6 +329,7 @@ class ExportFormatTest {
                 attachments = sample.attachments.reversed(),
                 rides = sample.rides.reversed(),
                 parkedSpots = sample.parkedSpots.reversed(),
+                rideTriggers = sample.rideTriggers.reversed(),
             )
         assertEquals(
             encodeExport(sample.toDocument("0.1.0", exportedAt)),
@@ -372,6 +386,14 @@ class ExportFormatTest {
     }
 
     @Test
+    fun `format 7 golden file keeps importing`() {
+        val preview = parseValid(golden(7))
+        assertEquals(7, preview.formatVersion)
+        assertEquals(sampleV7, preview.data)
+        assertEquals(exportedAt, preview.exportedAt)
+    }
+
+    @Test
     fun `the current format writes the golden file`() {
         // Fails when the written format changes; then bump FORMAT_VERSION and keep the old golden file importing
         val written = encodeExport(sample.toDocument("0.1.0", exportedAt))
@@ -384,17 +406,17 @@ class ExportFormatTest {
     fun `a newer format version is refused`() {
         assertEquals(
             ImportError.NewerVersion(FORMAT_VERSION + 1),
-            errorOf(goldenWith("\"formatVersion\": 7", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
+            errorOf(goldenWith("\"formatVersion\": 8", "\"formatVersion\": ${FORMAT_VERSION + 1}")),
         )
     }
 
     @Test
     fun `a missing or impossible format version is refused`() {
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 7,", "")))
-        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 7", "\"formatVersion\": 0")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 8,", "")))
+        assertEquals(ImportError.UnknownVersion, errorOf(goldenWith("\"formatVersion\": 8", "\"formatVersion\": 0")))
         assertEquals(
             ImportError.UnknownVersion,
-            errorOf(goldenWith("\"formatVersion\": 7", "\"formatVersion\": \"7\"")),
+            errorOf(goldenWith("\"formatVersion\": 8", "\"formatVersion\": \"7\"")),
         )
     }
 
@@ -1047,5 +1069,78 @@ class ExportFormatTest {
             ImportError.BadId(Section.ParkedSpot, 1),
             errorOf(sample.copy(parkedSpots = sample.parkedSpots + sample.parkedSpots.single().copy(lat = 1.0))),
         )
+    }
+
+    @Test
+    fun `a format 7 file gains no automatic rides, spot rides or ride triggers`() {
+        val data = parseValid(golden(7)).data
+        assertTrue(data.rides.none { it.automatic })
+        assertTrue(data.parkedSpots.all { it.rideId == null })
+        assertEquals(emptyList<RideTrigger>(), data.rideTriggers)
+        val withTriggers =
+            golden(7).replaceFirst("\"formatVersion\": 7,", "\"formatVersion\": 7, \"rideTriggers\": [],")
+        assertTrue(errorOf(withTriggers) is ImportError.Malformed)
+        val withAutomatic = golden(7).replaceFirst("\"manual\": false,", "\"manual\": false, \"automatic\": false,")
+        assertTrue(errorOf(withAutomatic) is ImportError.Malformed)
+    }
+
+    @Test
+    fun `an automatic manual ride is refused`() {
+        val manual = sample.rides.single { it.manual }
+        assertEquals(
+            ImportError.BadValue(Section.Ride, manual.id),
+            errorOf(sample.copy(rides = sample.rides.map { if (it.manual) it.copy(automatic = true) else it })),
+        )
+    }
+
+    @Test
+    fun `a parked spot naming a missing, manual or other vehicle's ride is refused`() {
+        fun withSpotRide(rideId: Long) = sample.copy(parkedSpots = sample.parkedSpots.map { it.copy(rideId = rideId) })
+        assertEquals(
+            ImportError.MissingReference(Section.ParkedSpot, 1, Section.Ride, 9),
+            errorOf(withSpotRide(9)),
+        )
+        // Ride 2 is a manual ride of vehicle 2
+        assertEquals(ImportError.Inconsistent(Section.ParkedSpot, 1), errorOf(withSpotRide(2)))
+    }
+
+    @Test
+    fun `a ride trigger with a bad address, name, vehicle or a repeated address is refused`() {
+        fun withTrigger(change: (RideTrigger) -> RideTrigger) =
+            sample.copy(rideTriggers = sample.rideTriggers.map { if (it.id == 1L) change(it) else it })
+        listOf<(RideTrigger) -> RideTrigger>(
+            { it.copy(address = "00:1a:7d:da:71:13") },
+            { it.copy(address = "00:1A:7D:DA:71") },
+            { it.copy(address = "") },
+            { it.copy(name = " ") },
+            { it.copy(name = "x".repeat(MAX_DEVICE_NAME_LENGTH + 1)) },
+        ).forEachIndexed { i, change ->
+            assertEquals("case $i", ImportError.BadValue(Section.RideTrigger, 1), errorOf(withTrigger(change)))
+        }
+        assertEquals(
+            ImportError.MissingReference(Section.RideTrigger, 1, Section.Vehicle, 9),
+            errorOf(withTrigger { it.copy(vehicleId = 9) }),
+        )
+        assertEquals(
+            ImportError.Inconsistent(Section.RideTrigger, 2),
+            errorOf(sample.copy(rideTriggers = sample.rideTriggers.map { it.copy(address = "00:1A:7D:DA:71:13") })),
+        )
+        assertEquals(
+            ImportError.BadId(Section.RideTrigger, 1),
+            errorOf(sample.copy(rideTriggers = sample.rideTriggers.map { it.copy(id = 1) })),
+        )
+    }
+
+    @Test
+    fun `an import starts without a previous parked spot`() {
+        val withPrevious =
+            sample.copy(
+                parkedSpots =
+                    sample.parkedSpots.map {
+                        it.copy(previousLat = 1.0, previousLon = 2.0, previousParkedAt = exportedAt, previousRideId = 1)
+                    },
+            )
+        val spot = parseValid(encodeExport(withPrevious.toDocument("0.1.0", exportedAt))).data.parkedSpots.single()
+        assertEquals(sample.parkedSpots.single(), spot)
     }
 }

@@ -8,6 +8,8 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+- Your car or helmet intercom can start a ride when it connects and save it when it disconnects; set it up in Settings, Automatic rides.
+
 ## 0.5.0
 
 - "I parked here" now waits for a better GPS fix while you watch the accuracy improve, and saves when you tap Save spot.

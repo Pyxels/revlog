@@ -3,6 +3,7 @@ package de.revlog.app.ui.ride
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
+import de.revlog.app.data.Vehicle
 import de.revlog.app.recording.LiveRide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,6 +46,21 @@ class RideLiveViewModel(
             .flatMapLatest { id ->
                 if (id == null) flowOf(null) else container.vehicles.observe(id).map { it?.name }
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The vehicles in the garage, which the recording can move to. */
+    val vehicles: StateFlow<List<Vehicle>> =
+        container.vehicles.observeActive().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Moves the recording to [vehicleId]; it is saved for that vehicle. */
+    fun changeVehicle(vehicleId: Long) = recorder.changeVehicle(vehicleId)
+
+    private val autoRides = container.autoRides
+
+    /** After the ride's device left: goes on recording without it. */
+    fun keepRecording() = autoRides.keepRecording()
+
+    /** After the ride's device left: saves it now instead of waiting. */
+    fun saveNow() = autoRides.saveNow()
 
     fun pause() = recorder.pause()
 

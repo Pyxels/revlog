@@ -8,9 +8,11 @@ import de.revlog.app.ride.Track
 import de.revlog.app.ride.haversineMetres
 import de.revlog.app.ride.parseRecording
 import de.revlog.app.ride.recordingAutoPauseLine
+import de.revlog.app.ride.recordingDeviceLine
 import de.revlog.app.ride.recordingHeader
 import de.revlog.app.ride.recordingLine
 import de.revlog.app.ride.recordingStopLine
+import de.revlog.app.ride.recordingVehicleLine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,6 +67,14 @@ data class LiveRide(
     /** The accurate points so far, thinned out, for the live track. */
     val preview: Track,
     val stoppedAt: Instant?,
+    /** Started by a paired Bluetooth device. */
+    val automatic: Boolean = false,
+    /** The device whose disconnect finishes the recording; null for one started by hand or kept recording. */
+    val device: String? = null,
+    /** Cut off by the app being closed and not resumed since. */
+    val interrupted: Boolean = false,
+    /** When [device] disconnected; the recording listens to nothing and waits for it to come back until saved. */
+    val disconnectedAt: Instant? = null,
 )
 
 /** Points of the live track are at least this far apart. */
@@ -108,6 +118,10 @@ class RideRecorder(
     private var lastFixAt: Instant? = null
     private var lastAccuracy: Double? = null
     private var lastSpeed: Double? = null
+    private var automatic = false
+    private var device: String? = null
+    private var interrupted = false
+    private var disconnectedAt: Instant? = null
 
     /** Reads a recording left in the log by an earlier process; done once, before anything else touches it. */
     fun restore() = synchronized(lock) { ensureRestored() }
@@ -129,6 +143,9 @@ class RideRecorder(
         startedAt = recovered.startedAt
         stoppedAt = recovered.stoppedAt
         status = if (recovered.stoppedAt != null) RideStatus.Stopped else RideStatus.Paused
+        automatic = recovered.automatic
+        device = recovered.device
+        interrupted = status == RideStatus.Paused
         afterAutoPause += recovered.afterAutoPause
         recovered.track.forEachIndexed { index, points ->
             raw += points.toMutableList()
@@ -159,8 +176,14 @@ class RideRecorder(
 
     fun endImport() = synchronized(lock) { importing = false }
 
-    /** Starts recording for [vehicleId], unless a recording exists or an import runs. */
-    fun start(vehicleId: Long): StartResult =
+    /**
+     * Starts recording for [vehicleId], unless a recording exists or an import runs. With a [device] (its address)
+     * the recording is automatic: that device's disconnect finishes it.
+     */
+    fun start(
+        vehicleId: Long,
+        device: String? = null,
+    ): StartResult =
         synchronized(lock) {
             ensureRestored()
             if (mutableState.value != null) return StartResult.Exists
@@ -169,7 +192,9 @@ class RideRecorder(
             dir.mkdirs()
             val opened =
                 try {
-                    log.writer().also { it.write(recordingHeader(vehicleId, now) + "\n") }
+                    log.writer().also {
+                        it.write(recordingHeader(vehicleId, now, automatic = device != null, device = device) + "\n")
+                    }
                 } catch (_: IOException) {
                     return StartResult.Failed
                 }
@@ -191,6 +216,10 @@ class RideRecorder(
             lastFixAt = null
             lastAccuracy = null
             lastSpeed = null
+            automatic = device != null
+            this.device = device
+            interrupted = false
+            disconnectedAt = null
             publish()
             StartResult.Started
         }
@@ -272,14 +301,81 @@ class RideRecorder(
             publish()
         }
 
+    /**
+     * Resumes a paused recording by the rider's hand. While its device is away this keeps recording without it:
+     * a later disconnect no longer finishes the ride.
+     */
     fun resume(): Unit =
         synchronized(lock) {
             ensureRestored()
             if (mutableState.value == null || status != RideStatus.Paused) return
-            status = RideStatus.Recording
-            autoPause = AutoPause()
-            newSegment()
+            if (disconnectedAt != null) detachDevice()
+            continueRecording()
+        }
+
+    private fun continueRecording() {
+        status = RideStatus.Recording
+        autoPause = AutoPause()
+        interrupted = false
+        disconnectedAt = null
+        newSegment()
+        publish()
+    }
+
+    private fun detachDevice() {
+        device = null
+        append(recordingDeviceLine(null))
+    }
+
+    /** Moves the recording to another vehicle; saved with it, and logged, so a restart keeps it. */
+    fun changeVehicle(vehicleId: Long): Unit =
+        synchronized(lock) {
+            ensureRestored()
+            if (mutableState.value == null || status == RideStatus.Stopped || vehicleId == this.vehicleId) return
+            this.vehicleId = vehicleId
+            append(recordingVehicleLine(vehicleId))
             publish()
+        }
+
+    /**
+     * The device [address] disconnected: when it started this recording, stops listening at once (like a manual
+     * pause, so the gap adds no distance) and marks the time; true then. A ride started by hand or by another
+     * device goes on.
+     */
+    fun disconnect(address: String): Boolean =
+        synchronized(lock) {
+            ensureRestored()
+            if (mutableState.value == null || status == RideStatus.Stopped || device != address) return false
+            if (disconnectedAt != null) return true
+            if (status != RideStatus.Paused) {
+                status = RideStatus.Paused
+                newSegment()
+            }
+            lastSpeed = null
+            disconnectedAt = clock()
+            publish()
+            true
+        }
+
+    /**
+     * The device [address] connected again: a paused recording it started (waiting after a disconnect, cut off by
+     * the app being closed, or paused by hand) continues, the gap a pause. True when it did.
+     */
+    fun reconnect(address: String): Boolean =
+        synchronized(lock) {
+            ensureRestored()
+            if (mutableState.value == null || status != RideStatus.Paused || device != address) return false
+            continueRecording()
+            true
+        }
+
+    /** "Keep recording" after a disconnect: goes on as a recording without a device, which no disconnect ends. */
+    fun keepRecording(): Unit =
+        synchronized(lock) {
+            ensureRestored()
+            if (mutableState.value == null || disconnectedAt == null) return
+            detachDevice()
+            continueRecording()
         }
 
     /** Stops recording; the ride then waits to be saved ([finish]) or discarded. */
@@ -289,6 +385,7 @@ class RideRecorder(
             if (mutableState.value == null || status == RideStatus.Stopped) return
             val now = clock()
             status = RideStatus.Stopped
+            disconnectedAt = null
             stoppedAt = now
             lastSpeed = null
             append(recordingStopLine(now))
@@ -347,6 +444,10 @@ class RideRecorder(
                 lastAccuracyMetres = lastAccuracy,
                 preview = preview.map { it.toList() },
                 stoppedAt = stoppedAt,
+                automatic = automatic,
+                device = device,
+                interrupted = interrupted,
+                disconnectedAt = disconnectedAt,
             )
     }
 }

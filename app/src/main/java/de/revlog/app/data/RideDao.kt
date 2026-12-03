@@ -68,6 +68,9 @@ abstract class RideDao {
     @Upsert
     protected abstract suspend fun upsertParkedSpot(spot: ParkedSpot)
 
+    @Query("SELECT * FROM parked_spot WHERE vehicleId = :vehicleId")
+    protected abstract suspend fun parkedSpot(vehicleId: Long): ParkedSpot?
+
     @Query("SELECT COUNT(*) FROM vehicle WHERE id = :id AND archivedAt IS NULL")
     protected abstract suspend fun activeVehicleCount(id: Long): Int
 
@@ -97,7 +100,8 @@ abstract class RideDao {
      * Saves a finished recording like [addRide], once: when a recorded ride of the vehicle with the same start is
      * already there (saved before the recording could be cleared), returns its id instead. Null, and nothing saved,
      * when the vehicle is gone (replaced by an import). A [spot] replaces the vehicle's parked spot with the ride's
-     * save, unless the vehicle was archived meanwhile.
+     * save (the old one becomes the previous spot, the new one remembers the ride), unless the vehicle was archived
+     * meanwhile.
      */
     @Transaction
     open suspend fun addRecordedRide(
@@ -108,8 +112,11 @@ abstract class RideDao {
     ): Long? {
         if (vehicleCount(ride.vehicleId) == 0) return null
         recordedRideId(ride.vehicleId, checkNotNull(ride.startedAt))?.let { return it }
-        if (spot != null && activeVehicleCount(ride.vehicleId) > 0) upsertParkedSpot(spot)
-        return addRide(ride, reading, track)
+        val id = addRide(ride, reading, track)
+        if (spot != null && activeVehicleCount(ride.vehicleId) > 0) {
+            upsertParkedSpot(spot.copy(vehicleId = ride.vehicleId, rideId = id).replacing(parkedSpot(ride.vehicleId)))
+        }
+        return id
     }
 
     /**

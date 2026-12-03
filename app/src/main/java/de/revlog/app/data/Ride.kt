@@ -1,5 +1,6 @@
 package de.revlog.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -41,6 +42,8 @@ data class Ride(
     val date: LocalDate,
     val manual: Boolean,
     val distanceMetres: Long,
+    /** Started by a paired Bluetooth device rather than by hand; only a recorded ride. */
+    @ColumnInfo(defaultValue = "0") val automatic: Boolean = false,
     /** First and last fix of a recorded ride; null for a manual one. */
     val startedAt: Instant? = null,
     val endedAt: Instant? = null,

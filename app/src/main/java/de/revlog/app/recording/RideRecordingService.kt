@@ -19,6 +19,7 @@ import de.revlog.app.MainActivity
 import de.revlog.app.R
 import de.revlog.app.RevlogApplication
 import de.revlog.app.format.formatRideKm
+import de.revlog.app.format.formatTimeOfDay
 import de.revlog.app.ride.GpsPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,8 +45,10 @@ private const val NOTIFICATION_ID = 1
  * Runs while a ride records (or is paused): a foreground service of type location with an ongoing notification of
  * state and distance, so the recording goes on with the screen off or the app in the background. Fixes come from
  * the platform GPS provider once per second on a thread of their own and go to the [RideRecorder]. It ends itself
- * once the recording is stopped or gone. Started only from the foreground (the app has no background location
- * permission), so it is not restarted by the system after the process died; the recording then comes back paused.
+ * once the recording is stopped or gone. Started from the foreground, or by a paired device's connect for an
+ * automatic ride ([AutoRides]); it is not restarted by the system after the process died, the recording then comes
+ * back paused. While an automatic ride waits for its device after a disconnect, the notification says when it saves
+ * and offers "Keep recording" and "Save now".
  */
 class RideRecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -66,8 +69,14 @@ class RideRecordingService : Service() {
         thread.start()
         createChannel(this)
         scope.launch {
-            recorder.state.value?.let { ride -> vehicleName = container.vehicles.get(ride.vehicleId)?.name }
-            updateNotification()
+            // The live screen can move the recording to another vehicle
+            recorder.state
+                .map { it?.vehicleId }
+                .distinctUntilChanged()
+                .collect { id ->
+                    vehicleName = id?.let { container.vehicles.get(it)?.name }
+                    updateNotification()
+                }
         }
     }
 
@@ -110,8 +119,9 @@ class RideRecordingService : Service() {
         }
         scope.launch {
             recorder.state
-                .map { it?.let { ride -> ride.status to formatRideKm(ride.distanceMetres) } }
-                .distinctUntilChanged()
+                .map { ride ->
+                    ride?.let { listOf(it.status, formatRideKm(it.distanceMetres), it.automatic, it.disconnectedAt) }
+                }.distinctUntilChanged()
                 .collect { updateNotification() }
         }
         return START_NOT_STICKY
@@ -169,16 +179,32 @@ class RideRecordingService : Service() {
     }
 
     private fun build(ride: LiveRide?): Notification {
+        val waiting = ride?.disconnectedAt
         val state =
             getString(
-                when (ride?.status) {
-                    RideStatus.Paused -> R.string.ride_status_paused
-                    RideStatus.AutoPaused -> R.string.ride_status_auto_paused
+                when {
+                    waiting != null -> R.string.auto_device_left
+                    ride?.status == RideStatus.Paused -> R.string.ride_status_paused
+                    ride?.status == RideStatus.AutoPaused -> R.string.ride_status_auto_paused
                     else -> R.string.ride_status_recording
                 },
             )
         val title = vehicleName?.let { getString(R.string.joined_pair, state, it) } ?: state
-        val text = getString(R.string.km_value, formatRideKm(ride?.distanceMetres ?: 0.0))
+        val km = getString(R.string.km_value, formatRideKm(ride?.distanceMetres ?: 0.0))
+        val text =
+            when {
+                waiting != null -> {
+                    getString(R.string.auto_saves_at, formatTimeOfDay(waiting.plus(AUTO_SAVE_DELAY)), km)
+                }
+
+                ride?.automatic == true -> {
+                    getString(R.string.joined_pair, km, getString(R.string.ride_automatic))
+                }
+
+                else -> {
+                    km
+                }
+            }
         val intent =
             Intent(this, MainActivity::class.java)
                 .setAction(ACTION_OPEN_RIDE)
@@ -190,19 +216,40 @@ class RideRecordingService : Service() {
                 intent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-        return Notification
-            .Builder(this, RIDE_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_ride)
-            .setColor(getColor(R.color.accent))
-            .setContentTitle(title)
-            .setContentText(text)
-            .setContentIntent(pending)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setCategory(Notification.CATEGORY_SERVICE)
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
+        val builder =
+            Notification
+                .Builder(this, RIDE_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_ride)
+                .setColor(getColor(R.color.accent))
+                .setContentTitle(title)
+                .setContentText(text)
+                .setContentIntent(pending)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        if (waiting != null) {
+            builder.addAction(action(AutoRideActionReceiver.ACTION_KEEP_RECORDING, R.string.auto_keep_recording, 1))
+            builder.addAction(action(AutoRideActionReceiver.ACTION_SAVE_NOW, R.string.auto_save_now, 2))
+        }
+        return builder.build()
+    }
+
+    private fun action(
+        action: String,
+        label: Int,
+        code: Int,
+    ): Notification.Action {
+        val intent = Intent(this, AutoRideActionReceiver::class.java).setAction(action)
+        val pending =
+            PendingIntent.getBroadcast(
+                this,
+                code,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        return Notification.Action.Builder(null, getString(label), pending).build()
     }
 
     companion object {
@@ -217,7 +264,10 @@ class RideRecordingService : Service() {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
 
-        /** Starts the service for the running recording; call from the foreground only. */
+        /**
+         * Starts the service for the running recording; call from the foreground, or from a paired device's
+         * connect (exempt from the background start limits).
+         */
         fun start(context: Context) {
             try {
                 context.startForegroundService(Intent(context, RideRecordingService::class.java))

@@ -18,6 +18,8 @@ class RevlogApplication : Application() {
         container.watchFeedback()
         RideRecordingService.createChannel(this)
         container.notifier.createChannel()
+        container.autoRideNotifier.createChannel()
+        container.autoRides.watch()
         container.watchReminders()
         ReminderWorker.schedule(this)
     }

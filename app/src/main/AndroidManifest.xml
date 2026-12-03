@@ -2,9 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Ride recording: GPS from the foreground only (no background location), in a location foreground service -->
+    <!-- Ride recording: GPS in a location foreground service, started from the foreground or by a paired device -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Automatic rides only: a paired device's connect starts a recording while the app is not on screen -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Keeps the 2 minute wait after a device left from stretching while the phone sleeps -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- Asks to be left out of battery optimization, which can stop a recording in the background -->
@@ -12,6 +17,9 @@
 
     <uses-feature
         android:name="android.hardware.location.gps"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.bluetooth"
         android:required="false" />
 
     <application
@@ -36,6 +44,21 @@
             android:name=".recording.RideRecordingService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Paired devices connecting and disconnecting, for automatic rides -->
+        <receiver
+            android:name=".recording.BluetoothRideReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- "Keep recording" and "Save now" of the recording notification -->
+        <receiver
+            android:name=".recording.AutoRideActionReceiver"
+            android:exported="false" />
 
         <!-- Hands stored attachments to the system viewer and gives the camera app a file to write to -->
         <provider

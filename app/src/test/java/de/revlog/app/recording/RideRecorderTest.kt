@@ -207,4 +207,102 @@ class RideRecorderTest {
         assertEquals(StartResult.Started, recorder.start(1))
         assertTrue(!recorder.beginImport())
     }
+
+    private val device = "00:1A:7D:DA:71:13"
+
+    @Test
+    fun `a disconnect stops recording at once and a reconnect continues with the gap as a pause`() {
+        val recorder = recorder(temp.newFolder())
+        recorder.start(1, device = device)
+        assertTrue(recorder.state.value!!.automatic)
+        recorder.feed(0L..4)
+        now = t0.plusSeconds(5)
+        assertTrue(recorder.disconnect(device))
+        val waiting = recorder.state.value!!
+        assertEquals(RideStatus.Paused, waiting.status)
+        assertEquals(t0.plusSeconds(5), waiting.disconnectedAt)
+        // Nothing is recorded meanwhile
+        recorder.feed(6L..10)
+        // Back 1 km further on: the gap adds no distance, like a manual pause
+        assertTrue(recorder.reconnect(device))
+        assertEquals(RideStatus.Recording, recorder.state.value!!.status)
+        assertNull(recorder.state.value!!.disconnectedAt)
+        recorder.feed(100L..102)
+        assertEquals(listOf(5, 3), recorder.rawTrack().map { it.size })
+        assertEquals(emptySet<Int>(), recorder.segmentsAfterAutoPause())
+        assertEquals(40.0 + 20.0, recorder.state.value!!.distanceMetres, 0.5)
+        val saved = rideStats(recorder.rawTrack(), recorder.segmentsAfterAutoPause())
+        assertEquals(60.0, saved.distanceMetres, 0.5)
+    }
+
+    @Test
+    fun `a disconnect leaves a ride by hand or of another device alone`() {
+        val byHand = recorder(temp.newFolder())
+        byHand.start(1)
+        byHand.feed(0L..2)
+        assertEquals(false, byHand.disconnect(device))
+        assertEquals(RideStatus.Recording, byHand.state.value!!.status)
+        val other = recorder(temp.newFolder())
+        other.start(1, device = "F4:5C:89:0B:2E:61")
+        assertEquals(false, other.disconnect(device))
+        assertEquals(false, other.reconnect(device))
+        assertEquals(RideStatus.Recording, other.state.value!!.status)
+    }
+
+    @Test
+    fun `keep recording goes on without the device, so a later disconnect does not count`() {
+        val recorder = recorder(temp.newFolder())
+        recorder.start(1, device = device)
+        recorder.feed(0L..2)
+        recorder.disconnect(device)
+        recorder.keepRecording()
+        val ride = recorder.state.value!!
+        assertEquals(RideStatus.Recording, ride.status)
+        assertNull(ride.device)
+        assertNull(ride.disconnectedAt)
+        assertTrue(ride.automatic)
+        assertEquals(false, recorder.disconnect(device))
+    }
+
+    @Test
+    fun `resuming by hand while the device is away also keeps recording without it`() {
+        val recorder = recorder(temp.newFolder())
+        recorder.start(1, device = device)
+        recorder.disconnect(device)
+        recorder.resume()
+        assertNull(recorder.state.value!!.device)
+        assertEquals(RideStatus.Recording, recorder.state.value!!.status)
+    }
+
+    @Test
+    fun `an automatic recording comes back interrupted with its device and vehicle`() {
+        val dir = temp.newFolder()
+        val recorder = recorder(dir)
+        recorder.start(1, device = device)
+        recorder.feed(0L..2)
+        recorder.changeVehicle(2)
+        assertEquals(2L, recorder.state.value!!.vehicleId)
+        val restored = recorder(dir)
+        restored.restore()
+        val ride = restored.state.value!!
+        assertEquals(2L, ride.vehicleId)
+        assertTrue(ride.automatic)
+        assertEquals(device, ride.device)
+        assertTrue(ride.interrupted)
+        assertEquals(RideStatus.Paused, ride.status)
+        // Its device connecting again resumes it
+        assertTrue(restored.reconnect(device))
+        assertEquals(false, restored.state.value!!.interrupted)
+        assertEquals(RideStatus.Recording, restored.state.value!!.status)
+    }
+
+    @Test
+    fun `stopping clears the wait for the device`() {
+        val recorder = recorder(temp.newFolder())
+        recorder.start(1, device = device)
+        recorder.disconnect(device)
+        recorder.stop()
+        assertNull(recorder.state.value!!.disconnectedAt)
+        assertEquals(false, recorder.reconnect(device))
+    }
 }

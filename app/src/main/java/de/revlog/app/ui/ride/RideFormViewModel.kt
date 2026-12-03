@@ -10,19 +10,19 @@ import androidx.lifecycle.viewModelScope
 import de.revlog.app.AppContainer
 import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
-import de.revlog.app.data.ParkedSpot
 import de.revlog.app.data.Ride
 import de.revlog.app.data.RideDetails
 import de.revlog.app.data.Vehicle
 import de.revlog.app.format.distanceInputText
 import de.revlog.app.format.parseDistanceMetres
 import de.revlog.app.recording.RideStatus
+import de.revlog.app.recording.finishedRide
+import de.revlog.app.recording.parkedSpotOf
 import de.revlog.app.ride.GpsPoint
 import de.revlog.app.ride.RideStats
 import de.revlog.app.ride.Track
 import de.revlog.app.ride.lastAccurateFix
 import de.revlog.app.ride.rideStats
-import de.revlog.app.ride.storedTrack
 import de.revlog.app.ui.components.trimmedOrNull
 import de.revlog.app.ui.odometer.OdometerField
 import de.revlog.app.ui.odometer.SaveOutcome
@@ -30,12 +30,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 
 /** What the ride form does. */
 sealed interface RideFormMode {
@@ -102,6 +99,7 @@ class RideFormViewModel(
     private var raw: Track = emptyList()
     private var afterAutoPause: Set<Int> = emptySet()
     private var vehicleId = 0L
+    private var automatic = false
     private var attempted by mutableStateOf(false)
 
     /** Set while saving; the form cannot be closed then, so a finished ride is never saved half. */
@@ -142,6 +140,7 @@ class RideFormViewModel(
             return
         }
         vehicleId = live.vehicleId
+        automatic = live.automatic
         raw = recorder.rawTrack()
         afterAutoPause = recorder.segmentsAfterAutoPause()
         val points = raw.flatten()
@@ -236,38 +235,20 @@ class RideFormViewModel(
     /** Saves the finished recording, then clears it; null (recording kept) when its vehicle is gone. */
     private suspend fun saveFinished(km: Int?): Long? {
         val recorder = container.rideRecorder
-        val (computed, track) = withContext(Dispatchers.Default) { rideStats(raw, afterAutoPause) to storedTrack(raw) }
-        val points = raw.flatten()
-        val start = points.minOfOrNull { it.time } ?: startedAt ?: Instant.now()
-        val end = points.maxOfOrNull { it.time } ?: start
-        val duration = Duration.between(start, end).seconds.coerceAtLeast(0)
-        val ride =
-            Ride(
-                vehicleId = vehicleId,
-                date = start.atZone(ZoneId.systemDefault()).toLocalDate(),
-                manual = false,
-                distanceMetres = computed.distanceMetres.roundToLong(),
-                startedAt = start,
-                endedAt = end,
-                durationSeconds = duration,
-                movingSeconds = computed.movingTime.seconds.coerceIn(0, duration),
-                averageSpeedMps = computed.averageSpeedMps?.takeIf { it.isFinite() },
-                maxSpeedMps = computed.maxSpeedMps?.takeIf { it.isFinite() && it >= 0 },
-                elevationGainMetres = computed.elevationGainMetres.takeIf { it.isFinite() }?.roundToInt(),
-                title = title.trimmedOrNull(),
-                notes = notes.trimmedOrNull(),
-            )
-        val spot =
-            endFix?.takeIf { saveParked }?.let {
-                ParkedSpot(
+        val finished =
+            withContext(Dispatchers.Default) {
+                finishedRide(
                     vehicleId = vehicleId,
-                    lat = it.lat,
-                    lon = it.lon,
-                    accuracyMetres = it.accuracy,
-                    parkedAt = it.time,
+                    raw = raw,
+                    afterAutoPause = afterAutoPause,
+                    fallbackStart = startedAt ?: Instant.now(),
+                    automatic = automatic,
+                    title = title.trimmedOrNull(),
+                    notes = notes.trimmedOrNull(),
                 )
             }
-        val id = container.rides.addRecorded(ride, reading(km), track, spot) ?: return null
+        val spot = endFix?.takeIf { saveParked }?.let { parkedSpotOf(vehicleId, it) }
+        val id = container.rides.addRecorded(finished.ride, reading(km), finished.track, spot) ?: return null
         // Saved: the raw recording goes only now, so a failed save keeps it
         recorder.clear()
         return id

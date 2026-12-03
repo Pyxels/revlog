@@ -21,7 +21,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -45,6 +48,7 @@ import de.revlog.app.export.Section
 import de.revlog.app.export.exportFileName
 import de.revlog.app.format.formatDate
 import de.revlog.app.notification.REMINDER_CHANNEL_ID
+import de.revlog.app.recording.autoRideChecklist
 import de.revlog.app.ui.components.FactPanel
 import de.revlog.app.ui.components.FactRow
 import de.revlog.app.ui.components.Panel
@@ -72,6 +76,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenReports: () -> Unit,
+    onOpenAutoRides: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val exportLauncher =
@@ -153,7 +158,10 @@ fun SettingsScreen(
                     )
                 },
             )
-            RidesSection()
+            RidesSection(
+                autoRidesEnabled = viewModel.autoRidesEnabled.collectAsStateWithLifecycle().value,
+                onOpenAutoRides = onOpenAutoRides,
+            )
             SectionLabel(stringResource(R.string.settings_data))
             Panel {
                 PanelRow(
@@ -248,11 +256,21 @@ private fun RemindersSection(
 /**
  * Battery optimization of the app, checked again on every resume: while it is on, tapping asks to turn it off
  * (it can stop a ride recording in the background); while off, tapping opens the system list to change it back.
+ * Then the row to automatic rides, which says whether they are on and complete.
  */
 @Composable
-private fun RidesSection(modifier: Modifier = Modifier) {
+private fun RidesSection(
+    autoRidesEnabled: Boolean?,
+    onOpenAutoRides: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val optimized = rememberBatteryOptimized()
+    var autoComplete by remember { mutableStateOf(context.autoRideChecklist().complete) }
+    LifecycleResumeEffect(context) {
+        autoComplete = context.autoRideChecklist().complete
+        onPauseOrDispose {}
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionLabel(stringResource(R.string.settings_rides))
         Panel {
@@ -270,6 +288,20 @@ private fun RidesSection(modifier: Modifier = Modifier) {
                         context.openSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                     }
                 },
+            )
+            PanelDivider()
+            PanelRow(
+                icon = RevlogIcons.Bluetooth,
+                title = stringResource(R.string.auto_title),
+                summary =
+                    stringResource(
+                        when {
+                            autoRidesEnabled != true -> R.string.auto_row_off
+                            autoComplete -> R.string.auto_row_on
+                            else -> R.string.auto_row_missing
+                        },
+                    ),
+                onClick = onOpenAutoRides,
             )
         }
     }
@@ -323,7 +355,7 @@ private fun Context.openSettings(intent: Intent) {
 }
 
 @Composable
-private fun SectionLabel(
+internal fun SectionLabel(
     text: String,
     modifier: Modifier = Modifier,
 ) {
@@ -566,5 +598,6 @@ private fun sectionName(section: Section): String =
             Section.Attachment -> R.string.section_attachment
             Section.Ride -> R.string.section_ride
             Section.ParkedSpot -> R.string.section_parked_spot
+            Section.RideTrigger -> R.string.section_ride_trigger
         },
     )

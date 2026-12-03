@@ -16,6 +16,7 @@ private val RemindersEnabled = booleanPreferencesKey("reminders_enabled")
 private val NotificationPermissionAsked = booleanPreferencesKey("notification_permission_asked")
 private val WhatsNewSeen = stringPreferencesKey("whats_new_seen")
 private val FeedbackMode = booleanPreferencesKey("feedback_mode")
+private val AutoRidesEnabled = booleanPreferencesKey("auto_rides_enabled")
 
 /** Small app settings kept in DataStore. */
 class AppPreferences(
@@ -61,5 +62,12 @@ class AppPreferences(
 
     suspend fun setFeedbackMode(enabled: Boolean) {
         context.dataStore.edit { it[FeedbackMode] = enabled }
+    }
+
+    /** Whether paired Bluetooth devices start and save rides; off by default. */
+    val autoRidesEnabled: Flow<Boolean> = context.dataStore.data.map { it[AutoRidesEnabled] ?: false }
+
+    suspend fun setAutoRidesEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[AutoRidesEnabled] = enabled }
     }
 }

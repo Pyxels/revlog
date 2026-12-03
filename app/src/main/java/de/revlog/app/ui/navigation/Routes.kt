@@ -151,3 +151,20 @@ data class FeedbackReportRoute(
 /** Settings, About: the app's version and every version's notes. */
 @Serializable
 data object AboutRoute
+
+/** Settings, Automatic rides: the switch, the checklist and the paired devices. */
+@Serializable
+data object AutoRidesRoute
+
+/** Where a tapped notification of an automatic ride leads. */
+sealed interface AppLink {
+    /** A ride, [readOnly] for an archived vehicle; with [editVehicleId] its edit opens on top ("Add odometer"). */
+    data class Ride(
+        val rideId: Long,
+        val readOnly: Boolean,
+        val editVehicleId: Long? = null,
+    ) : AppLink
+
+    /** Settings, Automatic rides, where the checklist is. */
+    data object AutoRides : AppLink
+}

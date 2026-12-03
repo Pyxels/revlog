@@ -66,6 +66,8 @@ import de.revlog.app.ui.serviceentry.ServiceEntryDetailScreen
 import de.revlog.app.ui.serviceentry.ServiceEntryDetailViewModel
 import de.revlog.app.ui.serviceentry.ServiceEntryFormScreen
 import de.revlog.app.ui.serviceentry.ServiceEntryFormViewModel
+import de.revlog.app.ui.settings.AutoRidesScreen
+import de.revlog.app.ui.settings.AutoRidesViewModel
 import de.revlog.app.ui.settings.SettingsScreen
 import de.revlog.app.ui.settings.SettingsViewModel
 import de.revlog.app.ui.stats.StatsViewModel
@@ -87,7 +89,8 @@ import de.revlog.app.ui.whatsnew.AboutViewModel
  * Callbacks only act while their destination is resumed, so a double tap navigates once.
  * [openServiceOf] (a tapped reminder, already made the current vehicle) brings back the vehicle tabs and selects
  * the Service tab of that vehicle, then calls [onServiceShow]. [openRide] (the tapped recording notification) opens
- * the live ride, then calls [onRideShow].
+ * the live ride, then calls [onRideShow]. [link] (a tapped automatic ride notification) opens where it leads, then
+ * calls [onLinkShow].
  */
 @Composable
 fun RevlogNavHost(
@@ -95,9 +98,29 @@ fun RevlogNavHost(
     onServiceShow: () -> Unit,
     openRide: Boolean,
     onRideShow: () -> Unit,
+    link: AppLink?,
+    onLinkShow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
+    val currentOnLinkShow by rememberUpdatedState(onLinkShow)
+    LaunchedEffect(link) {
+        when (link) {
+            null -> {
+                return@LaunchedEffect
+            }
+
+            is AppLink.Ride -> {
+                navController.navigate(RideDetailRoute(link.rideId, link.readOnly))
+                link.editVehicleId?.let { navController.navigate(RideFormRoute(it, link.rideId, manual = false)) }
+            }
+
+            AppLink.AutoRides -> {
+                navController.navigate(AutoRidesRoute) { launchSingleTop = true }
+            }
+        }
+        currentOnLinkShow()
+    }
     LaunchedEffect(openServiceOf) {
         if (openServiceOf != null) navController.backToVehicle()
     }
@@ -165,6 +188,13 @@ private fun RevlogNavGraph(
                 onBack = dropUnlessResumed { navController.popBackStack() },
                 onOpenAbout = dropUnlessResumed { navController.navigate(AboutRoute) },
                 onOpenReports = dropUnlessResumed { navController.navigate(FeedbackReportsRoute) },
+                onOpenAutoRides = dropUnlessResumed { navController.navigate(AutoRidesRoute) },
+            )
+        }
+        composable<AutoRidesRoute> {
+            AutoRidesScreen(
+                viewModel = appViewModel { AutoRidesViewModel(it) },
+                onBack = dropUnlessResumed { navController.popBackStack() },
             )
         }
         composable<FeedbackReportsRoute> {

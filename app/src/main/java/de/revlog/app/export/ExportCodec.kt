@@ -7,6 +7,7 @@ import de.revlog.app.ride.isValidTrackFileName
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -29,6 +30,7 @@ enum class Section {
 
     /** Named by its vehicle's id. */
     ParkedSpot,
+    RideTrigger,
 }
 
 /** Why a file cannot be imported. */
@@ -196,7 +198,37 @@ private val upgrades: Map<Int, (JsonObject) -> JsonObject> =
                 document + mapOf("formatVersion" to JsonPrimitive(7), "parkedSpots" to JsonArray(emptyList())),
             )
         },
+        // Format 8 adds automatic rides, the ride that saved a parked spot and the ride triggers
+        7 to { document ->
+            require("rideTriggers" !in document) { "Unexpected field rideTriggers in format 7" }
+            val rides = document.withField("rides", "automatic", JsonPrimitive(false), 7)
+            val spots = document.withField("parkedSpots", "rideId", JsonNull, 7)
+            JsonObject(
+                document + mapOf("formatVersion" to JsonPrimitive(8), "rideTriggers" to JsonArray(emptyList())) +
+                    rides + spots,
+            )
+        },
     )
+
+/**
+ * The section [section] of [this] document with [field] set to [value] in each record, as a map to add to the
+ * document (empty without the section); a record that already has the field was not written by format [version].
+ */
+private fun JsonObject.withField(
+    section: String,
+    field: String,
+    value: JsonElement,
+    version: Int,
+): Map<String, JsonArray> {
+    val records = this[section] as? JsonArray ?: return emptyMap()
+    val changed =
+        records.map { record ->
+            require(record is JsonObject) { "A record of $section is not an object" }
+            require(field !in record) { "Unexpected field $field in format $version" }
+            JsonObject(record + (field to value))
+        }
+    return mapOf(section to JsonArray(changed))
+}
 
 /** The data.json of an export. */
 fun encodeExport(document: ExportDocument): String = json.encodeToString(ExportDocument.serializer(), document)
@@ -305,8 +337,9 @@ private fun Double?.fitsSpeed() = this == null || (isFinite() && this >= 0)
 private fun RideDto.valuesFit(): Boolean {
     val common = date.inRange() && distanceMetres >= 0
     return if (manual) {
-        common && startedAt == null && endedAt == null && durationSeconds == null && movingSeconds == null &&
-            averageSpeedMps == null && maxSpeedMps == null && elevationGainMetres == null && trackFile == null &&
+        common && !automatic && startedAt == null && endedAt == null && durationSeconds == null &&
+            movingSeconds == null && averageSpeedMps == null && maxSpeedMps == null && elevationGainMetres == null &&
+            trackFile == null &&
             readingId == null
     } else {
         common && startedAt != null && endedAt != null && startedAt.inRange() && endedAt.inRange() &&
@@ -324,6 +357,15 @@ private fun ParkedSpotDto.valuesFit() =
         (accuracyMetres == null || (accuracyMetres.isFinite() && accuracyMetres in 0.0..MAX_SPOT_ACCURACY_METRES)) &&
         parkedAt.inRange()
 
+/** A Bluetooth hardware address as Android reports it: six hex pairs, upper case, colons between. */
+private val BluetoothAddress = Regex("[0-9A-F]{2}(:[0-9A-F]{2}){5}")
+
+/** The longest Bluetooth device name (248 bytes in the specification). */
+const val MAX_DEVICE_NAME_LENGTH = 248
+
+private fun RideTriggerDto.valuesFit() =
+    BluetoothAddress.matches(address) && name.isNotBlank() && name.length <= MAX_DEVICE_NAME_LENGTH
+
 private fun AttachmentDto.valuesFit() =
     listOfNotNull(serviceEntryId, fuelEntryId, expenseId).size == 1 && createdAt.inRange() &&
         FileKind.ofName(file)?.let { it.mimeType == mimeType } == true
@@ -340,6 +382,7 @@ fun validate(document: ExportDocument): ImportError? {
     badId(Section.Ride, document.rides.map { it.id })?.let { return it }
     // One spot per vehicle, named by the vehicle's id
     badId(Section.ParkedSpot, document.parkedSpots.map { it.vehicleId })?.let { return it }
+    badId(Section.RideTrigger, document.rideTriggers.map { it.id })?.let { return it }
 
     document.vehicles.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Vehicle, it.id) }
     document.odometerReadings.firstOrNull { !it.valuesFit() }?.let {
@@ -359,6 +402,9 @@ fun validate(document: ExportDocument): ImportError? {
     document.rides.firstOrNull { !it.valuesFit() }?.let { return ImportError.BadValue(Section.Ride, it.id) }
     document.parkedSpots.firstOrNull { !it.valuesFit() }?.let {
         return ImportError.BadValue(Section.ParkedSpot, it.vehicleId)
+    }
+    document.rideTriggers.firstOrNull { !it.valuesFit() }?.let {
+        return ImportError.BadValue(Section.RideTrigger, it.id)
     }
 
     val vehicleIds = document.vehicles.mapTo(HashSet()) { it.id }
@@ -442,8 +488,28 @@ fun validate(document: ExportDocument): ImportError? {
             return ImportError.Inconsistent(Section.Ride, ride.id)
         }
     }
+    val rides = document.rides.associateBy { it.id }
     document.parkedSpots.forEach { spot ->
         missingVehicle(Section.ParkedSpot, spot.vehicleId, spot.vehicleId)?.let { return it }
+        if (spot.rideId != null) {
+            val ride =
+                rides[spot.rideId]
+                    ?: return ImportError.MissingReference(
+                        Section.ParkedSpot,
+                        spot.vehicleId,
+                        Section.Ride,
+                        spot.rideId,
+                    )
+            // Only a recorded ride of the spot's own vehicle saves its spot
+            if (ride.vehicleId != spot.vehicleId || ride.manual) {
+                return ImportError.Inconsistent(Section.ParkedSpot, spot.vehicleId)
+            }
+        }
+    }
+    val addresses = HashSet<String>()
+    document.rideTriggers.forEach { trigger ->
+        trigger.vehicleId?.let { missingVehicle(Section.RideTrigger, trigger.id, it) }?.let { return it }
+        if (!addresses.add(trigger.address)) return ImportError.Inconsistent(Section.RideTrigger, trigger.id)
     }
     val serviceEntryIds = document.serviceEntries.mapTo(HashSet()) { it.id }
     val fuelEntryIds = document.fuelEntries.mapTo(HashSet()) { it.id }

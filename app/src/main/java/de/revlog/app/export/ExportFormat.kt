@@ -9,6 +9,7 @@ import de.revlog.app.data.OdometerReading
 import de.revlog.app.data.OdometerSource
 import de.revlog.app.data.ParkedSpot
 import de.revlog.app.data.Ride
+import de.revlog.app.data.RideTrigger
 import de.revlog.app.data.ServiceEntry
 import de.revlog.app.data.ServiceEntryTask
 import de.revlog.app.data.ServiceTask
@@ -34,7 +35,7 @@ import java.time.format.DateTimeParseException
  */
 
 /** The format this app writes. Files with a higher version are refused. */
-const val FORMAT_VERSION = 7
+const val FORMAT_VERSION = 8
 
 @Serializable
 data class ExportDocument(
@@ -56,6 +57,8 @@ data class ExportDocument(
     val rides: List<RideDto> = emptyList(),
     /** Since format 7. */
     val parkedSpots: List<ParkedSpotDto> = emptyList(),
+    /** Since format 8. */
+    val rideTriggers: List<RideTriggerDto> = emptyList(),
 )
 
 @Serializable
@@ -218,6 +221,8 @@ data class RideDto(
     val vehicleId: Long,
     @Serializable(LocalDateSerializer::class) val date: LocalDate,
     val manual: Boolean,
+    /** Since format 8: started by a paired Bluetooth device; only a recorded ride. */
+    val automatic: Boolean = false,
     val distanceMetres: Long,
     @Serializable(InstantSerializer::class) val startedAt: Instant? = null,
     @Serializable(InstantSerializer::class) val endedAt: Instant? = null,
@@ -234,7 +239,7 @@ data class RideDto(
 
 /**
  * Where a vehicle was parked last, at most one per vehicle: WGS84 degrees, the fix's horizontal accuracy in metres
- * when known, and the time of the fix.
+ * when known, the time of the fix and, since format 8, the recorded ride of the vehicle whose save stored it.
  */
 @Serializable
 data class ParkedSpotDto(
@@ -243,6 +248,19 @@ data class ParkedSpotDto(
     val longitude: Double,
     val accuracyMetres: Double? = null,
     @Serializable(InstantSerializer::class) val parkedAt: Instant,
+    val rideId: Long? = null,
+)
+
+/**
+ * A paired Bluetooth device that starts and saves rides by itself: its hardware address ("00:11:22:AA:BB:CC"),
+ * name, and the vehicle it records for (null: the last used vehicle).
+ */
+@Serializable
+data class RideTriggerDto(
+    val id: Long,
+    val address: String,
+    val name: String,
+    val vehicleId: Long? = null,
 )
 
 /** The name of a recorded ride's track file under `tracks/` in the export zip. */
@@ -299,6 +317,7 @@ fun AllData.toDocument(
         attachments = attachments.sortedBy { it.id }.map { it.toDto() },
         rides = rides.sortedBy { it.id }.map { it.toDto() },
         parkedSpots = parkedSpots.sortedBy { it.vehicleId }.map { it.toDto() },
+        rideTriggers = rideTriggers.sortedBy { it.id }.map { it.toDto() },
     )
 }
 
@@ -328,6 +347,7 @@ fun ExportDocument.toAllData(today: LocalDate = LocalDate.now()): AllData {
         attachments = attachments.map { it.toEntity() },
         rides = rides.map { it.toEntity() },
         parkedSpots = parkedSpots.map { it.toEntity() },
+        rideTriggers = rideTriggers.map { it.toEntity() },
     )
 }
 
@@ -556,6 +576,7 @@ private fun Ride.toDto() =
         vehicleId = vehicleId,
         date = date,
         manual = manual,
+        automatic = automatic,
         distanceMetres = distanceMetres,
         startedAt = startedAt,
         endedAt = endedAt,
@@ -576,6 +597,7 @@ private fun RideDto.toEntity() =
         vehicleId = vehicleId,
         date = date,
         manual = manual,
+        automatic = automatic,
         distanceMetres = distanceMetres,
         startedAt = startedAt,
         endedAt = endedAt,
@@ -596,8 +618,10 @@ private fun ParkedSpot.toDto() =
         longitude = lon,
         accuracyMetres = accuracyMetres,
         parkedAt = parkedAt,
+        rideId = rideId,
     )
 
+/** Without a previous spot: it is not exported, so an import starts without one. */
 private fun ParkedSpotDto.toEntity() =
     ParkedSpot(
         vehicleId = vehicleId,
@@ -605,4 +629,9 @@ private fun ParkedSpotDto.toEntity() =
         lon = longitude,
         accuracyMetres = accuracyMetres,
         parkedAt = parkedAt,
+        rideId = rideId,
     )
+
+private fun RideTrigger.toDto() = RideTriggerDto(id = id, address = address, name = name, vehicleId = vehicleId)
+
+private fun RideTriggerDto.toEntity() = RideTrigger(id = id, address = address, name = name, vehicleId = vehicleId)

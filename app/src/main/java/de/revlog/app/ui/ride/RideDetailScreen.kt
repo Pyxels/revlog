@@ -94,7 +94,7 @@ fun RideDetailScreen(
             subtitle =
                 stringResource(
                     R.string.joined_pair,
-                    stringResource(R.string.entry_kind_ride),
+                    stringResource(if (ride.automatic) R.string.ride_kind_automatic else R.string.entry_kind_ride),
                     current.vehicle.name,
                 ),
             onBack = onBack,

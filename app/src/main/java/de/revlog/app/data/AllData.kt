@@ -12,8 +12,9 @@ data class AllData(
     val attachments: List<Attachment> = emptyList(),
     /** Without their tracks, which go through the export one ride at a time. */
     val rides: List<Ride> = emptyList(),
-    /** By vehicle id. */
+    /** By vehicle id; without their previous spots, which are not exported. */
     val parkedSpots: List<ParkedSpot> = emptyList(),
+    val rideTriggers: List<RideTrigger> = emptyList(),
 )
 
 /** The files the records point to: vehicle photos and attachments. */

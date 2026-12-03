@@ -103,6 +103,10 @@ class SettingsViewModel(
         viewModelScope.launch { container.preferences.setFeedbackMode(enabled) }
     }
 
+    /** Whether automatic rides are on; null until loaded. */
+    val autoRidesEnabled: StateFlow<Boolean?> =
+        container.preferences.autoRidesEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /** Whether reminder notifications are on; null until loaded. */
     val remindersEnabled: StateFlow<Boolean?> =
         container.preferences.remindersEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, null)

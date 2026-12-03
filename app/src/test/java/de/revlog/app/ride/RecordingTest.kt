@@ -94,6 +94,26 @@ class RecordingTest {
     }
 
     @Test
+    fun `a version 2 log is a recording by hand`() {
+        val recovered = log("revlog-recording,2,5,${t0.toEpochMilli()}", recordingLine(0, point(0, 0.0, 0.0)))!!
+        assertEquals(5L, recovered.vehicleId)
+        assertEquals(false, recovered.automatic)
+        assertNull(recovered.device)
+    }
+
+    @Test
+    fun `an automatic recording keeps its device, a changed vehicle and a dropped device`() {
+        val header = recordingHeader(1, t0, automatic = true, device = "00:1A:7D:DA:71:13")
+        val started = log(header)!!
+        assertEquals(true, started.automatic)
+        assertEquals("00:1A:7D:DA:71:13", started.device)
+        val changed = log(header, recordingVehicleLine(4), recordingDeviceLine(null))!!
+        assertEquals(4L, changed.vehicleId)
+        assertEquals(true, changed.automatic)
+        assertNull(changed.device)
+    }
+
+    @Test
     fun `a stop line marks the recording as stopped`() {
         val recovered =
             log(

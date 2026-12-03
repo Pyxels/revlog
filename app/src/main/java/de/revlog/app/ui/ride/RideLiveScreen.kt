@@ -30,10 +30,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,14 +58,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.revlog.app.R
+import de.revlog.app.data.Vehicle
 import de.revlog.app.format.formatElapsed
 import de.revlog.app.format.formatRideKm
 import de.revlog.app.format.formatSpeed
 import de.revlog.app.format.formatTimeOfDay
+import de.revlog.app.recording.AUTO_SAVE_DELAY
 import de.revlog.app.recording.LiveRide
 import de.revlog.app.recording.RideRecordingService
 import de.revlog.app.recording.RideStatus
 import de.revlog.app.ride.MAX_ACCURACY_METRES
+import de.revlog.app.ui.components.MenuAction
+import de.revlog.app.ui.components.OutlineButton
+import de.revlog.app.ui.components.PanelMenu
 import de.revlog.app.ui.components.RevlogIconButton
 import de.revlog.app.ui.feedback.FeedbackButton
 import de.revlog.app.ui.feedback.feedbackButtonShown
@@ -94,6 +102,7 @@ fun RideLiveScreen(
 ) {
     val ride by viewModel.ride.collectAsStateWithLifecycle()
     val vehicleName by viewModel.vehicleName.collectAsStateWithLifecycle()
+    val vehicles by viewModel.vehicles.collectAsStateWithLifecycle()
     val currentOnHide by rememberUpdatedState(onHide)
     val currentOnFinish by rememberUpdatedState(onFinish)
     val status = ride?.status
@@ -125,7 +134,19 @@ fun RideLiveScreen(
                 .safeDrawingPadding(),
     ) {
         val current = ride ?: return@Column
-        LiveHeader(vehicleName, current.startedAt, onHide)
+        LiveHeader(
+            vehicleName = vehicleName,
+            automatic = current.automatic,
+            startedAt = current.startedAt,
+            // Another vehicle to move to; not once stopped, when the finish form takes over
+            vehicles =
+                vehicles
+                    .filter { it.id != current.vehicleId }
+                    .takeIf { current.status != RideStatus.Stopped }
+                    .orEmpty(),
+            onChangeVehicle = viewModel::changeVehicle,
+            onHide = onHide,
+        )
         Column(
             modifier =
                 Modifier
@@ -139,10 +160,17 @@ fun RideLiveScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                StatusBadge(current.status)
+                StatusBadge(current.status, deviceLeft = current.disconnectedAt != null)
                 if (current.status == RideStatus.Recording || current.status == RideStatus.AutoPaused) {
                     GpsState(gpsText(current, now, locationOn))
                 }
+            }
+            current.disconnectedAt?.let { at ->
+                DeviceLeftPanel(
+                    savesAt = at.plus(AUTO_SAVE_DELAY),
+                    onKeep = viewModel::keepRecording,
+                    onSaveNow = viewModel::saveNow,
+                )
             }
             DistancePanel(current.distanceMetres)
             ReadoutsPanel(current, now)
@@ -173,7 +201,10 @@ fun RideLiveScreen(
 @Composable
 private fun LiveHeader(
     vehicleName: String?,
+    automatic: Boolean,
     startedAt: Instant,
+    vehicles: List<Vehicle>,
+    onChangeVehicle: (Long) -> Unit,
     onHide: () -> Unit,
 ) {
     Row(
@@ -186,16 +217,9 @@ private fun LiveHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RevlogIconButton(RevlogIcons.ChevronDown, stringResource(R.string.ride_hide), onHide)
+        VehiclePicker(vehicleName, vehicles, onChangeVehicle, Modifier.weight(1f, fill = false))
         Text(
-            text = vehicleName.orEmpty(),
-            style = RevlogTheme.typography.cardTitle,
-            color = RevlogTheme.colors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Text(
-            text = stringResource(R.string.ride_live).uppercase(),
+            text = stringResource(if (automatic) R.string.ride_live_automatic else R.string.ride_live).uppercase(),
             style = RevlogTheme.typography.labelWide,
             color = RevlogTheme.colors.muted,
             modifier = Modifier.weight(1f).padding(start = 6.dp),
@@ -209,9 +233,109 @@ private fun LiveHeader(
     }
 }
 
+/**
+ * The vehicle's name; with other [vehicles] in the garage a tap opens a menu that moves the recording to one of
+ * them.
+ */
+@Composable
+private fun VehiclePicker(
+    vehicleName: String?,
+    vehicles: List<Vehicle>,
+    onChangeVehicle: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box(modifier) {
+        val label = stringResource(R.string.ride_change_vehicle)
+        Row(
+            modifier =
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RevlogTheme.shapes.button)
+                    .then(
+                        if (vehicles.isEmpty()) {
+                            Modifier
+                        } else {
+                            Modifier.clickable(onClickLabel = label, role = Role.Button) { open = true }
+                        },
+                    ).padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = vehicleName.orEmpty(),
+                style = RevlogTheme.typography.cardTitle,
+                color = RevlogTheme.colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (vehicles.isNotEmpty()) {
+                Icon(
+                    RevlogIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = RevlogTheme.colors.muted,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        PanelMenu(
+            expanded = open && vehicles.isNotEmpty(),
+            onDismiss = { open = false },
+            actions = vehicles.map { MenuAction(RevlogIcons.Rides, it.name) { onChangeVehicle(it.id) } },
+        )
+    }
+}
+
+/**
+ * The device of an automatic ride left: the recording listens to nothing and saves at [savesAt] unless the device
+ * comes back; "Keep recording" goes on without it, "Save now" saves at once.
+ */
+@Composable
+private fun DeviceLeftPanel(
+    savesAt: Instant,
+    onKeep: () -> Unit,
+    onSaveNow: () -> Unit,
+) {
+    LivePanel(Modifier.padding(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                RevlogIcons.Bluetooth,
+                contentDescription = null,
+                tint = RevlogTheme.colors.accent,
+                modifier = Modifier.size(22.dp),
+            )
+            // The status badge above already says the device left
+            Text(
+                stringResource(R.string.auto_saves_at_live, formatTimeOfDay(savesAt)),
+                style = RevlogTheme.typography.bodySmall,
+                color = RevlogTheme.colors.text,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlineButton(
+                text = stringResource(R.string.auto_keep_recording),
+                icon = RevlogIcons.Play,
+                onClick = onKeep,
+                modifier = Modifier.weight(1f),
+            )
+            OutlineButton(
+                text = stringResource(R.string.auto_save_now),
+                icon = RevlogIcons.Check,
+                onClick = onSaveNow,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
 /** The state as a labelled badge; the label carries it, the colour only repeats it. */
 @Composable
-private fun StatusBadge(status: RideStatus) {
+private fun StatusBadge(
+    status: RideStatus,
+    deviceLeft: Boolean = false,
+) {
     val color =
         when (status) {
             RideStatus.Recording -> RevlogTheme.colors.overdue
@@ -234,7 +358,8 @@ private fun StatusBadge(status: RideStatus) {
         } else {
             Icon(RevlogIcons.Pause, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         }
-        Text(statusText(status).uppercase(), style = RevlogTheme.typography.buttonLarge, color = color)
+        val text = if (deviceLeft) stringResource(R.string.auto_device_left) else statusText(status)
+        Text(text.uppercase(), style = RevlogTheme.typography.buttonLarge, color = color)
     }
 }
 
