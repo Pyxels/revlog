@@ -29,7 +29,8 @@ class BluetoothRideReceiver : BroadcastReceiver() {
         val address = device.address ?: return
         val allowed =
             context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-        val name = if (allowed) device.name else null
+        // The name given in the system settings, else the one the device reports
+        val name = if (allowed) device.alias ?: device.name else null
         // Which link of the device (classic or LE) this is; a dual-mode device has one of each
         val transport =
             intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO).takeIf {

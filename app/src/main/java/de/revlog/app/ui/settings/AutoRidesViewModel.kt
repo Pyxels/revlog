@@ -122,7 +122,10 @@ class AutoRidesViewModel(
     }
 }
 
-/** The system's paired devices as address and name, by name; none without the nearby devices permission. */
+/**
+ * The system's paired devices as address and name (the one given in the system settings first), by name;
+ * none without the nearby devices permission.
+ */
 private fun pairedDevices(context: Context): List<Pair<String, String>> {
     if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
         return emptyList()
@@ -131,7 +134,7 @@ private fun pairedDevices(context: Context): List<Pair<String, String>> {
     return try {
         adapter.bondedDevices
             .orEmpty()
-            .map { it.address to deviceName(it.name, it.address) }
+            .map { it.address to deviceName(it.alias ?: it.name, it.address) }
             .sortedBy { it.second.lowercase() }
     } catch (_: SecurityException) {
         emptyList()
