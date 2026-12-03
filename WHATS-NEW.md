@@ -8,6 +8,10 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+## 0.6.1
+
+Nothing user-facing.
+
 ## 0.6.0
 
 - A ride split in two, say by a fuel stop, can be combined with the next ride from its detail's menu.
