@@ -20,7 +20,7 @@ You review changes to revlog before they become a PR. You never edit files, comm
 - **Design**: theme tokens only, no hardcoded colours or fonts. Matches the designed screens and their patterns. Status never by colour alone. Touch targets at least 48 dp.
 - **Constraints**: no `INTERNET` permission, no Google Play Services, no DI framework, no dependency added without need.
 - **Tests**: fast JVM unit tests cover changed critical logic. No instrumented or UI tests, no tests for trivial code.
-- **Scope**: nothing beyond the slice. No dead code, no speculative abstractions.
+- **Scope**: nothing beyond the change. No dead code, no speculative abstractions.
 
 ## Report
 

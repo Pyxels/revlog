@@ -9,7 +9,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - **Fast capture.** Logging a fill-up or an odometer reading takes a few seconds, one-handed, at the pump.
 - **Your data is portable.** One export file contains everything, and import restores it completely.
 
-## Features (v1)
+## Features
 
 ### Vehicles
 - Name, type (motorcycle, car), make/model, year, plate, VIN, purchase date and price, starting odometer, optional photo, optional front and rear tyre size (free text, "120/70 ZR17"), shown on the garage card.
@@ -58,8 +58,8 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - Distance counts the moving stretches plus the straight line across each auto-pause, so crawling in a jam counts; a manual pause adds nothing (the vehicle may have been carried). The live distance follows the same rule.
 - Elevation gain is counted from smoothed elevations, leaving out fixes with poor vertical accuracy. The stored track keeps these smoothed elevations, so the elevation profile matches the gain.
 - Display is **track only**: the route shape drawn on a blank canvas, no basemap, so no network is needed.
-- New road: the km of a recorded ride on roads not ridden before with a vehicle of the same type (motorcycles share one road memory, cars another, archived vehicles included), counted in start order on a grid of about 25 m; roads closer than about 25 to 50 m (a parallel road, a hairpin's legs) count as one, crossing a known road does not break a new stretch, stretches with under 200 m of new road count as known, and an out-and-back counts once. Derived from the stored tracks whenever needed, never stored or exported. Shown on the ride detail, in ride rows ("18 km new" on the title line, from 1 km) and on the ride map.
-- Ride map: a List and Map switch on the Rides tab, kept per vehicle while the app runs. The map draws every recorded track of the vehicle (or, with "All vehicles", of every vehicle, archived ones included) for all time or one year, stepped with previous and next as in Stats. Each track is a thin accent line at low alpha, added up so the roads ridden most glow brightest; north up, scale bar, fitted on open, pinch zoom and drag. Tapping a line selects the newest ride through that spot, drawn over the dimmed others (in full on its new road, a little dimmed elsewhere) with a chip (title, date, km, and "2 of 23" where several rides pass) that opens it; tapping the same spot again steps to the next ride there, tapping elsewhere clears it. Above the map: rides, distance, moving time and elevation gain of the filter, below them its new road and the roads ridden (each road within the filter once), and how many rides have no track.
+- New road: the km of a recorded ride on roads not ridden before with a vehicle of the same type (motorcycles share one road memory, cars another, archived vehicles included). Short stretches and the way back of an out-and-back count as known. Derived from the stored tracks, never stored or exported. Shown on the ride detail, in ride rows ("18 km new", from 1 km) and on the ride map.
+- Ride map: a List and Map switch on the Rides tab. The map draws every recorded track of the vehicle (or of all vehicles, archived ones included) for all time or one year, added up so the roads ridden most glow brightest; north up, scale bar, pinch zoom and drag. Tapping a line selects the newest ride there with a chip that opens it; tapping again steps through the other rides on that road. Above the map: rides, distance, moving time, elevation gain, new road and roads ridden of the filter.
 - GPX export per ride for viewing in other apps.
 - Rides can also be entered manually (date, distance, note) when nothing was recorded.
 - Ride detail: date and times, the track (north up, start and end marked, scale bar, dimmed where the road was known), below it an elevation profile and a speed graph against distance (each only with data; pauses are gaps), distance and moving time, duration, average and max speed, elevation gain, new road with its share of the distance, the odometer at the finish and the note. Track and graphs share one scrub position: dragging any of them marks the same point on all three, the graphs with a tooltip. Edit (title, note, odometer; a manual ride's date, distance and note) and delete sit behind "more".
@@ -87,8 +87,7 @@ A local-only Android app to track maintenance, fuel, costs and rides for a small
 - The app is left out of Android cloud backup; the export is the backup. Device-to-device transfer to a new phone copies all data.
 
 ### What's new
-- `WHATS-NEW.md` at the repository root holds a few plain notes per version in the user's words (one sentence per line, newest first, `## Unreleased` on top; a version with nothing to show reads `Nothing user-facing.`). The build bundles it into the APK and fails when it breaks its format or the app's version has no section; a git hook refuses a `feat` or `fix` commit to the app without a line there, unless its message says `[no-whats-new]`.
-- A release turns Unreleased into the version's section, and the GitHub release's text is that section; `CHANGELOG.md` keeps the commit list.
+- `WHATS-NEW.md` holds a few plain notes per version in the user's words (format rules in its preamble). The build bundles it into the APK, and the GitHub release's text is the version's section.
 - After an update the overview shows a "What's new" card with the notes of every version since the last one seen, newest first; OK puts it away for good. A fresh install counts its version as seen. The last seen version is an app setting: not exported, and an import leaves it.
 - Settings, About shows the app version and every version's notes, newest first.
 
@@ -107,7 +106,7 @@ Each vehicle has five bottom tabs:
 1. **Overview**: the dashboard. Odometer with quick update, quick actions (add fuel, add service, add expense, start ride), the parked spot (or "I parked here"), due and upcoming tasks, key figures.
 2. **Timeline**: all entries of the vehicle in one chronological list, filterable by kind (fuel, service, expense, ride). Manual odometer readings appear under "all" only and open for edit or delete.
 3. **Service**: task list with status and intervals, most urgent first.
-4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (from the tracking start), and three charts: consumption per fill-up with the average marked, costs by category, and km over the year (this year cumulative from 1 January, last year muted behind it, "+340 km vs last year (on 25 Nov)" at this year's newest reading; each year ends at its distance figure, except that a year starting with a reading below the starting odometer counts from that reading, so its line starts at 0; a line begins at the purchase date, else the tracking start, and a thin labelled vertical line marks that date when the chart reaches before it). After the newest year comes All time: the odometer over the vehicle's life and the total cost of ownership. When entries exist before the tracking start, a note under the consumption chart says where the figures start, in that year and the years before. Below the year, the total cost of ownership over all years (with the tracking start when entries exist before it).
+4. **Stats**: consumption and cost figures together, per year. Totals, cost per km (from the tracking start), and three charts: consumption per fill-up with the average marked, costs by category, and km over the year (this year cumulative from 1 January, last year muted behind it, "+340 km vs last year (on 25 Nov)" at this year's newest reading; the line begins at the purchase date, else the tracking start). After the newest year comes All time: the odometer over the vehicle's life and the total cost of ownership. When entries exist before the tracking start, a note under the consumption chart says where the figures start. Below the year, the total cost of ownership over all years.
 5. **Rides**: ride list by month with the distance per month, or the ride map of all recorded tracks; ride detail with track and stats, live recording screen; "add ride" records one or enters one by hand.
 
 **Settings** (reminder notifications on or off and a link to their system settings, whether battery optimization applies to rides, with a way to turn it off, export, import, feedback mode and its reports, About with the version and what's new) is reached from the vehicle switcher and as the last item of every "more" menu outside Settings itself (back returns to where it was opened); the **archived vehicles** are reached from the vehicle switcher.
@@ -134,7 +133,7 @@ Each vehicle has five bottom tabs:
 - **Scrubbing charts**: a horizontal drag or a resting press on a chart shows a guide line at the nearest point, marks it and shows a small tooltip with its values; releasing hides it (no pinning). Vertical drags scroll the page.
 - **Entry detail**: facts as label and value rows, notes as a full-width block, an empty optional field reads "Not recorded" and is filled through edit; attachments as thumbnails below. Edit and delete sit behind the "more" button; an expense adds duplicate there.
 
-## Data model (sketch)
+## Data model
 
 | Entity | Key fields |
 | --- | --- |
@@ -162,19 +161,7 @@ Money is stored as integer cents, litres as integer millilitres, distances as me
 - WorkManager for the daily reminder check, a foreground service for ride recording.
 - kotlinx.serialization for the export format.
 - Gradle build, Android SDK and JDK provided by the flake dev shell, `just` recipes for build, test and lint wired into `just check`.
-- Tests: for now only very fast JVM unit tests, and only for critical logic where a bug would silently corrupt results (reminder status and due-soon margin, full-to-full consumption, ride stats and track simplification, export format). No instrumented or UI tests yet.
 - Distribution by sideloaded APK. The release workflow signs the build in CI (keystore as an encrypted GitHub secret) and attaches it to the release-please GitHub release.
-
-## Build order
-
-All of the above is v1 scope. Suggested order so the app is usable early:
-
-1. Vehicles, odometer, service log, export/import.
-2. Service tasks with reminders and notifications.
-3. Fuel log and stats.
-4. Expenses and costs overview.
-5. Attachments.
-6. GPS rides.
 
 ## Future ideas
 

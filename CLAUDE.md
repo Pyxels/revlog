@@ -25,4 +25,4 @@
 
 ## Workflow
 
-- One build-order slice per branch: short plan, implement, `just check`, `reviewer` agent, fix, PR.
+- One change per branch: short plan, implement, `just check`, `reviewer` agent, fix, PR.
