@@ -38,9 +38,9 @@ import de.revlog.app.ui.vehicle.vehicleFormSubtitle
 
 /**
  * Finish a recorded ride (its figures, title, note, an optional odometer and whether its end becomes the parked
- * spot), edit one, or add or edit a manual
- * ride (date, distance, note). Editing a saved ride can also move it to another vehicle. [onDone] gets the ride's id; [onClose] leaves without saving (a stopped recording
- * stays and can be finished later) and also follows a discard.
+ * spot), edit one, or add or edit a manual ride (date, distance, note). Editing a saved ride can also move it to
+ * another vehicle. [onDone] gets the ride's id; [onClose] leaves without saving (a stopped recording stays and can
+ * be finished later) and also follows a discard.
  */
 @Composable
 fun RideFormScreen(

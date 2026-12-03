@@ -65,7 +65,11 @@ class AutoRides(
                 on ||
                     device
             }.distinctUntilChanged()
-                .collect(::setReceiverEnabled)
+                .collect { on ->
+                    // Links opened or closed while the receiver was off went unseen, so none of them can be trusted
+                    mutex.withLock { links.clear() }
+                    setReceiverEnabled(on)
+                }
         }
     }
 

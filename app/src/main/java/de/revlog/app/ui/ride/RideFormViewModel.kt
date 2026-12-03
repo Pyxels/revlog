@@ -157,6 +157,8 @@ class RideFormViewModel(
         vehicleId = picked.id
         vehicle = picked
         vehicleUnavailable = false
+        // A warning confirmed for the old vehicle does not hold for the new one's readings
+        odometer.resetAttempt()
         vehicleLoad?.cancel()
         vehicleLoad =
             viewModelScope.launch {

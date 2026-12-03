@@ -60,6 +60,11 @@ class OdometerField(
         startKm = vehicle.startOdometerKm
     }
 
+    /** Forgets that saving was tried, so the next save checks the value afresh (another vehicle's readings). */
+    fun resetAttempt() {
+        attempted = false
+    }
+
     fun fill(reading: OdometerReading) {
         date = reading.date
         km.setTextAndPlaceCursorAtEnd(reading.km.toString())
