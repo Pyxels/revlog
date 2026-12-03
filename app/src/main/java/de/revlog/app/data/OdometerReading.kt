@@ -6,7 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.time.LocalDate
 
-/** Where a reading was taken. Fuel, service and ride readings are linked to their entries in later slices. */
+/** Where a reading was taken. Fuel, service and ride readings belong to their entry. */
 enum class OdometerSource { Manual, Fuel, Service, Ride }
 
 @Entity(

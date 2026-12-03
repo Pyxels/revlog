@@ -450,7 +450,6 @@
     <string name="overview_cost_per_km">EUR per km</string>
     <string name="overview_km_in_year">Km in %1$d</string>
 
-    <string name="placeholder_body">Not built yet</string>
 
     <string name="entry_kind_ride">Ride</string>
     <string name="unit_kmh">km/h</string>
