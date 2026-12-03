@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/Pyxels/revlog/compare/v0.6.0...v0.6.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **rides:** show the name a Bluetooth device was given in the system settings ([0566603](https://github.com/Pyxels/revlog/commit/0566603414acdcf580ed9b630d2748315e008941))
+
 ## [0.6.0](https://github.com/Pyxels/revlog/compare/v0.5.0...v0.6.0) (2026-12-03)
 
 
