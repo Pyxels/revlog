@@ -623,6 +623,8 @@
     <string name="settings_battery_on">On. Can stop a ride recording in the background</string>
     <string name="settings_battery_off">Off for revlog</string>
     <string name="ride_import_running">An import is replacing all data. Start the ride once it is done.</string>
+    <string name="ride_vehicle">Vehicle</string>
+    <string name="ride_vehicle_unavailable">That vehicle is no longer in the garage, so the ride was not moved. Pick another one.</string>
     <string name="ride_vehicle_gone">The vehicle of this ride no longer exists, so it cannot be saved. The recording is kept.</string>
     <string name="ride_save_parked">Save as parked here</string>
     <string name="ride_save_parked_help">Where the ride ended becomes the parked spot on the overview</string>

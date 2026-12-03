@@ -70,12 +70,14 @@ class RideRepository(
 
     /**
      * Updates the ride and its odometer [reading]: null removes it, one with id 0 is added, else it is updated in
-     * place (keeping its place among the readings of its date). The track never changes.
+     * place (keeping its place among the readings of its date). The track never changes. A changed
+     * [Ride.vehicleId] moves the ride, its reading and its parked spot to that vehicle. False, and nothing changed,
+     * when the ride is gone or the new vehicle is archived or gone.
      */
     suspend fun change(
         ride: Ride,
         reading: OdometerReading?,
-    ) = dao.changeRide(ride, reading)
+    ): Boolean = dao.changeRide(ride, reading)
 
     /** Deletes the ride with its track and its reading. */
     suspend fun delete(ride: Ride) = dao.removeRide(ride)

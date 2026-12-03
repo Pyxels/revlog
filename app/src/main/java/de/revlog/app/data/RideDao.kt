@@ -119,24 +119,41 @@ abstract class RideDao {
         return id
     }
 
+    @Query("SELECT vehicleId FROM ride WHERE id = :id")
+    protected abstract suspend fun rideVehicleId(id: Long): Long?
+
+    @Query("DELETE FROM parked_spot WHERE vehicleId = :vehicleId")
+    protected abstract suspend fun deleteParkedSpot(vehicleId: Long)
+
     /**
      * Updates the ride and its odometer reading: [reading] null removes one, a new one ([OdometerReading.id] 0) is
-     * added, an existing one is updated in place.
+     * added, an existing one is updated in place. A ride of another vehicle than before moves with its reading to
+     * [Ride.vehicleId], and the parked spots follow (see [moveRideSpot]). False, and nothing changed, when the ride
+     * is gone or it would move to a vehicle that is archived or gone.
      */
     @Transaction
     open suspend fun changeRide(
         ride: Ride,
         reading: OdometerReading?,
-    ) {
+    ): Boolean {
+        val from = rideVehicleId(ride.id) ?: return false
+        val moved = from != ride.vehicleId
+        if (moved && activeVehicleCount(ride.vehicleId) == 0) return false
         val old = ride.readingId
         val readingId =
             when {
                 reading == null -> null
-                reading.id == 0L -> insertReading(reading)
-                else -> reading.id.also { updateReading(reading) }
+                reading.id == 0L -> insertReading(reading.copy(vehicleId = ride.vehicleId))
+                else -> reading.id.also { updateReading(reading.copy(vehicleId = ride.vehicleId)) }
             }
         updateRide(ride.copy(readingId = readingId))
         if (old != null && old != readingId) deleteReading(old)
+        if (moved) {
+            val spots = moveRideSpot(ride.id, parkedSpot(from), parkedSpot(ride.vehicleId), ride.vehicleId)
+            spots.from?.let { upsertParkedSpot(it) } ?: deleteParkedSpot(from)
+            spots.to?.let { upsertParkedSpot(it) }
+        }
+        return true
     }
 
     /** Removes the ride with its track and its reading. */

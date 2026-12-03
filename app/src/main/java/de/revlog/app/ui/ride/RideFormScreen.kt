@@ -29,6 +29,7 @@ import de.revlog.app.ui.components.PrimaryButton
 import de.revlog.app.ui.components.SwitchRow
 import de.revlog.app.ui.components.TextWell
 import de.revlog.app.ui.components.WellInput
+import de.revlog.app.ui.components.WrappingChoiceField
 import de.revlog.app.ui.icons.RevlogIcons
 import de.revlog.app.ui.odometer.odometerNote
 import de.revlog.app.ui.theme.RevlogTheme
@@ -37,7 +38,7 @@ import de.revlog.app.ui.vehicle.vehicleFormSubtitle
 /**
  * Finish a recorded ride (its figures, title, note, an optional odometer and whether its end becomes the parked
  * spot), edit one, or add or edit a manual
- * ride (date, distance, note). [onDone] gets the ride's id; [onClose] leaves without saving (a stopped recording
+ * ride (date, distance, note). Editing a saved ride can also move it to another vehicle. [onDone] gets the ride's id; [onClose] leaves without saving (a stopped recording
  * stays and can be finished later) and also follows a discard.
  */
 @Composable
@@ -100,6 +101,16 @@ fun RideFormScreen(
         },
     ) {
         if (vehicle == null) return@FormScaffold
+        // Only a saved ride moves, and only with somewhere to move it
+        if (viewModel.vehicleOptions.size > 1) {
+            WrappingChoiceField(
+                label = stringResource(R.string.ride_vehicle),
+                options = viewModel.vehicleOptions,
+                selected = viewModel.vehicleOptions.firstOrNull { it.id == vehicle.id },
+                optionLabel = { it.name },
+                onSelect = viewModel::selectVehicle,
+            )
+        }
         if (viewModel.manual) {
             DateWell(
                 label = stringResource(R.string.form_date),
@@ -195,9 +206,11 @@ fun RideFormScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (viewModel.vehicleGone) {
+        if (viewModel.vehicleGone || viewModel.vehicleUnavailable) {
             Text(
-                stringResource(R.string.ride_vehicle_gone),
+                stringResource(
+                    if (viewModel.vehicleGone) R.string.ride_vehicle_gone else R.string.ride_vehicle_unavailable,
+                ),
                 style = RevlogTheme.typography.bodySmall,
                 color = RevlogTheme.colors.overdue,
             )

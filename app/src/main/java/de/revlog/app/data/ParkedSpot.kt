@@ -59,3 +59,58 @@ fun ParkedSpot.replacing(current: ParkedSpot?): ParkedSpot =
         previousParkedAt = current?.parkedAt,
         previousRideId = current?.rideId,
     )
+
+/** The parked spots of the two vehicles after a ride moved between them; null: the vehicle has none. */
+data class MovedSpots(
+    val from: ParkedSpot?,
+    val to: ParkedSpot?,
+)
+
+/**
+ * The parked spots after the ride [rideId] moved from the vehicle with spot [from] to the vehicle [toVehicleId]
+ * with spot [to]. The ride's spot is the one it saved, current or previous on the old vehicle. If it is the old
+ * vehicle's current spot, its previous spot comes back (none without one); a previous spot from the ride is
+ * dropped. The new vehicle takes the ride's spot when it has none or the ride's is newer, its own becoming the
+ * previous one as with every save; otherwise it keeps its own.
+ */
+fun moveRideSpot(
+    rideId: Long,
+    from: ParkedSpot?,
+    to: ParkedSpot?,
+    toVehicleId: Long,
+): MovedSpots {
+    val ridePrevious = from?.previousRideId == rideId
+    val rideSpot =
+        when {
+            from == null -> null
+            from.rideId == rideId -> from.withoutPrevious()
+            ridePrevious -> from.previous()
+            else -> null
+        }?.copy(vehicleId = toVehicleId)
+    val newFrom =
+        when {
+            from == null -> null
+            from.rideId == rideId -> from.previous()
+            ridePrevious -> from.withoutPrevious()
+            else -> from
+        }
+    val newTo = if (rideSpot != null && (to == null || rideSpot.parkedAt > to.parkedAt)) rideSpot.replacing(to) else to
+    return MovedSpots(newFrom, newTo)
+}
+
+/** The previous spot as the current one, without a previous one of its own; null without a previous spot. */
+private fun ParkedSpot.previous(): ParkedSpot? {
+    val lat = previousLat ?: return null
+    val lon = previousLon ?: return null
+    val at = previousParkedAt ?: return null
+    return ParkedSpot(
+        vehicleId = vehicleId,
+        lat = lat,
+        lon = lon,
+        accuracyMetres = previousAccuracyMetres,
+        parkedAt = at,
+        rideId = previousRideId,
+    )
+}
+
+private fun ParkedSpot.withoutPrevious(): ParkedSpot = replacing(null)

@@ -27,6 +27,7 @@ import de.revlog.app.ui.components.trimmedOrNull
 import de.revlog.app.ui.odometer.OdometerField
 import de.revlog.app.ui.odometer.SaveOutcome
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -40,13 +41,13 @@ sealed interface RideFormMode {
     /** Saving the stopped recording. */
     data object Finish : RideFormMode
 
-    /** A manual ride of [vehicleId]; [rideId] null adds one. */
+    /** A manual ride of [vehicleId]; [rideId] null adds one. A saved one can also move to another vehicle. */
     data class Manual(
         val vehicleId: Long,
         val rideId: Long?,
     ) : RideFormMode
 
-    /** Title, note and odometer of a recorded ride. */
+    /** Vehicle, title, note and odometer of a recorded ride. */
     data class EditRecorded(
         val rideId: Long,
     ) : RideFormMode
@@ -57,8 +58,9 @@ enum class RideField { Distance, Odometer }
 
 /**
  * Finishing a recorded ride (title, note, optional odometer, whether its end is the parked spot, stats shown),
- * editing one, or adding and editing a manual ride (date, distance, note). The odometer is optional; a value is
- * checked against its neighbours like any reading. On finish the stats come from the full recording, only the simplified track is stored, and the raw
+ * editing one, or adding and editing a manual ride (date, distance, note). Editing can move a saved ride to
+ * another vehicle. The odometer is optional; a value is checked against its neighbours (of the picked vehicle)
+ * like any reading. On finish the stats come from the full recording, only the simplified track is stored, and the raw
  * recording is deleted once the ride is saved.
  */
 class RideFormViewModel(
@@ -76,6 +78,17 @@ class RideFormViewModel(
     var confirmDiscard by mutableStateOf(false)
 
     var vehicle by mutableStateOf<Vehicle?>(null)
+        private set
+
+    /**
+     * The vehicles a saved ride can move to: those in the garage, plus its own should it be archived. Empty while
+     * loading and for a new ride.
+     */
+    var vehicleOptions by mutableStateOf(emptyList<Vehicle>())
+        private set
+
+    /** Set when the picked vehicle left the garage before the save; nothing was saved. */
+    var vehicleUnavailable by mutableStateOf(false)
         private set
 
     /** Stats of the stopped recording (finish) or of the stored ride (edit); null for a manual ride or while loading. */
@@ -101,6 +114,7 @@ class RideFormViewModel(
     private var afterAutoPause: Set<Int> = emptySet()
     private var vehicleId = 0L
     private var automatic = false
+    private var vehicleLoad: Job? = null
     private var attempted by mutableStateOf(false)
 
     /** Set while saving; the form cannot be closed then, so a finished ride is never saved half. */
@@ -128,8 +142,26 @@ class RideFormViewModel(
             }
             if (vehicleId == 0L) return@launch
             val readings = container.odometer.getForVehicle(vehicleId)
-            vehicle = container.vehicles.get(vehicleId)?.also { odometer.load(it, readings) }
+            val loaded = container.vehicles.get(vehicleId)?.also { odometer.load(it, readings) }
+            if (loaded != null && editing) {
+                val active = container.vehicles.observeActive().first()
+                vehicleOptions = if (active.any { it.id == loaded.id }) active else listOf(loaded) + active
+            }
+            vehicle = loaded
         }
+    }
+
+    /** Moves the edited ride to [picked] on save; its odometer is checked against that vehicle's readings now. */
+    fun selectVehicle(picked: Vehicle) {
+        if (saving || picked.id == vehicleId) return
+        vehicleId = picked.id
+        vehicle = picked
+        vehicleUnavailable = false
+        vehicleLoad?.cancel()
+        vehicleLoad =
+            viewModelScope.launch {
+                odometer.load(picked, container.odometer.getForVehicle(picked.id))
+            }
     }
 
     private suspend fun loadRecording() {
@@ -197,6 +229,8 @@ class RideFormViewModel(
 
     /** Saves when nothing is wrong, or when only a confirmed odometer warning is left; else the field to focus. */
     fun save(): RideField? {
+        // The odometer check needs the picked vehicle's readings
+        if (vehicleLoad?.isActive == true) return null
         attempted = true
         if (manual && distanceMetres == null) return RideField.Distance
         // The odometer is optional: an empty field takes no reading
@@ -210,6 +244,7 @@ class RideFormViewModel(
         if (saving || vehicle == null) return null
         saving = true
         vehicleGone = false
+        vehicleUnavailable = false
         viewModelScope.launch {
             val id =
                 when (mode) {
@@ -220,11 +255,20 @@ class RideFormViewModel(
 
                     is RideFormMode.EditRecorded -> saveEdited(km)
                 }
-            if (id == null) {
-                vehicleGone = true
-                saving = false
-            } else {
-                savedId = id
+            when {
+                id == null && mode == RideFormMode.Finish -> {
+                    vehicleGone = true
+                    saving = false
+                }
+
+                id == null -> {
+                    vehicleUnavailable = true
+                    saving = false
+                }
+
+                else -> {
+                    savedId = id
+                }
             }
         }
         return null
@@ -235,7 +279,7 @@ class RideFormViewModel(
         val base =
             original?.reading
                 ?: OdometerReading(vehicleId = vehicleId, date = odometer.date, km = km, source = OdometerSource.Ride)
-        return base.copy(date = odometer.date, km = km)
+        return base.copy(vehicleId = vehicleId, date = odometer.date, km = km)
     }
 
     /** Saves the finished recording, then clears it; null (recording kept) when its vehicle is gone. */
@@ -260,25 +304,40 @@ class RideFormViewModel(
         return id
     }
 
-    private suspend fun saveManual(metres: Long): Long {
+    private suspend fun saveManual(metres: Long): Long? {
         val base = original?.ride
         val ride =
             (base ?: Ride(vehicleId = vehicleId, date = date, manual = true, distanceMetres = metres)).copy(
+                vehicleId = vehicleId,
                 date = date,
                 distanceMetres = metres,
                 notes = notes.trimmedOrNull(),
             )
-        return if (base == null) {
-            container.rides.add(ride, reading = null)
-        } else {
-            container.rides.change(ride, reading = null)
-            ride.id
-        }
+        return if (base == null) container.rides.add(ride, reading = null) else saveChanged(ride, reading = null)
     }
 
-    private suspend fun saveEdited(km: Int?): Long {
-        val ride = checkNotNull(original).ride.copy(title = title.trimmedOrNull(), notes = notes.trimmedOrNull())
-        container.rides.change(ride, reading(km))
+    private suspend fun saveEdited(km: Int?): Long? {
+        val ride =
+            checkNotNull(original).ride.copy(
+                vehicleId = vehicleId,
+                title = title.trimmedOrNull(),
+                notes = notes.trimmedOrNull(),
+            )
+        return saveChanged(ride, reading(km))
+    }
+
+    /**
+     * Saves the edited [ride]; null when it was to move to a vehicle that has left the garage meanwhile. A moved ride
+     * makes its new vehicle the shown one, so going back from its detail lands on that vehicle's rides.
+     */
+    private suspend fun saveChanged(
+        ride: Ride,
+        reading: OdometerReading?,
+    ): Long? {
+        val moved = ride.vehicleId != checkNotNull(original).ride.vehicleId
+        // Not saved without a move only when the ride itself is gone: the form just closes
+        if (!container.rides.change(ride, reading) && moved) return null
+        if (moved) container.preferences.setLastVehicleId(ride.vehicleId)
         return ride.id
     }
 
