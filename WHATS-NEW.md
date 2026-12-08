@@ -8,6 +8,8 @@ revlog shows these notes after an update: on the overview until OK, and all of t
 
 ## Unreleased
 
+- An automatic ride now waits five minutes for its device to reconnect before it saves.
+
 ## 0.6.0
 
 - A ride split in two, say by a fuel stop, can be combined with the next ride from its detail's menu.

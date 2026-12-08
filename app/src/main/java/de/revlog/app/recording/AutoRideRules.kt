@@ -5,7 +5,7 @@ import java.time.Duration
 import java.time.Instant
 
 /** How long an automatic ride waits for its device after a disconnect before it is saved. */
-val AUTO_SAVE_DELAY: Duration = Duration.ofMinutes(2)
+val AUTO_SAVE_DELAY: Duration = Duration.ofMinutes(5)
 
 /** What a connect of a paired device does. */
 sealed interface ConnectAction {

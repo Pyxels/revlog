@@ -554,7 +554,7 @@
     <string name="auto_save_now">Save now</string>
     <string name="auto_switch_on">A paired device starts and saves rides</string>
     <string name="auto_switch_off">Off</string>
-    <string name="auto_explanation">Connecting a device switched on below starts a ride for its vehicle. Two minutes after it disconnects, the ride saves with the default title and where it ended as the parked spot. Rides under 300 m are not kept.</string>
+    <string name="auto_explanation">Connecting a device switched on below starts a ride for its vehicle. Five minutes after it disconnects, the ride saves with the default title and where it ended as the parked spot. Rides under 300 m are not kept.</string>
     <string name="auto_checklist">What it needs</string>
     <string name="auto_check_ok">OK</string>
     <string name="auto_check_nearby">Nearby devices</string>
