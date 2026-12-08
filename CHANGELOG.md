@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.1](https://github.com/Pyxels/revlog/compare/v0.6.0...v0.6.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **rides:** show the name a Bluetooth device was given in the system settings ([0566603](https://github.com/Pyxels/revlog/commit/0566603414acdcf580ed9b630d2748315e008941))
+* **rides:** wait five minutes for the device before saving an automatic ride ([2ef2fee](https://github.com/Pyxels/revlog/commit/2ef2feea9f501aed54197456166acc3b6e4d6454))
+
 ## [0.6.0](https://github.com/Pyxels/revlog/compare/v0.5.0...v0.6.0) (2026-12-03)
 
 
